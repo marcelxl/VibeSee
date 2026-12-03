@@ -1343,6 +1343,24 @@ public partial class ViewerWindow : Window
                                                    !_navigationPending && !_isSavingRotation;
         RenameImageMenuItem.IsEnabled = _images.Count > 0 && !_slideshowActive &&
                                         !_navigationPending && !_isSavingRotation;
+        UpdateWallpaperCommands();
+    }
+
+    private void UpdateWallpaperCommands()
+    {
+        var enabled = _images.Count > 0 &&
+                      !_slideshowActive &&
+                      !_navigationPending &&
+                      !_isSavingRotation &&
+                      !string.IsNullOrEmpty(CurrentPath);
+        SetWallpaperMenuItem.IsEnabled = true;
+        SetWallpaperSubmenu.IsEnabled = true;
+        WallpaperFillMenuItem.IsEnabled = enabled;
+        WallpaperFitMenuItem.IsEnabled = enabled;
+        WallpaperStretchMenuItem.IsEnabled = enabled;
+        WallpaperTileMenuItem.IsEnabled = enabled;
+        WallpaperCenterMenuItem.IsEnabled = enabled;
+        ClearWallpaperMenuItem.IsEnabled = !_slideshowActive;
     }
 
     private async void RenameImage_Click(object sender, RoutedEventArgs e) =>
@@ -1381,6 +1399,75 @@ public partial class ViewerWindow : Window
                                            COMException or NotSupportedException)
         {
             ShowTransientStatus($"Could not copy image: {exception.Message}");
+        }
+    }
+
+    private async void SetWallpaperFill_Click(object sender, RoutedEventArgs e) =>
+        await SetWallpaperAsync(WallpaperStyle.Fill);
+
+    private async void SetWallpaperFit_Click(object sender, RoutedEventArgs e) =>
+        await SetWallpaperAsync(WallpaperStyle.Fit);
+
+    private async void SetWallpaperStretch_Click(object sender, RoutedEventArgs e) =>
+        await SetWallpaperAsync(WallpaperStyle.Stretch);
+
+    private async void SetWallpaperTile_Click(object sender, RoutedEventArgs e) =>
+        await SetWallpaperAsync(WallpaperStyle.Tile);
+
+    private async void SetWallpaperCenter_Click(object sender, RoutedEventArgs e) =>
+        await SetWallpaperAsync(WallpaperStyle.Center);
+
+    private void ClearWallpaper_Click(object sender, RoutedEventArgs e)
+    {
+        if (_slideshowActive)
+        {
+            return;
+        }
+
+        try
+        {
+            WallpaperService.ClearWallpaper();
+            ShowTransientStatus("Desktop wallpaper cleared");
+        }
+        catch (Exception exception)
+        {
+            ShowTransientStatus($"Could not clear wallpaper: {exception.Message}");
+        }
+    }
+
+    private async Task SetWallpaperAsync(WallpaperStyle style)
+    {
+        if (_slideshowActive ||
+            _images.Count == 0 ||
+            _navigationPending ||
+            _isSavingRotation ||
+            string.IsNullOrEmpty(CurrentPath))
+        {
+            return;
+        }
+
+        try
+        {
+            var entry = _images[_index];
+            var image = await _cache.GetImageAsync(entry, CancellationToken.None);
+            if (!entry.FullPath.Equals(CurrentPath, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            if (_rotation != 0)
+            {
+                var rotated = new TransformedBitmap(image, new RotateTransform(_rotation));
+                rotated.Freeze();
+                image = rotated;
+            }
+
+            await Task.Run(() => WallpaperService.SetWallpaper(image, style));
+            ShowTransientStatus($"Desktop wallpaper set ({style})");
+        }
+        catch (Exception exception)
+        {
+            ShowTransientStatus($"Could not set wallpaper: {exception.Message}");
         }
     }
 

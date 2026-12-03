@@ -2219,6 +2219,60 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void SetWallpaperFill_Click(object sender, RoutedEventArgs e) =>
+        await SetWallpaperAsync(WallpaperStyle.Fill);
+
+    private async void SetWallpaperFit_Click(object sender, RoutedEventArgs e) =>
+        await SetWallpaperAsync(WallpaperStyle.Fit);
+
+    private async void SetWallpaperStretch_Click(object sender, RoutedEventArgs e) =>
+        await SetWallpaperAsync(WallpaperStyle.Stretch);
+
+    private async void SetWallpaperTile_Click(object sender, RoutedEventArgs e) =>
+        await SetWallpaperAsync(WallpaperStyle.Tile);
+
+    private async void SetWallpaperCenter_Click(object sender, RoutedEventArgs e) =>
+        await SetWallpaperAsync(WallpaperStyle.Center);
+
+    private void ClearWallpaper_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            WallpaperService.ClearWallpaper();
+            ShowTransientStatus("Desktop wallpaper cleared");
+        }
+        catch (Exception exception)
+        {
+            ShowTransientStatus($"Could not clear wallpaper: {exception.Message}");
+        }
+    }
+
+    private async Task SetWallpaperAsync(WallpaperStyle style)
+    {
+        var selected = GetSelectedEntries();
+        if (_isComputerView ||
+            selected.Count != 1 ||
+            selected[0].Kind != BrowserEntryKind.Image ||
+            selected[0].Image is null ||
+            !_imageSource.IsSupportedImage(selected[0].FullPath))
+        {
+            return;
+        }
+
+        try
+        {
+            await WallpaperService.SetWallpaperAsync(
+                selected[0].FullPath,
+                style,
+                _imageCache);
+            ShowTransientStatus($"Desktop wallpaper set ({style})");
+        }
+        catch (Exception exception)
+        {
+            ShowTransientStatus($"Could not set wallpaper: {exception.Message}");
+        }
+    }
+
     private void Cut_Click(object sender, RoutedEventArgs e) =>
         PutSelectedFilesOnClipboard(DragDropEffects.Move);
 
@@ -2577,6 +2631,104 @@ public partial class MainWindow : Window
         FullscreenViewerButton.IsEnabled = enabled;
         FullscreenViewerMenuItem.IsEnabled = enabled;
         UpdateRotationCommands(selected);
+        UpdateWallpaperCommands();
+    }
+
+    private void UpdateWallpaperCommands()
+    {
+        var selected = GetSelectedEntries();
+        var styleEnabled =
+            !_isComputerView &&
+            selected.Count == 1 &&
+            selected[0].Kind == BrowserEntryKind.Image &&
+            selected[0].Image is not null &&
+            _imageSource.IsSupportedImage(selected[0].FullPath);
+
+        SetWallpaperMenuItem.IsEnabled = true;
+        SetWallpaperSubmenu.IsEnabled = true;
+        WallpaperFillMenuItem.IsEnabled = styleEnabled;
+        WallpaperFitMenuItem.IsEnabled = styleEnabled;
+        WallpaperStretchMenuItem.IsEnabled = styleEnabled;
+        WallpaperTileMenuItem.IsEnabled = styleEnabled;
+        WallpaperCenterMenuItem.IsEnabled = styleEnabled;
+
+        WallpaperFillContextMenuItem.IsEnabled = styleEnabled;
+        WallpaperFitContextMenuItem.IsEnabled = styleEnabled;
+        WallpaperStretchContextMenuItem.IsEnabled = styleEnabled;
+        WallpaperTileContextMenuItem.IsEnabled = styleEnabled;
+        WallpaperCenterContextMenuItem.IsEnabled = styleEnabled;
+
+        WallpaperFillThumbnailContextMenuItem.IsEnabled = styleEnabled;
+        WallpaperFitThumbnailContextMenuItem.IsEnabled = styleEnabled;
+        WallpaperStretchThumbnailContextMenuItem.IsEnabled = styleEnabled;
+        WallpaperTileThumbnailContextMenuItem.IsEnabled = styleEnabled;
+        WallpaperCenterThumbnailContextMenuItem.IsEnabled = styleEnabled;
+    }
+
+    private void FileList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is not Selector selector)
+        {
+            UpdateWallpaperCommands();
+            return;
+        }
+
+        var position = Mouse.GetPosition(selector);
+        var hit = VisualTreeHelper.HitTest(selector, position);
+        DependencyObject? current = hit?.VisualHit;
+        object? item = null;
+
+        while (current is not null && !ReferenceEquals(current, selector))
+        {
+            if (selector is ListView &&
+                current is ListViewItem listViewItem)
+            {
+                item = listViewItem.DataContext;
+                break;
+            }
+
+            if (selector is ListBox &&
+                current is ListBoxItem listBoxItem)
+            {
+                item = listBoxItem.DataContext;
+                break;
+            }
+
+            current = VisualTreeHelper.GetParent(current);
+        }
+
+        if (item is BrowserEntry browserEntry)
+        {
+            if (selector is ListView listView)
+            {
+                if (!listView.SelectedItems.Contains(browserEntry))
+                {
+                    listView.SelectedItems.Clear();
+                    listView.SelectedItems.Add(browserEntry);
+                }
+            }
+            else if (selector is ListBox listBox)
+            {
+                if (!listBox.SelectedItems.Contains(browserEntry))
+                {
+                    listBox.SelectedItems.Clear();
+                    listBox.SelectedItems.Add(browserEntry);
+                }
+            }
+        }
+        else
+        {
+            if (selector is ListView listView)
+            {
+                listView.SelectedItems.Clear();
+            }
+            else if (selector is ListBox listBox)
+            {
+                listBox.SelectedItems.Clear();
+            }
+        }
+
+        UpdateWallpaperCommands();
     }
 
     private void UpdateBrowserCommands()

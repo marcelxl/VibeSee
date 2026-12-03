@@ -68,6 +68,20 @@
                           IsEnabled="False" />
                 <MenuItem Header="Slideshow _Settings..." Click="SlideshowSettings_Click" />
             </MenuItem>
+            <MenuItem x:Name="SetWallpaperMenuItem"
+                      Header="_Tools"
+                      IsEnabled="True">
+                <MenuItem Header="Set _Wallpaper"
+                          x:Name="SetWallpaperSubmenu">
+                    <MenuItem x:Name="WallpaperFillMenuItem" Header="_Fill" Click="SetWallpaperFill_Click" />
+                    <MenuItem x:Name="WallpaperFitMenuItem" Header="_Fit" Click="SetWallpaperFit_Click" />
+                    <MenuItem x:Name="WallpaperStretchMenuItem" Header="_Stretch" Click="SetWallpaperStretch_Click" />
+                    <MenuItem x:Name="WallpaperTileMenuItem" Header="_Tile" Click="SetWallpaperTile_Click" />
+                    <MenuItem x:Name="WallpaperCenterMenuItem" Header="_Center" Click="SetWallpaperCenter_Click" />
+                    <Separator />
+                    <MenuItem x:Name="ClearWallpaperMenuItem" Header="_Clear Wallpaper" Click="ClearWallpaper_Click" />
+                </MenuItem>
+            </MenuItem>
         </Menu>
         <ToolBar Grid.Row="1" x:Name="ViewerToolbar">
             <Button ToolTip="Previous image (Backspace / Left Arrow / Page Up)" Click="Previous_Click">

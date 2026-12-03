@@ -71,6 +71,19 @@
                           IsEnabled="False" />
                 <MenuItem Header="Slideshow _Settings..." Click="SlideshowSettings_Click" />
             </MenuItem>
+            <MenuItem x:Name="SetWallpaperMenuItem"
+                      Header="_Tools">
+                <MenuItem Header="Set _Wallpaper"
+                          x:Name="SetWallpaperSubmenu">
+                    <MenuItem x:Name="WallpaperFillMenuItem" Header="_Fill" Click="SetWallpaperFill_Click" />
+                    <MenuItem x:Name="WallpaperFitMenuItem" Header="_Fit" Click="SetWallpaperFit_Click" />
+                    <MenuItem x:Name="WallpaperStretchMenuItem" Header="_Stretch" Click="SetWallpaperStretch_Click" />
+                    <MenuItem x:Name="WallpaperTileMenuItem" Header="_Tile" Click="SetWallpaperTile_Click" />
+                    <MenuItem x:Name="WallpaperCenterMenuItem" Header="_Center" Click="SetWallpaperCenter_Click" />
+                    <Separator />
+                    <MenuItem Header="_Clear Wallpaper" Click="ClearWallpaper_Click" />
+                </MenuItem>
+            </MenuItem>
             <MenuItem Header="_Help">
                 <MenuItem Header="_About..." Click="About_Click" />
             </MenuItem>
@@ -244,7 +257,8 @@
                           PreviewKeyDown="FileList_PreviewKeyDown"
                           PreviewTextInput="FileList_PreviewTextInput"
                           GridViewColumnHeader.Click="DetailsList_ColumnHeader_Click"
-                          ScrollViewer.CanContentScroll="True">
+                          ScrollViewer.CanContentScroll="True"
+                          ContextMenuOpening="FileList_ContextMenuOpening">
                     <ListView.ContextMenu>
                         <ContextMenu>
                             <MenuItem x:Name="CopyImageContextMenuItem"
@@ -252,6 +266,15 @@
                                       InputGestureText="Ctrl+Shift+C"
                                       Click="CopyImage_Click"
                                       IsEnabled="False" />
+                            <MenuItem Header="Set _Wallpaper">
+                                <MenuItem x:Name="WallpaperFillContextMenuItem" Header="_Fill" Click="SetWallpaperFill_Click" />
+                                <MenuItem x:Name="WallpaperFitContextMenuItem" Header="_Fit" Click="SetWallpaperFit_Click" />
+                                <MenuItem x:Name="WallpaperStretchContextMenuItem" Header="_Stretch" Click="SetWallpaperStretch_Click" />
+                                <MenuItem x:Name="WallpaperTileContextMenuItem" Header="_Tile" Click="SetWallpaperTile_Click" />
+                                <MenuItem x:Name="WallpaperCenterContextMenuItem" Header="_Center" Click="SetWallpaperCenter_Click" />
+                                <Separator />
+                                <MenuItem Header="_Clear Wallpaper" Click="ClearWallpaper_Click" />
+                            </MenuItem>
                         </ContextMenu>
                     </ListView.ContextMenu>
                     <ListView.View>
@@ -283,7 +306,8 @@
                          PreviewKeyDown="FileList_PreviewKeyDown"
                          PreviewTextInput="FileList_PreviewTextInput"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         ScrollViewer.VerticalScrollBarVisibility="Auto">
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         ContextMenuOpening="FileList_ContextMenuOpening">
                     <ListBox.ContextMenu>
                         <ContextMenu>
                             <MenuItem x:Name="CopyImageThumbnailContextMenuItem"
@@ -291,6 +315,15 @@
                                       InputGestureText="Ctrl+Shift+C"
                                       Click="CopyImage_Click"
                                       IsEnabled="False" />
+                            <MenuItem Header="Set _Wallpaper">
+                                <MenuItem x:Name="WallpaperFillThumbnailContextMenuItem" Header="_Fill" Click="SetWallpaperFill_Click" />
+                                <MenuItem x:Name="WallpaperFitThumbnailContextMenuItem" Header="_Fit" Click="SetWallpaperFit_Click" />
+                                <MenuItem x:Name="WallpaperStretchThumbnailContextMenuItem" Header="_Stretch" Click="SetWallpaperStretch_Click" />
+                                <MenuItem x:Name="WallpaperTileThumbnailContextMenuItem" Header="_Tile" Click="SetWallpaperTile_Click" />
+                                <MenuItem x:Name="WallpaperCenterThumbnailContextMenuItem" Header="_Center" Click="SetWallpaperCenter_Click" />
+                                <Separator />
+                                <MenuItem Header="_Clear Wallpaper" Click="ClearWallpaper_Click" />
+                            </MenuItem>
                         </ContextMenu>
                     </ListBox.ContextMenu>
                     <ListBox.ItemsPanel>
