@@ -2,6 +2,14 @@ VibeSee - Changelog
 
 Version 1.2.0 (in development)
 - Added an asynchronous Image Properties column to the browser file list, showing image dimensions, bit depth, and format.
+- Added parent-folder navigation, subdirectories, and all file types to the browser file list.
+- Added file-list keyboard navigation and Enter/double-click actions for folders and supported images.
+- Added native Windows shell icons for folders, files, and drives without opening or locking the listed files.
+- Focused the file list on startup and after navigation, with incremental type-ahead search.
+- Added Alt+Up and Backspace parent navigation, including navigation from drive roots to Computer.
+- Added a virtual Computer view for available drives with safe handling of unready drives.
+- Computer view sorts drives by drive letter, with drive-letter type-ahead navigation.
+- Non-image files open with their default Windows application on Enter or double-click.
 
 Version 1.1.0 (in development)
 - Added portable ZIP packaging, SHA256 checksum generation, and SmartScreen/verification notes in README.md.

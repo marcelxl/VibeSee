@@ -1,0 +1,119 @@
+using System.ComponentModel;
+using System.IO;
+using System.Runtime.CompilerServices;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using VibeSee.Services;
+
+namespace VibeSee.Models;
+
+public enum BrowserEntryKind
+{
+    ParentDirectory,
+    Directory,
+    Drive,
+    Image,
+    File
+}
+
+public sealed class BrowserEntry : INotifyPropertyChanged
+{
+    private BrowserEntry(
+        BrowserEntryKind kind,
+        string fullPath,
+        string name,
+        string extension,
+        long? length,
+        DateTime? lastWriteTimeUtc,
+        ImageEntry? image,
+        string? lengthDisplay,
+        ImageSource icon,
+        bool isDriveReady = true)
+    {
+        Kind = kind;
+        FullPath = fullPath;
+        Name = name;
+        Extension = extension;
+        Length = length;
+        LastWriteTimeUtc = lastWriteTimeUtc;
+        LengthDisplay = lengthDisplay ?? (length is null ? string.Empty : ImageEntry.FormatBytes(length.Value));
+        ModifiedDisplay = lastWriteTimeUtc?.ToLocalTime().ToString("g") ?? string.Empty;
+        Image = image;
+        Icon = icon;
+        IsDriveReady = isDriveReady;
+        if (image is not null)
+        {
+            image.PropertyChanged += Image_PropertyChanged;
+        }
+    }
+
+    public BrowserEntryKind Kind { get; }
+    public string FullPath { get; }
+    public string Name { get; }
+    public string Extension { get; }
+    public long? Length { get; }
+    public DateTime? LastWriteTimeUtc { get; }
+    public string LengthDisplay { get; }
+    public string ModifiedDisplay { get; }
+    public ImageEntry? Image { get; }
+    public string DriveLetter => IsDrive
+        ? (Path.GetPathRoot(FullPath) ?? FullPath).TrimEnd(
+            Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+        : string.Empty;
+    public ImageSource Icon { get; }
+    public bool IsDriveReady { get; }
+    public string ImageProperties => Image?.ImageProperties ?? string.Empty;
+    public BitmapSource? Thumbnail => Image?.Thumbnail;
+    public bool IsParentDirectory => Kind == BrowserEntryKind.ParentDirectory;
+    public bool IsDirectory => Kind is BrowserEntryKind.ParentDirectory or BrowserEntryKind.Directory;
+    public bool IsDrive => Kind == BrowserEntryKind.Drive;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public static BrowserEntry ParentDirectory(string path) =>
+        new(BrowserEntryKind.ParentDirectory, path, "..", "Folder", null, null, null,
+            null, ShellIconService.GetParentDirectoryIcon());
+
+    public static BrowserEntry Directory(string path, DateTime lastWriteTimeUtc) =>
+        new(BrowserEntryKind.Directory, Path.GetFullPath(path),
+            Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)),
+            "Folder", null, lastWriteTimeUtc, null, null, ShellIconService.GetFolderIcon());
+
+    public static BrowserEntry ImageFile(ImageEntry image) =>
+        new(BrowserEntryKind.Image, image.FullPath, image.Name, image.Extension,
+            image.Length, image.LastWriteTimeUtc, image, null,
+            ShellIconService.GetFileIcon(Path.GetExtension(image.FullPath)));
+
+    public static BrowserEntry File(string path, long length, DateTime lastWriteTimeUtc) =>
+        new(BrowserEntryKind.File, Path.GetFullPath(path), Path.GetFileName(path),
+            Path.GetExtension(path).ToUpperInvariant(), length, lastWriteTimeUtc, null, null,
+            ShellIconService.GetFileIcon(Path.GetExtension(path)));
+
+    public static BrowserEntry Drive(
+        string path,
+        string name,
+        DriveType driveType,
+        bool isReady,
+        long? totalSize,
+        long? freeSpace) =>
+        new(BrowserEntryKind.Drive, Path.GetPathRoot(path) ?? path, name, "Drive", totalSize, null, null,
+            totalSize is null || freeSpace is null
+                ? null
+                : $"{ImageEntry.FormatBytes(freeSpace.Value)} free of {ImageEntry.FormatBytes(totalSize.Value)}",
+            ShellIconService.GetDriveIcon(path, driveType), isReady);
+
+    private void Image_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ImageEntry.ImageProperties))
+        {
+            OnPropertyChanged(nameof(ImageProperties));
+        }
+        else if (e.PropertyName == nameof(ImageEntry.Thumbnail))
+        {
+            OnPropertyChanged(nameof(Thumbnail));
+        }
+    }
+
+    private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+}

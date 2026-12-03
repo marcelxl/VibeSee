@@ -29,8 +29,8 @@
             </MenuItem>
             <MenuItem Header="_Edit">
                 <MenuItem Header="Select _All" InputGestureText="Ctrl+A" Click="SelectAll_Click" />
-                <MenuItem Header="_Rename" InputGestureText="F2" Click="Rename_Click" />
-                <MenuItem Header="_Delete" InputGestureText="Delete" Click="Delete_Click" />
+                <MenuItem x:Name="RenameMenuItem" Header="_Rename" InputGestureText="F2" Click="Rename_Click" IsEnabled="False" />
+                <MenuItem x:Name="DeleteMenuItem" Header="_Delete" InputGestureText="Delete" Click="Delete_Click" IsEnabled="False" />
                 <MenuItem x:Name="RotateLeftMenuItem"
                           Header="Rotate _Left"
                           InputGestureText="Ctrl+Shift+Left"
@@ -42,18 +42,18 @@
                           Click="RotateRight_Click"
                           IsEnabled="False" />
                 <Separator />
-                <MenuItem Header="_Copy" InputGestureText="Ctrl+C" Click="Copy_Click" />
-                <MenuItem Header="Cu_t" InputGestureText="Ctrl+X" Click="Cut_Click" />
-                <MenuItem Header="_Paste" InputGestureText="Ctrl+V" Click="Paste_Click" />
+                <MenuItem x:Name="CopyMenuItem" Header="_Copy" InputGestureText="Ctrl+C" Click="Copy_Click" IsEnabled="False" />
+                <MenuItem x:Name="CutMenuItem" Header="Cu_t" InputGestureText="Ctrl+X" Click="Cut_Click" IsEnabled="False" />
+                <MenuItem x:Name="PasteMenuItem" Header="_Paste" InputGestureText="Ctrl+V" Click="Paste_Click" IsEnabled="False" />
             </MenuItem>
             <MenuItem Header="_View">
                 <MenuItem Header="_Details" Click="DetailsView_Click" />
                 <MenuItem Header="_Thumbnails" Click="ThumbnailsView_Click" />
-                <MenuItem Header="_Fullscreen Viewer" InputGestureText="Ctrl+F" Click="FullscreenViewer_Click" />
+                <MenuItem x:Name="FullscreenViewerMenuItem" Header="_Fullscreen Viewer" InputGestureText="Ctrl+F" Click="FullscreenViewer_Click" IsEnabled="False" />
                 <Separator />
                 <MenuItem x:Name="SlideshowMenuItem"
                           Header="_Start Slideshow"
-                          InputGestureText="F5 / S"
+                          InputGestureText="F5"
                           Click="Slideshow_Click"
                           IsEnabled="False" />
                 <MenuItem Header="Slideshow _Settings..." Click="SlideshowSettings_Click" />
@@ -69,34 +69,34 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <DockPanel Grid.Row="0" LastChildFill="True">
-                <Button DockPanel.Dock="Left" Width="32" Margin="0,0,4,0" ToolTip="Up one level (Backspace)" Click="UpOneLevel_Click">↑</Button>
+                <Button x:Name="UpButton" DockPanel.Dock="Left" Width="32" Margin="0,0,4,0" ToolTip="Up one level (Alt+Up / Backspace)" Click="UpOneLevel_Click" IsEnabled="False">↑</Button>
                 <Button DockPanel.Dock="Right" Margin="4,0,0,0" Padding="12,2" ToolTip="Go to path (Enter)" Click="GoToPath_Click">Go</Button>
                 <TextBox x:Name="PathBox" VerticalContentAlignment="Center" KeyDown="PathBox_KeyDown" />
             </DockPanel>
             <ToolBarTray Grid.Row="1" IsLocked="True">
                 <ToolBar>
-                    <Button ToolTip="Previous image" Click="Previous_Click">
+                    <Button x:Name="PreviousButton" ToolTip="Previous image" Click="Previous_Click" IsEnabled="False">
                         <Image Source="{StaticResource IconPrevious}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
-                    <Button ToolTip="Next image" Click="Next_Click">
+                    <Button x:Name="NextButton" ToolTip="Next image" Click="Next_Click" IsEnabled="False">
                         <Image Source="{StaticResource IconNext}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
                     <Separator />
-                    <Button ToolTip="Zoom in" Click="ZoomIn_Click">
+                    <Button x:Name="ZoomInButton" ToolTip="Zoom in" Click="ZoomIn_Click" IsEnabled="False">
                         <Image Source="{StaticResource IconZoomIn}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
-                    <Button ToolTip="Zoom out" Click="ZoomOut_Click">
+                    <Button x:Name="ZoomOutButton" ToolTip="Zoom out" Click="ZoomOut_Click" IsEnabled="False">
                         <Image Source="{StaticResource IconZoomOut}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
-                    <Button ToolTip="Fit to window" Click="Fit_Click">
+                    <Button x:Name="FitButton" ToolTip="Fit to window" Click="Fit_Click" IsEnabled="False">
                         <Image Source="{StaticResource IconFitToWindow}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
-                    <Button ToolTip="Actual size" Click="ActualSize_Click">
+                    <Button x:Name="ActualSizeButton" ToolTip="Actual size" Click="ActualSize_Click" IsEnabled="False">
                         <Image Source="{StaticResource IconActualSize}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
                     <Separator />
                     <Button x:Name="SlideshowButton"
-                            ToolTip="Start Slideshow (F5 / S)"
+                            ToolTip="Start Slideshow (F5)"
                             Click="Slideshow_Click"
                             IsEnabled="False">
                         <Image Source="{StaticResource IconSlideshow}" Style="{StaticResource ToolbarIconImageStyle}" />
@@ -131,10 +131,10 @@
                         </Image>
                     </Button>
                     <Separator />
-                    <Button ToolTip="Delete selected files (Delete)" Click="Delete_Click">
+                    <Button x:Name="DeleteButton" ToolTip="Delete selected items (Delete)" Click="Delete_Click" IsEnabled="False">
                         <Image Source="{StaticResource IconDelete}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
-                    <Button ToolTip="Fullscreen viewer (Ctrl+F, Alt+Enter)" Click="FullscreenViewer_Click">
+                    <Button x:Name="FullscreenViewerButton" ToolTip="Fullscreen viewer (Ctrl+F, Alt+Enter)" Click="FullscreenViewer_Click" IsEnabled="False">
                         <Image Source="{StaticResource IconFullscreen}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
                     <Separator />
@@ -188,10 +188,24 @@
                           SelectionMode="Extended"
                           SelectionChanged="ImageList_SelectionChanged"
                           MouseDoubleClick="ImageList_MouseDoubleClick"
+                          PreviewKeyDown="FileList_PreviewKeyDown"
+                          PreviewTextInput="FileList_PreviewTextInput"
+                          GridViewColumnHeader.Click="DetailsList_ColumnHeader_Click"
                           ScrollViewer.CanContentScroll="True">
                     <ListView.View>
                         <GridView>
-                            <GridViewColumn Header="Name" Width="280" DisplayMemberBinding="{Binding Name}" />
+                            <GridViewColumn Header="Name" Width="280">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,7,0"
+                                                   Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                                                   SnapsToDevicePixels="True" />
+                                            <TextBlock Text="{Binding Name}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
                             <GridViewColumn Header="Type" Width="72" DisplayMemberBinding="{Binding Extension}" />
                             <GridViewColumn Header="Size" Width="90" DisplayMemberBinding="{Binding LengthDisplay}" />
                             <GridViewColumn Header="Image Properties" Width="160" DisplayMemberBinding="{Binding ImageProperties}" />
@@ -204,6 +218,8 @@
                          SelectionMode="Extended"
                          SelectionChanged="ImageList_SelectionChanged"
                          MouseDoubleClick="ImageList_MouseDoubleClick"
+                         PreviewKeyDown="FileList_PreviewKeyDown"
+                         PreviewTextInput="FileList_PreviewTextInput"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          ScrollViewer.VerticalScrollBarVisibility="Auto">
                     <ListBox.ItemsPanel>
@@ -225,11 +241,37 @@
                             <Border BorderBrush="#FFD0D0D0" BorderThickness="1" Padding="3">
                                 <StackPanel>
                                     <Border Height="105" Background="#FFF4F4F4">
-                                        <Image Source="{Binding Thumbnail}"
-                                               Width="120"
-                                               Height="100"
-                                               Stretch="Uniform"
-                                               RenderOptions.BitmapScalingMode="HighQuality" />
+                                        <Grid>
+                                            <Image Source="{Binding Thumbnail}"
+                                                   Width="120"
+                                                   Height="100"
+                                                   Stretch="Uniform"
+                                                   RenderOptions.BitmapScalingMode="HighQuality">
+                                                <Image.Style>
+                                                    <Style TargetType="{x:Type Image}">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Thumbnail}" Value="{x:Null}">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Image.Style>
+                                            </Image>
+                                            <Image Source="{Binding Icon}" Width="32" Height="32" Stretch="Uniform"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <Image.Style>
+                                                    <Style TargetType="{x:Type Image}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Thumbnail}" Value="{x:Null}">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Image.Style>
+                                            </Image>
+                                        </Grid>
                                     </Border>
                                     <TextBlock Text="{Binding Name}"
                                                Margin="0,4,0,0"

@@ -1,4 +1,10 @@
-#define AppVersion GetEnv("VIBESEE_APP_VERSION")
+#ifndef AppVersion
+  #if GetEnv("VIBESEE_APP_VERSION") == ""
+    #define AppVersion "1.2.0"
+  #else
+    #define AppVersion GetEnv("VIBESEE_APP_VERSION")
+  #endif
+#endif
 
 [Setup]
 AppId={{A66D13B7-FB26-4D0A-B2B0-CB0C7BD614F4}

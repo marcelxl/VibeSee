@@ -1,9 +1,15 @@
 using System.Collections.ObjectModel;
+using System.Collections;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using VibeSee.Models;
@@ -16,24 +22,33 @@ namespace VibeSee;
 
 public partial class MainWindow : Window
 {
+    private const string ComputerPath = "Computer";
     private readonly FileSystemImageSource _imageSource = new();
     private readonly ImageCacheService _imageCache = new();
     private readonly ImagePropertiesService _imageProperties = new();
     private readonly ObservableCollection<ImageEntry> _images = [];
+    private readonly ObservableCollection<BrowserEntry> _browserEntries = [];
+    private readonly ListCollectionView _browserView;
     private readonly HashSet<TreeViewItem> _loadedFolders = [];
     private readonly DispatcherTimer _folderRefreshDebounceTimer;
+    private readonly DispatcherTimer _typeAheadResetTimer;
     private readonly string? _startPath;
     private readonly bool _startFullscreen;
     private FileSystemWatcher? _folderWatcher;
     private CancellationTokenSource? _thumbnailCancellation;
+    private CancellationTokenSource? _folderLoadCancellation;
     private CancellationTokenSource? _previewCancellation;
     private CancellationTokenSource? _imagePropertiesCancellation;
     private string? _currentDirectory;
+    private string _typeAheadBuffer = string.Empty;
     private long _previewGeneration;
     private bool _syncingSelection;
     private bool _syncingTree;
     private bool _thumbnailMode;
     private bool _openingViewer;
+    private bool _isComputerView;
+    private string _sortProperty = nameof(BrowserEntry.Name);
+    private ListSortDirection _sortDirection = ListSortDirection.Ascending;
 
     public MainWindow(string? startPath = null, bool startFullscreen = false)
     {
@@ -43,13 +58,24 @@ public partial class MainWindow : Window
         Title = $"VibeSee {version.ToString(3)}";
         _startPath = startPath;
         _startFullscreen = startFullscreen;
+        _browserView = (ListCollectionView)CollectionViewSource.GetDefaultView(_browserEntries);
+        _browserView.CustomSort = new BrowserEntryComparer(_sortProperty, _sortDirection);
         _folderRefreshDebounceTimer = new DispatcherTimer
         {
             Interval = TimeSpan.FromMilliseconds(300)
         };
         _folderRefreshDebounceTimer.Tick += FolderRefreshDebounceTimer_Tick;
-        DetailsList.ItemsSource = _images;
-        ThumbnailList.ItemsSource = _images;
+        _typeAheadResetTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(800)
+        };
+        _typeAheadResetTimer.Tick += (_, _) =>
+        {
+            _typeAheadResetTimer.Stop();
+            _typeAheadBuffer = string.Empty;
+        };
+        DetailsList.ItemsSource = _browserView;
+        ThumbnailList.ItemsSource = _browserView;
         _imageCache.ImageInvalidated += ImageCache_ImageInvalidated;
         Closed += MainWindow_Closed;
     }
@@ -65,6 +91,7 @@ public partial class MainWindow : Window
             {
                 initialPath = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             }
+
         }
 
         await NavigateToPathAsync(initialPath);
@@ -113,8 +140,14 @@ public partial class MainWindow : Window
     private async void FolderTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
         if (_syncingTree || e.NewValue is not TreeViewItem { Tag: string path } ||
-            path is "computer-root" or "load-placeholder")
+            path == "load-placeholder")
         {
+            return;
+        }
+
+        if (path == "computer-root")
+        {
+            await NavigateToComputerAsync();
             return;
         }
 
@@ -149,7 +182,8 @@ public partial class MainWindow : Window
             _loadedFolders.Add(item);
         }
         catch (Exception exception) when (exception is UnauthorizedAccessException or IOException or
-                                           System.Security.SecurityException)
+                                           System.Security.SecurityException or
+                                           System.ComponentModel.Win32Exception)
         {
             item.Items.Clear();
             SetStatusMessage($"Cannot read folders in {path}: {exception.Message}");
@@ -160,6 +194,12 @@ public partial class MainWindow : Window
     {
         if (string.IsNullOrWhiteSpace(path))
         {
+            return;
+        }
+
+        if (path.Equals(ComputerPath, StringComparison.OrdinalIgnoreCase))
+        {
+            await NavigateToComputerAsync();
             return;
         }
 
@@ -200,7 +240,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task NavigateToFolderAsync(string path, bool synchronizeTree)
+    private async Task NavigateToFolderAsync(string path, bool synchronizeTree, string? selectPathAfterNavigation = null)
     {
         CancelImagePropertiesScan();
         var fullPath = Path.GetFullPath(path);
@@ -210,29 +250,59 @@ public partial class MainWindow : Window
         }
 
         _currentDirectory = fullPath;
+        _isComputerView = false;
         PathBox.Text = fullPath;
         SetStatusMessage($"Loading {fullPath}...");
 
         _thumbnailCancellation?.Cancel();
         _thumbnailCancellation?.Dispose();
         _thumbnailCancellation = new CancellationTokenSource();
+        _folderLoadCancellation?.Cancel();
+        _folderLoadCancellation?.Dispose();
+        _folderLoadCancellation = new CancellationTokenSource();
+        var folderLoadCancellation = _folderLoadCancellation;
         _previewCancellation?.Cancel();
         _previewGeneration++;
         PreviewImage.Source = null;
         PreviewMessage.Text = "Select an image to preview";
+        _browserEntries.Clear();
         _images.Clear();
+        UpdateBrowserCommands();
+        UpdateImageCommands(null);
         UpdateSlideshowCommands();
 
         try
         {
-            var images = await _imageSource.GetImagesAsync(fullPath, CancellationToken.None);
-            foreach (var image in images)
+            var contents = await _imageSource.GetFolderContentsAsync(fullPath, folderLoadCancellation.Token);
+            if (folderLoadCancellation.IsCancellationRequested ||
+                !string.Equals(_currentDirectory, fullPath, StringComparison.OrdinalIgnoreCase))
             {
-                _images.Add(image);
+                return;
             }
 
+            var parent = Directory.GetParent(fullPath)?.FullName;
+            if (parent is not null)
+            {
+                _browserEntries.Add(BrowserEntry.ParentDirectory(parent));
+            }
+            else if (Path.GetPathRoot(fullPath) is { } root &&
+                     fullPath.Equals(root, StringComparison.OrdinalIgnoreCase))
+            {
+                _browserEntries.Add(BrowserEntry.ParentDirectory(ComputerPath));
+            }
+
+            foreach (var entry in contents.Entries)
+            {
+                _browserEntries.Add(entry);
+                if (entry.Image is not null)
+                {
+                    _images.Add(entry.Image);
+                }
+            }
+
+            _browserView.Refresh();
             UpdateSlideshowCommands();
-            StatusPosition.Text = $"0 / {_images.Count}";
+            StatusPosition.Text = $"0 / {GetNavigableEntryCount()}";
             if (_images.Count == 0)
             {
                 ClearSelectionStatus();
@@ -244,22 +314,135 @@ public partial class MainWindow : Window
                 PreviewMessage.Text = string.Empty;
                 _ = LoadThumbnailsAsync(_thumbnailCancellation.Token);
                 StartImagePropertiesScan();
-                SetStatusMessage($"{_images.Count} image(s)");
-                if (synchronizeTree)
-                {
-                    await SynchronizeTreeSelectionAsync(fullPath);
-                }
             }
+
+            if (synchronizeTree)
+            {
+                await SynchronizeTreeSelectionAsync(fullPath);
+            }
+
+            var selectedEntry = selectPathAfterNavigation is null
+                ? null
+                : _browserEntries.FirstOrDefault(entry =>
+                    entry.FullPath.Equals(selectPathAfterNavigation, StringComparison.OrdinalIgnoreCase));
+            selectedEntry ??= _browserView.Cast<BrowserEntry>().FirstOrDefault();
+            SelectBrowserEntry(selectedEntry);
+            UpdateBrowserCommands();
+            SetStatusMessage(contents.Errors.Count == 0
+                ? $"{GetNavigableEntryCount()} item(s)"
+                : $"Loaded {GetNavigableEntryCount()} item(s); skipped {contents.Errors.Count} inaccessible item(s)");
         }
         catch (Exception exception) when (exception is UnauthorizedAccessException or IOException or
-                                           System.Security.SecurityException)
+                                           System.Security.SecurityException or
+                                           System.ComponentModel.Win32Exception)
         {
+            if (folderLoadCancellation.IsCancellationRequested)
+            {
+                return;
+            }
+
+            _browserEntries.Clear();
             _images.Clear();
+            UpdateBrowserCommands();
             UpdateSlideshowCommands();
+            UpdateImageCommands(null);
             ClearSelectionStatus();
             PreviewImage.Source = null;
             PreviewMessage.Text = "Folder could not be read";
             SetStatusMessage($"Cannot read {fullPath}: {exception.Message}");
+        }
+        catch (OperationCanceledException) when (folderLoadCancellation.IsCancellationRequested)
+        {
+        }
+    }
+
+    private async Task NavigateToComputerAsync(string? selectDrivePath = null)
+    {
+        CancelImagePropertiesScan();
+        DisposeFolderWatcher();
+        _isComputerView = true;
+        _currentDirectory = null;
+        PathBox.Text = ComputerPath;
+        SetStatusMessage("Loading drives...");
+
+        _thumbnailCancellation?.Cancel();
+        _thumbnailCancellation?.Dispose();
+        _thumbnailCancellation = new CancellationTokenSource();
+        _folderLoadCancellation?.Cancel();
+        _folderLoadCancellation?.Dispose();
+        _folderLoadCancellation = new CancellationTokenSource();
+        var folderLoadCancellation = _folderLoadCancellation;
+        _previewCancellation?.Cancel();
+        _previewGeneration++;
+        PreviewImage.Source = null;
+        PreviewMessage.Text = string.Empty;
+        _browserEntries.Clear();
+        _images.Clear();
+        UpdateBrowserCommands();
+        UpdateImageCommands(null);
+        UpdateSlideshowCommands();
+
+        try
+        {
+            var drives = await _imageSource.GetComputerEntriesAsync(folderLoadCancellation.Token);
+            if (folderLoadCancellation.IsCancellationRequested || !_isComputerView)
+            {
+                return;
+            }
+
+            foreach (var drive in drives)
+            {
+                _browserEntries.Add(drive);
+            }
+
+            _browserView.Refresh();
+            StatusPosition.Text = $"0 / {drives.Count}";
+            ClearSelectionStatus();
+            PreviewImage.Source = null;
+            PreviewMessage.Text = string.Empty;
+            SelectComputerTreeRoot();
+            var selected = selectDrivePath is null
+                ? null
+                : _browserEntries.FirstOrDefault(entry =>
+                    entry.IsDrive && entry.FullPath.Equals(selectDrivePath, StringComparison.OrdinalIgnoreCase));
+            SelectBrowserEntry(selected ?? _browserView.Cast<BrowserEntry>().FirstOrDefault());
+            UpdateBrowserCommands();
+            SetStatusMessage($"{drives.Count} drive{(drives.Count == 1 ? string.Empty : "s")}");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           System.Security.SecurityException or
+                                           System.ComponentModel.Win32Exception)
+        {
+            if (folderLoadCancellation.IsCancellationRequested)
+            {
+                return;
+            }
+
+            _browserEntries.Clear();
+            ClearSelectionStatus();
+            UpdateBrowserCommands();
+            SetStatusMessage($"Could not enumerate drives: {exception.Message}");
+        }
+        catch (OperationCanceledException) when (folderLoadCancellation.IsCancellationRequested)
+        {
+        }
+    }
+
+    private void SelectComputerTreeRoot()
+    {
+        if (FolderTree.Items.Count == 0 || FolderTree.Items[0] is not TreeViewItem computer)
+        {
+            return;
+        }
+
+        _syncingTree = true;
+        try
+        {
+            computer.IsSelected = true;
+        }
+        finally
+        {
+            _syncingTree = false;
         }
     }
 
@@ -371,18 +554,37 @@ public partial class MainWindow : Window
             _syncingSelection = false;
         }
 
-        var selected = GetSelectedImages();
-        UpdateRotationCommands(selected.FirstOrDefault());
-        if (selected.Count == 0)
+        var selected = GetSelectedEntries().FirstOrDefault();
+        UpdateBrowserCommands();
+        UpdateImageCommands(selected?.Image);
+        if (selected?.Image is not { } image)
         {
             ClearSelectionStatus();
-            PreviewImage.Source = null;
-            PreviewMessage.Text = string.Empty;
+            ClearQuickPreview();
+            if (selected is not null)
+            {
+                StatusName.Text = selected.Name;
+                StatusPosition.Text = selected.IsParentDirectory
+                    ? $"0 / {GetNavigableEntryCount()}"
+                    : $"{GetNavigableEntryIndex(selected) + 1} / {GetNavigableEntryCount()}";
+                StatusSize.Text = selected.LengthDisplay;
+            }
+
             return;
         }
 
-        UpdateFileStatus(selected[0]);
-        _ = LoadPreviewAsync(selected[0]);
+        UpdateFileStatus(image);
+        _ = LoadPreviewAsync(image);
+    }
+
+    private void ClearQuickPreview()
+    {
+        _previewCancellation?.Cancel();
+        _previewCancellation?.Dispose();
+        _previewCancellation = null;
+        _previewGeneration++;
+        PreviewImage.Source = null;
+        PreviewMessage.Text = string.Empty;
     }
 
     private async Task LoadPreviewAsync(ImageEntry entry)
@@ -434,9 +636,11 @@ public partial class MainWindow : Window
 
     private void UpdateFileStatus(ImageEntry entry)
     {
-        var index = _images.IndexOf(entry);
+        var browserEntry = _browserEntries.FirstOrDefault(item => ReferenceEquals(item.Image, entry));
         StatusName.Text = entry.Name;
-        StatusPosition.Text = $"{index + 1} / {_images.Count}";
+        StatusPosition.Text = browserEntry is null
+            ? $"0 / {GetNavigableEntryCount()}"
+            : $"{GetNavigableEntryIndex(browserEntry) + 1} / {GetNavigableEntryCount()}";
         StatusSize.Text = entry.LengthDisplay;
         StatusResolution.Text = "Loading...";
         StatusDepth.Text = "Loading...";
@@ -444,8 +648,8 @@ public partial class MainWindow : Window
 
     private void ClearSelectionStatus()
     {
-        StatusName.Text = "No image selected";
-        StatusPosition.Text = $"0 / {_images.Count}";
+        StatusName.Text = _isComputerView ? "No drive selected" : "No image selected";
+        StatusPosition.Text = $"0 / {GetNavigableEntryCount()}";
         StatusResolution.Text = "—";
         StatusDepth.Text = "—";
         StatusSize.Text = "—";
@@ -454,22 +658,253 @@ public partial class MainWindow : Window
     private void SelectImage(ImageEntry entry)
     {
         var list = _thumbnailMode ? ThumbnailList : DetailsList;
-        list.SelectedItems.Clear();
-        list.SelectedItem = entry;
-        list.ScrollIntoView(entry);
-        list.Focus();
+        var browserEntry = _browserEntries.FirstOrDefault(item => ReferenceEquals(item.Image, entry));
+        if (browserEntry is not null)
+        {
+            list.SelectedItems.Clear();
+            list.SelectedItem = browserEntry;
+            list.ScrollIntoView(browserEntry);
+            FocusFileList();
+        }
     }
 
     private List<ImageEntry> GetSelectedImages() =>
-        (_thumbnailMode ? ThumbnailList.SelectedItems : DetailsList.SelectedItems)
-        .Cast<ImageEntry>()
+        GetSelectedEntries()
+        .Select(entry => entry.Image)
+        .OfType<ImageEntry>()
         .ToList();
 
-    private void ImageList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    private List<BrowserEntry> GetSelectedEntries() =>
+        (_thumbnailMode ? ThumbnailList.SelectedItems : DetailsList.SelectedItems)
+        .Cast<BrowserEntry>()
+        .ToList();
+
+    private async void ImageList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (GetSelectedImages().FirstOrDefault() is { } entry)
+        if (GetSelectedEntries().FirstOrDefault() is { } entry)
         {
-            OpenViewer(entry.FullPath, fullscreen: false);
+            await OpenBrowserEntryAsync(entry);
+        }
+    }
+
+    private async Task OpenBrowserEntryAsync(BrowserEntry entry)
+    {
+        switch (entry.Kind)
+        {
+            case BrowserEntryKind.ParentDirectory:
+            {
+                var previousDirectory = _currentDirectory;
+                if (entry.FullPath.Equals(ComputerPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    await NavigateToComputerAsync(previousDirectory);
+                }
+                else
+                {
+                    await NavigateToFolderAsync(entry.FullPath, synchronizeTree: true, previousDirectory);
+                }
+
+                break;
+            }
+            case BrowserEntryKind.Directory:
+                await NavigateToFolderAsync(entry.FullPath, synchronizeTree: true);
+                break;
+            case BrowserEntryKind.Drive:
+                await OpenDriveAsync(entry);
+                break;
+            case BrowserEntryKind.Image:
+                OpenViewer(entry.FullPath, fullscreen: false);
+                break;
+            case BrowserEntryKind.File:
+                OpenFileInShell(entry);
+                break;
+        }
+    }
+
+    private void OpenFileInShell(BrowserEntry entry)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(entry.FullPath) { UseShellExecute = true });
+        }
+        catch (Win32Exception exception) when (exception.NativeErrorCode == 1223)
+        {
+        }
+        catch (Win32Exception)
+        {
+            SetStatusMessage(
+                $"Could not open {entry.Name}. Check that the file exists and a default application is installed.");
+        }
+        catch (Exception)
+        {
+            SetStatusMessage(
+                $"Could not open {entry.Name}. Check that the file exists and a default application is installed.");
+        }
+    }
+
+    private async Task OpenDriveAsync(BrowserEntry entry)
+    {
+        try
+        {
+            var drive = new DriveInfo(entry.FullPath);
+            if (!drive.IsReady)
+            {
+                SetStatusMessage($"{entry.Name} is not ready.");
+                return;
+            }
+
+            await NavigateToFolderAsync(entry.FullPath, synchronizeTree: true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           System.Security.SecurityException)
+        {
+            SetStatusMessage($"Could not open {entry.Name}: {exception.Message}");
+        }
+    }
+
+    private void SelectBrowserEntry(BrowserEntry? entry)
+    {
+        var list = _thumbnailMode ? ThumbnailList : DetailsList;
+        list.SelectedItems.Clear();
+        if (entry is not null)
+        {
+            list.SelectedItem = entry;
+            list.ScrollIntoView(entry);
+        }
+
+        FocusFileList();
+    }
+
+    private void FocusFileList()
+    {
+        var list = _thumbnailMode ? ThumbnailList : DetailsList;
+        var selected = list.SelectedItem;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            if (!ReferenceEquals(list, _thumbnailMode ? ThumbnailList : DetailsList))
+            {
+                return;
+            }
+
+            list.Focus();
+            Keyboard.Focus(list);
+            if (selected is null || !Equals(list.SelectedItem, selected))
+            {
+                return;
+            }
+
+            if (list.ItemContainerGenerator.ContainerFromItem(selected) is Control container)
+            {
+                container.Focus();
+                Keyboard.Focus(container);
+                return;
+            }
+
+            EventHandler? statusChanged = null;
+            var containerGenerationHandled = false;
+            statusChanged = (_, _) =>
+            {
+                if (containerGenerationHandled ||
+                    list.ItemContainerGenerator.Status != GeneratorStatus.ContainersGenerated)
+                {
+                    return;
+                }
+
+                containerGenerationHandled = true;
+                list.ItemContainerGenerator.StatusChanged -= statusChanged;
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+                {
+                    if (Equals(list.SelectedItem, selected) &&
+                        list.ItemContainerGenerator.ContainerFromItem(selected) is Control generatedContainer)
+                    {
+                        list.Focus();
+                        generatedContainer.Focus();
+                        Keyboard.Focus(generatedContainer);
+                    }
+                }));
+            };
+            list.ItemContainerGenerator.StatusChanged += statusChanged;
+            list.UpdateLayout();
+            if (list.ItemContainerGenerator.Status == GeneratorStatus.ContainersGenerated)
+            {
+                statusChanged(list, EventArgs.Empty);
+            }
+        }));
+    }
+
+    private int GetNavigableEntryCount() =>
+        _browserView.Cast<BrowserEntry>().Count(entry => !entry.IsParentDirectory);
+
+    private int GetNavigableEntryIndex(BrowserEntry entry) =>
+        _browserView.Cast<BrowserEntry>().TakeWhile(item => !ReferenceEquals(item, entry))
+            .Count(item => !item.IsParentDirectory);
+
+    private void DetailsList_ColumnHeader_Click(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is not GridViewColumnHeader { Role: not GridViewColumnHeaderRole.Padding } header ||
+            header.Column?.Header is not string property)
+        {
+            return;
+        }
+
+        if (_sortProperty.Equals(property, StringComparison.Ordinal))
+        {
+            _sortDirection = _sortDirection == ListSortDirection.Ascending
+                ? ListSortDirection.Descending
+                : ListSortDirection.Ascending;
+        }
+        else
+        {
+            _sortProperty = property;
+            _sortDirection = ListSortDirection.Ascending;
+        }
+
+        _browserView.CustomSort = new BrowserEntryComparer(_sortProperty, _sortDirection);
+        _browserView.Refresh();
+    }
+
+    private sealed class BrowserEntryComparer(string property, ListSortDirection direction) : IComparer
+    {
+        public int Compare(object? leftValue, object? rightValue)
+        {
+            var left = leftValue as BrowserEntry;
+            var right = rightValue as BrowserEntry;
+            if (ReferenceEquals(left, right))
+            {
+                return 0;
+            }
+
+            if (left is null)
+            {
+                return -1;
+            }
+
+            if (right is null)
+            {
+                return 1;
+            }
+
+            if (left.IsParentDirectory || right.IsParentDirectory)
+            {
+                return left.IsParentDirectory ? -1 : 1;
+            }
+
+            if (left.IsDirectory != right.IsDirectory)
+            {
+                return left.IsDirectory ? -1 : 1;
+            }
+
+            var result = property == "Name" && left.IsDrive && right.IsDrive
+                ? StringComparer.OrdinalIgnoreCase.Compare(left.DriveLetter, right.DriveLetter)
+                : property switch
+            {
+                "Type" => StringComparer.OrdinalIgnoreCase.Compare(left.Extension, right.Extension),
+                "Size" => Nullable.Compare(left.Length, right.Length),
+                "Image Properties" => StringComparer.OrdinalIgnoreCase.Compare(
+                    left.ImageProperties, right.ImageProperties),
+                "Modified" => Nullable.Compare(left.LastWriteTimeUtc, right.LastWriteTimeUtc),
+                _ => StringComparer.OrdinalIgnoreCase.Compare(left.Name, right.Name)
+            };
+            return direction == ListSortDirection.Ascending ? result : -result;
         }
     }
 
@@ -480,10 +915,21 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (preferredPath is null &&
+            GetSelectedEntries().FirstOrDefault() is { Image: null })
+        {
+            return;
+        }
+
         var selected = preferredPath is null
             ? GetSelectedImages().FirstOrDefault()
             : _images.FirstOrDefault(image =>
                 image.FullPath.Equals(preferredPath, StringComparison.OrdinalIgnoreCase));
+        if (preferredPath is not null && selected is null)
+        {
+            return;
+        }
+
         var index = selected is null ? 0 : _images.IndexOf(selected);
         if (index < 0)
         {
@@ -508,7 +954,7 @@ public partial class MainWindow : Window
         viewer.Show();
     }
 
-    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    private async void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.System && e.SystemKey == Key.Enter && Keyboard.Modifiers == ModifierKeys.Alt)
         {
@@ -519,6 +965,14 @@ public partial class MainWindow : Window
 
         if (Keyboard.FocusedElement is TextBox)
         {
+            return;
+        }
+
+        if ((e.Key == Key.System && e.SystemKey == Key.Up || e.Key == Key.Up) &&
+            (Keyboard.Modifiers & ModifierKeys.Alt) != 0)
+        {
+            await NavigateUpAsync();
+            e.Handled = true;
             return;
         }
 
@@ -573,13 +1027,9 @@ public partial class MainWindow : Window
             }
         }
 
-        if (e.Key == Key.F5 || (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.None))
+        if (e.Key == Key.F5)
         {
-            if (_images.Count >= 2)
-            {
-                StartSlideshow();
-            }
-
+            StartSlideshow();
             e.Handled = true;
             return;
         }
@@ -587,11 +1037,22 @@ public partial class MainWindow : Window
         switch (e.Key)
         {
             case Key.Enter:
-                OpenViewer();
+                if (IsFileListFocused())
+                {
+                    if (GetSelectedEntries().FirstOrDefault() is { } entry)
+                    {
+                        await OpenBrowserEntryAsync(entry);
+                    }
+                }
+                else if (GetSelectedEntries().FirstOrDefault() is not { Image: null })
+                {
+                    OpenViewer();
+                }
+
                 e.Handled = true;
                 break;
             case Key.Back:
-                UpOneLevel_Click(sender, e);
+                await NavigateUpAsync();
                 e.Handled = true;
                 break;
             case Key.F2:
@@ -603,6 +1064,170 @@ public partial class MainWindow : Window
                 e.Handled = true;
                 break;
         }
+    }
+
+    private bool IsFileListFocused() => DetailsList.IsKeyboardFocusWithin || ThumbnailList.IsKeyboardFocusWithin;
+
+    private async Task NavigateUpAsync()
+    {
+        if (_isComputerView || _currentDirectory is null)
+        {
+            return;
+        }
+
+        var currentDirectory = _currentDirectory;
+        if (Directory.GetParent(currentDirectory) is { } parent)
+        {
+            await NavigateToFolderAsync(parent.FullName, synchronizeTree: true, currentDirectory);
+        }
+        else
+        {
+            await NavigateToComputerAsync(currentDirectory);
+        }
+    }
+
+    private void FileList_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (sender is not ListBox list || list.Items.Count == 0 ||
+            e.KeyboardDevice.Modifiers != ModifierKeys.None)
+        {
+            return;
+        }
+
+        var index = list.SelectedIndex;
+        var target = e.Key switch
+        {
+            Key.Home => 0,
+            Key.End => list.Items.Count - 1,
+            Key.Up => index < 0 ? 0 : Math.Max(0, index - 1),
+            Key.Down => index < 0 ? 0 : Math.Min(list.Items.Count - 1, index + 1),
+            Key.PageUp => Math.Max(0, index - GetVisiblePageSize(list)),
+            Key.PageDown => Math.Min(list.Items.Count - 1, Math.Max(0, index) + GetVisiblePageSize(list)),
+            _ => -1
+        };
+
+        if (target < 0)
+        {
+            return;
+        }
+
+        list.SelectedIndex = target;
+        list.ScrollIntoView(list.Items[target]);
+        e.Handled = true;
+    }
+
+    private void FileList_PreviewTextInput(object sender, TextCompositionEventArgs e)
+    {
+        if (sender is not ListBox list || !IsFileListFocused() ||
+            Keyboard.FocusedElement is TextBox ||
+            (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Alt)) != 0)
+        {
+            return;
+        }
+
+        var characters = new string(e.Text.Where(char.IsLetterOrDigit).ToArray());
+        if (characters.Length == 0)
+        {
+            return;
+        }
+
+        var hadActiveBuffer = _typeAheadResetTimer.IsEnabled;
+        var repeatedCharacter = hadActiveBuffer &&
+                                _typeAheadBuffer.Length == 1 &&
+                                characters.Length == 1 &&
+                                char.ToUpperInvariant(_typeAheadBuffer[0]) == char.ToUpperInvariant(characters[0]);
+        if (!hadActiveBuffer)
+        {
+            _typeAheadBuffer = string.Empty;
+        }
+
+        if (!repeatedCharacter)
+        {
+            _typeAheadBuffer += characters;
+        }
+
+        _typeAheadResetTimer.Stop();
+        _typeAheadResetTimer.Start();
+
+        var candidates = list.Items.Cast<BrowserEntry>()
+            .Where(entry => !entry.IsParentDirectory)
+            .ToArray();
+        if (candidates.Length > 0)
+        {
+            var matchDriveLetter = _isComputerView &&
+                                   _typeAheadBuffer.Length == 1 &&
+                                   candidates.Any(entry => entry.IsDrive &&
+                                       entry.DriveLetter.StartsWith(_typeAheadBuffer,
+                                           StringComparison.OrdinalIgnoreCase));
+            var selectedIndex = Array.IndexOf(candidates, list.SelectedItem);
+            var startIndex = repeatedCharacter ? (selectedIndex + 1 + candidates.Length) % candidates.Length : 0;
+            for (var offset = 0; offset < candidates.Length; offset++)
+            {
+                var candidate = candidates[(startIndex + offset) % candidates.Length];
+                var matches = matchDriveLetter
+                    ? candidate.IsDrive && candidate.DriveLetter.StartsWith(
+                        _typeAheadBuffer, StringComparison.OrdinalIgnoreCase)
+                    : candidate.Name.StartsWith(_typeAheadBuffer, StringComparison.OrdinalIgnoreCase);
+                if (!matches)
+                {
+                    continue;
+                }
+
+                list.SelectedItem = candidate;
+                list.ScrollIntoView(candidate);
+                FocusFileList();
+                break;
+            }
+        }
+
+        e.Handled = true;
+    }
+
+    private int GetVisiblePageSize(ListBox list)
+    {
+        var scrollViewer = FindVisualChild<ScrollViewer>(list);
+        var firstItem = list.ItemContainerGenerator.ContainerFromIndex(list.SelectedIndex) as FrameworkElement;
+        var itemHeight = firstItem?.ActualHeight ?? 0;
+        var itemWidth = firstItem?.ActualWidth ?? 0;
+        if (itemHeight <= 0)
+        {
+            itemHeight = GetItemContainerDimension(list, FrameworkElement.HeightProperty) ?? 24;
+        }
+
+        if (itemWidth <= 0)
+        {
+            itemWidth = GetItemContainerDimension(list, FrameworkElement.WidthProperty) ?? list.ActualWidth;
+        }
+
+        var visibleRows = Math.Max(1, (int)((scrollViewer?.ViewportHeight ?? list.ActualHeight) / itemHeight));
+        var visibleColumns = ReferenceEquals(list, ThumbnailList) && itemWidth > 0
+            ? Math.Max(1, (int)(list.ActualWidth / itemWidth))
+            : 1;
+        return visibleRows * visibleColumns;
+    }
+
+    private static double? GetItemContainerDimension(ListBox list, DependencyProperty property) =>
+        list.ItemContainerStyle?.Setters
+            .OfType<Setter>()
+            .FirstOrDefault(setter => setter.Property == property)?.Value as double?;
+
+    private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is T match)
+            {
+                return match;
+            }
+
+            if (FindVisualChild<T>(child) is { } descendant)
+            {
+                return descendant;
+            }
+        }
+
+        return null;
     }
 
     private async void PathBox_KeyDown(object sender, KeyEventArgs e)
@@ -617,31 +1242,26 @@ public partial class MainWindow : Window
     private async void GoToPath_Click(object sender, RoutedEventArgs e) =>
         await NavigateToPathAsync(PathBox.Text);
 
-    private async void UpOneLevel_Click(object sender, RoutedEventArgs e)
-    {
-        if (_currentDirectory is null)
-        {
-            return;
-        }
-
-        var parent = Directory.GetParent(_currentDirectory)?.FullName;
-        if (parent is not null)
-        {
-            await NavigateToFolderAsync(parent, synchronizeTree: true);
-        }
-    }
+    private async void UpOneLevel_Click(object sender, RoutedEventArgs e) => await NavigateUpAsync();
 
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshFolderAsync();
 
     private async Task RefreshFolderAsync(bool selectNextIfMissing = true)
     {
+        if (_isComputerView)
+        {
+            var selectedDrive = GetSelectedEntries().FirstOrDefault(entry => entry.IsDrive)?.FullPath;
+            await NavigateToComputerAsync(selectedDrive);
+            return;
+        }
+
         if (_currentDirectory is null)
         {
             return;
         }
 
-        var selected = GetSelectedImages().FirstOrDefault();
-        var selectedIndex = selected is null ? -1 : _images.IndexOf(selected);
+        var selected = GetSelectedEntries().FirstOrDefault();
+        var selectedIndex = selected is null ? -1 : GetNavigableEntryIndex(selected);
         var selectedPath = selected?.FullPath;
         await NavigateToFolderAsync(_currentDirectory, synchronizeTree: false);
 
@@ -650,16 +1270,17 @@ public partial class MainWindow : Window
             return;
         }
 
-        var refreshedSelection = _images.FirstOrDefault(image =>
-            image.FullPath.Equals(selectedPath, StringComparison.OrdinalIgnoreCase));
-        if (selectNextIfMissing && refreshedSelection is null && _images.Count > 0)
+        var refreshedSelection = _browserEntries.FirstOrDefault(entry =>
+            entry.FullPath.Equals(selectedPath, StringComparison.OrdinalIgnoreCase));
+        if (selectNextIfMissing && refreshedSelection is null && GetNavigableEntryCount() > 0)
         {
-            refreshedSelection = _images[Math.Clamp(selectedIndex, 0, _images.Count - 1)];
+            refreshedSelection = _browserView.Cast<BrowserEntry>().Where(entry => !entry.IsParentDirectory)
+                .ElementAtOrDefault(Math.Clamp(selectedIndex, 0, GetNavigableEntryCount() - 1));
         }
 
         if (refreshedSelection is not null)
         {
-            SelectImage(refreshedSelection);
+            SelectBrowserEntry(refreshedSelection);
         }
     }
 
@@ -672,7 +1293,8 @@ public partial class MainWindow : Window
             var watcher = new FileSystemWatcher(path)
             {
                 IncludeSubdirectories = false,
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName |
+                               NotifyFilters.LastWrite | NotifyFilters.Size
             };
             watcher.Created += FolderWatcher_Changed;
             watcher.Changed += FolderWatcher_Changed;
@@ -710,6 +1332,11 @@ public partial class MainWindow : Window
     private void FolderWatcher_Changed(object sender, FileSystemEventArgs e)
     {
         _imageProperties.Invalidate(e.FullPath);
+        if (e.ChangeType == WatcherChangeTypes.Deleted && _imageSource.IsSupportedImage(e.FullPath))
+        {
+            _imageCache.Invalidate(e.FullPath);
+        }
+
         QueueFolderRefresh(sender);
     }
 
@@ -717,6 +1344,11 @@ public partial class MainWindow : Window
     {
         _imageProperties.Invalidate(e.OldFullPath);
         _imageProperties.Invalidate(e.FullPath);
+        if (_imageSource.IsSupportedImage(e.OldFullPath))
+        {
+            _imageCache.Invalidate(e.OldFullPath);
+        }
+
         QueueFolderRefresh(sender);
     }
 
@@ -768,8 +1400,8 @@ public partial class MainWindow : Window
 
     private async void Rename_Click(object sender, RoutedEventArgs e)
     {
-        var selected = GetSelectedImages().FirstOrDefault();
-        if (selected is null)
+        var selected = GetSelectedEntries().FirstOrDefault();
+        if (_isComputerView || _currentDirectory is null || selected is null || selected.IsParentDirectory)
         {
             return;
         }
@@ -783,11 +1415,29 @@ public partial class MainWindow : Window
         try
         {
             var target = Path.Combine(_currentDirectory!, newName);
-            File.Move(selected.FullPath, target);
+            if (selected.Kind == BrowserEntryKind.Directory)
+            {
+                Directory.Move(selected.FullPath, target);
+            }
+            else
+            {
+                File.Move(selected.FullPath, target);
+            }
+
+            if (selected.Image is not null)
+            {
+                _imageCache.Invalidate(selected.FullPath);
+                _imageProperties.Invalidate(selected.FullPath);
+                _imageProperties.Invalidate(target);
+            }
+
             await RefreshFolderAsync();
+            SelectBrowserEntry(_browserEntries.FirstOrDefault(entry =>
+                entry.FullPath.Equals(target, StringComparison.OrdinalIgnoreCase)));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
-                                           ArgumentException or System.Security.SecurityException)
+                                           ArgumentException or NotSupportedException or
+                                           System.Security.SecurityException)
         {
             ShowError($"Could not rename {selected.Name}", exception);
         }
@@ -822,38 +1472,61 @@ public partial class MainWindow : Window
 
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
-        var selected = GetSelectedImages();
+        if (_isComputerView || _currentDirectory is null)
+        {
+            return;
+        }
+
+        var selected = GetSelectedEntries().Where(entry => !entry.IsParentDirectory).ToList();
         if (selected.Count == 0)
         {
             return;
         }
 
-        var result = MessageBox.Show(this, $"Move {selected.Count} selected image(s) to the Recycle Bin?",
-            "Delete images", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        var result = MessageBox.Show(this, $"Move {selected.Count} selected item(s) to the Recycle Bin?",
+            "Delete items", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (result != MessageBoxResult.Yes)
         {
             return;
         }
 
         var errors = new List<string>();
-        foreach (var image in selected)
+        foreach (var entry in selected)
         {
             try
             {
-                VisualBasicFileSystem.DeleteFile(image.FullPath, VisualBasicUIOption.OnlyErrorDialogs,
-                    VisualBasicRecycleOption.SendToRecycleBin);
+                if (entry.Kind == BrowserEntryKind.Directory)
+                {
+                    var imagePaths = GetImagesUnderDirectory(entry.FullPath, errors);
+                    VisualBasicFileSystem.DeleteDirectory(entry.FullPath, VisualBasicUIOption.OnlyErrorDialogs,
+                        VisualBasicRecycleOption.SendToRecycleBin);
+                    foreach (var imagePath in imagePaths)
+                    {
+                        _imageCache.Invalidate(imagePath);
+                        _imageProperties.Invalidate(imagePath);
+                    }
+                }
+                else
+                {
+                    VisualBasicFileSystem.DeleteFile(entry.FullPath, VisualBasicUIOption.OnlyErrorDialogs,
+                        VisualBasicRecycleOption.SendToRecycleBin);
+                    _imageCache.Invalidate(entry.FullPath);
+                    _imageProperties.Invalidate(entry.FullPath);
+                }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                               ArgumentException or NotSupportedException or
                                                System.Security.SecurityException)
             {
-                errors.Add($"{image.Name}: {exception.Message}");
+                errors.Add($"{entry.Name}: {exception.Message}");
             }
         }
 
         await RefreshFolderAsync();
         if (errors.Count > 0)
         {
-            MessageBox.Show(this, string.Join(Environment.NewLine, errors), "Some files could not be deleted",
+            MessageBox.Show(this, string.Join(Environment.NewLine, errors),
+                "Some items could not be deleted or refreshed",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -866,7 +1539,12 @@ public partial class MainWindow : Window
 
     private void PutSelectedFilesOnClipboard(DragDropEffects preferredDropEffect)
     {
-        var selected = GetSelectedImages();
+        if (_isComputerView)
+        {
+            return;
+        }
+
+        var selected = GetSelectedEntries().Where(entry => !entry.IsParentDirectory).ToList();
         if (selected.Count == 0)
         {
             return;
@@ -879,14 +1557,14 @@ public partial class MainWindow : Window
             new MemoryStream(BitConverter.GetBytes((int)preferredDropEffect)));
         Clipboard.SetDataObject(dataObject, true);
         var cut = preferredDropEffect == DragDropEffects.Move;
-        SetStatusMessage(cut ? $"{selected.Count} file(s) cut" : $"{selected.Count} file(s) copied");
+        SetStatusMessage(cut ? $"{selected.Count} item(s) cut" : $"{selected.Count} item(s) copied");
     }
 
     private async void Paste_Click(object sender, RoutedEventArgs e)
     {
         var destinationDirectory = _currentDirectory;
         var dataObject = Clipboard.GetDataObject();
-        if (destinationDirectory is null ||
+        if (_isComputerView || destinationDirectory is null ||
             dataObject?.GetData(DataFormats.FileDrop) is not string[] files)
         {
             return;
@@ -916,7 +1594,15 @@ public partial class MainWindow : Window
                         continue;
                     }
 
-                    File.Move(source, destination);
+                    if (Directory.Exists(source))
+                    {
+                        Directory.Move(source, destination);
+                    }
+                    else
+                    {
+                        File.Move(source, destination);
+                    }
+
                     movedAny = true;
                 }
                 else
@@ -926,7 +1612,20 @@ public partial class MainWindow : Window
                         destination = GetNonCollidingCopyPath(source, destinationDirectory);
                     }
 
-                    File.Copy(source, destination);
+                    if (Directory.Exists(source))
+                    {
+                        destination = GetNonCollidingCopyPath(source, destinationDirectory);
+                        if (IsPathWithin(destination, source))
+                        {
+                            throw new IOException("A folder cannot be copied into itself or one of its subfolders.");
+                        }
+
+                        CopyDirectory(source, destination);
+                    }
+                    else
+                    {
+                        File.Copy(source, destination);
+                    }
                 }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
@@ -952,12 +1651,33 @@ public partial class MainWindow : Window
     private static bool PathsEqual(string first, string second) =>
         string.Equals(Path.GetFullPath(first), Path.GetFullPath(second), StringComparison.OrdinalIgnoreCase);
 
+    private static bool IsPathWithin(string path, string directory)
+    {
+        var root = Path.GetFullPath(directory)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var candidate = Path.GetFullPath(path)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        return candidate.StartsWith(root, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static string GetNonCollidingCopyPath(string source, string destinationDirectory)
     {
+        if (Directory.Exists(source))
+        {
+            var directoryName = Path.GetFileName(source.TrimEnd(Path.DirectorySeparatorChar));
+            var candidateDirectory = Path.Combine(destinationDirectory, $"{directoryName} - Copy");
+            for (var copyNumber = 2; Directory.Exists(candidateDirectory) || File.Exists(candidateDirectory); copyNumber++)
+            {
+                candidateDirectory = Path.Combine(destinationDirectory, $"{directoryName} - Copy ({copyNumber})");
+            }
+
+            return candidateDirectory;
+        }
+
         var name = Path.GetFileNameWithoutExtension(source);
         var extension = Path.GetExtension(source);
         var candidate = Path.Combine(destinationDirectory, $"{name} - Copy{extension}");
-        for (var copyNumber = 2; File.Exists(candidate); copyNumber++)
+        for (var copyNumber = 2; File.Exists(candidate) || Directory.Exists(candidate); copyNumber++)
         {
             candidate = Path.Combine(destinationDirectory, $"{name} - Copy ({copyNumber}){extension}");
         }
@@ -965,12 +1685,72 @@ public partial class MainWindow : Window
         return candidate;
     }
 
+    private static void CopyDirectory(string source, string destination)
+    {
+        Directory.CreateDirectory(destination);
+        foreach (var file in Directory.EnumerateFiles(source))
+        {
+            File.Copy(file, Path.Combine(destination, Path.GetFileName(file)));
+        }
+
+        foreach (var directory in Directory.EnumerateDirectories(source))
+        {
+            if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) == 0)
+            {
+                CopyDirectory(directory, Path.Combine(destination, Path.GetFileName(directory)));
+            }
+        }
+    }
+
+    private List<string> GetImagesUnderDirectory(string directory, ICollection<string> errors)
+    {
+        var imagePaths = new List<string>();
+        var pendingDirectories = new Stack<string>();
+        pendingDirectories.Push(directory);
+        while (pendingDirectories.TryPop(out var current))
+        {
+            try
+            {
+                foreach (var file in Directory.EnumerateFiles(current))
+                {
+                    if (_imageSource.IsSupportedImage(file))
+                    {
+                        imagePaths.Add(file);
+                    }
+                }
+
+                foreach (var child in Directory.EnumerateDirectories(current))
+                {
+                    try
+                    {
+                        if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) == 0)
+                        {
+                            pendingDirectories.Push(child);
+                        }
+                    }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                                       System.Security.SecurityException)
+                    {
+                        errors.Add($"{child}: {exception.Message}");
+                    }
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                               System.Security.SecurityException)
+            {
+                errors.Add($"{current}: {exception.Message}");
+            }
+        }
+
+        return imagePaths;
+    }
+
     private void DetailsView_Click(object sender, RoutedEventArgs e) => SetThumbnailMode(false);
     private void ThumbnailsView_Click(object sender, RoutedEventArgs e) => SetThumbnailMode(true);
 
     private void SetThumbnailMode(bool enabled)
     {
-        var selected = GetSelectedImages();
+        var selected = GetSelectedEntries();
         _thumbnailMode = enabled;
         DetailsList.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
         ThumbnailList.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
@@ -979,9 +1759,9 @@ public partial class MainWindow : Window
         try
         {
             target.SelectedItems.Clear();
-            foreach (var image in selected)
+            foreach (var entry in selected)
             {
-                target.SelectedItems.Add(image);
+                target.SelectedItems.Add(entry);
             }
         }
         finally
@@ -1094,9 +1874,36 @@ public partial class MainWindow : Window
         RotateRightMenuItem.IsEnabled = enabled;
     }
 
+    private void UpdateImageCommands(ImageEntry? selected)
+    {
+        var enabled = selected is not null;
+        PreviousButton.IsEnabled = enabled;
+        NextButton.IsEnabled = enabled;
+        ZoomInButton.IsEnabled = enabled;
+        ZoomOutButton.IsEnabled = enabled;
+        FitButton.IsEnabled = enabled;
+        ActualSizeButton.IsEnabled = enabled;
+        FullscreenViewerButton.IsEnabled = enabled;
+        FullscreenViewerMenuItem.IsEnabled = enabled;
+        UpdateRotationCommands(selected);
+    }
+
+    private void UpdateBrowserCommands()
+    {
+        var hasMutableSelection = !_isComputerView &&
+                                  GetSelectedEntries().Any(entry => !entry.IsParentDirectory);
+        RenameMenuItem.IsEnabled = hasMutableSelection;
+        DeleteMenuItem.IsEnabled = hasMutableSelection;
+        DeleteButton.IsEnabled = hasMutableSelection;
+        CopyMenuItem.IsEnabled = hasMutableSelection;
+        CutMenuItem.IsEnabled = hasMutableSelection;
+        PasteMenuItem.IsEnabled = !_isComputerView && _currentDirectory is not null;
+        UpButton.IsEnabled = !_isComputerView && _currentDirectory is not null;
+    }
+
     private void UpdateSlideshowCommands()
     {
-        var enabled = _images.Count >= 2;
+        var enabled = !_isComputerView && _images.Count >= 2;
         SlideshowButton.IsEnabled = enabled;
         SlideshowMenuItem.IsEnabled = enabled;
     }
@@ -1212,7 +2019,10 @@ public partial class MainWindow : Window
             StartImagePropertiesScan();
         }
 
-        RefreshSavedImage(e.Path);
+        if (File.Exists(e.Path))
+        {
+            RefreshSavedImage(e.Path);
+        }
     }
 
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();
@@ -1231,8 +2041,11 @@ public partial class MainWindow : Window
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
         DisposeFolderWatcher();
+        _typeAheadResetTimer.Stop();
         _thumbnailCancellation?.Cancel();
         _thumbnailCancellation?.Dispose();
+        _folderLoadCancellation?.Cancel();
+        _folderLoadCancellation?.Dispose();
         _previewCancellation?.Cancel();
         _previewCancellation?.Dispose();
         CancelImagePropertiesScan();
