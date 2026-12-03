@@ -53,6 +53,10 @@ public partial class MainWindow : Window
     private bool _isComputerView;
     private bool _isDeletingPermanently;
     private bool _isClosing;
+    private bool _isBrowserFullscreen;
+    private WindowStyle _browserWindowStyleBeforeFullscreen;
+    private WindowState _browserWindowStateBeforeFullscreen;
+    private bool _browserTopmostBeforeFullscreen;
     private string _sortProperty = nameof(BrowserEntry.Name);
     private ListSortDirection _sortDirection = ListSortDirection.Ascending;
     private string _statusBeforeTransient = "Ready";
@@ -1373,14 +1377,31 @@ public partial class MainWindow : Window
         if (Keyboard.Modifiers == ModifierKeys.Alt &&
             (e.Key == Key.Enter || e.Key == Key.System && e.SystemKey is Key.Enter or Key.Return))
         {
-            ToggleWindowState();
-            FocusFileList();
+            if (Keyboard.FocusedElement is not TextBox)
+            {
+                Properties_Click(sender, e);
+            }
             e.Handled = true;
             return;
         }
 
         if (Keyboard.FocusedElement is TextBox)
         {
+            return;
+        }
+
+        if (e.Key == Key.F11 && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            ToggleMainFullscreen();
+            FocusFileList();
+            e.Handled = true;
+            return;
+        }
+
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.T)
+        {
+            ChangeTimestamp_Click(sender, e);
+            e.Handled = true;
             return;
         }
 
@@ -1469,6 +1490,14 @@ public partial class MainWindow : Window
 
         switch (e.Key)
         {
+            case Key.Escape:
+                if (_isBrowserFullscreen)
+                {
+                    ToggleMainFullscreen();
+                    FocusFileList();
+                    e.Handled = true;
+                }
+                break;
             case Key.Enter:
                 if (IsFileListFocused())
                 {
@@ -2234,6 +2263,128 @@ public partial class MainWindow : Window
     private async void SetWallpaperCenter_Click(object sender, RoutedEventArgs e) =>
         await SetWallpaperAsync(WallpaperStyle.Center);
 
+    private async void ChangeTimestamp_Click(object sender, RoutedEventArgs e)
+    {
+        var targets = GetSelectedEntries()
+            .Where(entry => !entry.IsParentDirectory && !entry.IsDrive)
+            .Select(entry => entry.FullPath)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (_isComputerView || targets.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var dialog = new PropertiesDialog(
+                targets,
+                PropertiesTab.Timestamps,
+                async result =>
+                {
+                    await RefreshAfterTimestampChangeAsync(targets);
+                    ShowTimestampResult(result);
+                    FocusFileList();
+                })
+            {
+                Owner = this
+            };
+            dialog.ShowDialog();
+        }
+        catch (Exception exception)
+        {
+            ShowTransientStatus($"Could not open properties dialog: {exception.Message}");
+        }
+    }
+
+    private void Properties_Click(object sender, RoutedEventArgs e)
+    {
+        var targets = GetSelectedEntries()
+            .Where(entry => !entry.IsParentDirectory && !entry.IsDrive)
+            .Select(entry => entry.FullPath)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (_isComputerView || targets.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var dialog = new PropertiesDialog(
+                targets,
+                PropertiesTab.General,
+                async result =>
+                {
+                    await RefreshAfterTimestampChangeAsync(targets);
+                    ShowTimestampResult(result);
+                    FocusFileList();
+                })
+            {
+                Owner = this
+            };
+            dialog.ShowDialog();
+        }
+        catch (Exception exception)
+        {
+            ShowTransientStatus($"Could not open properties dialog: {exception.Message}");
+        }
+    }
+
+    private async Task RefreshAfterTimestampChangeAsync(IReadOnlyCollection<string> targetPaths)
+    {
+        if (_isComputerView || _currentDirectory is null)
+        {
+            return;
+        }
+
+        await RefreshFolderAsync(selectNextIfMissing: false);
+        var matchingEntries = _browserEntries
+            .Where(entry => targetPaths.Contains(entry.FullPath, StringComparer.OrdinalIgnoreCase))
+            .ToList();
+
+        var list = _thumbnailMode ? ThumbnailList : DetailsList;
+        list.SelectedItems.Clear();
+        foreach (var entry in matchingEntries)
+        {
+            list.SelectedItems.Add(entry);
+        }
+
+        if (matchingEntries.Count == 1)
+        {
+            ScrollItemIntoViewWhenReady(
+                list,
+                matchingEntries[0],
+                Volatile.Read(ref _navigationVersion));
+        }
+    }
+
+    private void ShowTimestampResult(TimestampApplyResult result)
+    {
+        if (result.FailedCount > 0)
+        {
+            var skipped = result.SkippedNoExifCount > 0
+                ? $" ({result.SkippedNoExifCount} skipped without EXIF Date Taken)"
+                : string.Empty;
+            ShowTransientStatus(
+                $"Updated {result.UpdatedCount} item(s){skipped}; {result.FailedCount} failed");
+        }
+        else if (result.SkippedNoExifCount > 0)
+        {
+            ShowTransientStatus(
+                $"Updated {result.UpdatedCount} item(s) ({result.SkippedNoExifCount} skipped without EXIF Date Taken)");
+        }
+        else
+        {
+            ShowTransientStatus(
+                result.UpdatedCount == 1
+                    ? "Timestamp updated"
+                    : $"Updated timestamps on {result.UpdatedCount} item(s)");
+        }
+    }
+
     private void ClearWallpaper_Click(object sender, RoutedEventArgs e)
     {
         try
@@ -2528,6 +2679,30 @@ public partial class MainWindow : Window
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     }
 
+    private void ToggleMainFullscreen_Click(object sender, RoutedEventArgs e) =>
+        ToggleMainFullscreen();
+
+    private void ToggleMainFullscreen()
+    {
+        if (_isBrowserFullscreen)
+        {
+            WindowStyle = _browserWindowStyleBeforeFullscreen;
+            WindowState = _browserWindowStateBeforeFullscreen;
+            Topmost = _browserTopmostBeforeFullscreen;
+            _isBrowserFullscreen = false;
+        }
+        else
+        {
+            _browserWindowStyleBeforeFullscreen = WindowStyle;
+            _browserWindowStateBeforeFullscreen = WindowState;
+            _browserTopmostBeforeFullscreen = Topmost;
+            WindowStyle = WindowStyle.None;
+            WindowState = WindowState.Maximized;
+            Topmost = true;
+            _isBrowserFullscreen = true;
+        }
+    }
+
     private void Slideshow_Click(object sender, RoutedEventArgs e) => StartSlideshow();
 
     private void StartSlideshow()
@@ -2628,7 +2803,7 @@ public partial class MainWindow : Window
         ZoomOutButton.IsEnabled = enabled;
         FitButton.IsEnabled = enabled;
         ActualSizeButton.IsEnabled = enabled;
-        FullscreenViewerButton.IsEnabled = enabled;
+        FullscreenBrowserButton.IsEnabled = true;
         FullscreenViewerMenuItem.IsEnabled = enabled;
         UpdateRotationCommands(selected);
         UpdateWallpaperCommands();
@@ -2729,6 +2904,7 @@ public partial class MainWindow : Window
         }
 
         UpdateWallpaperCommands();
+        UpdateBrowserCommands();
     }
 
     private void UpdateBrowserCommands()
@@ -2736,6 +2912,8 @@ public partial class MainWindow : Window
         var selected = GetSelectedEntries();
         var hasMutableSelection = !_isComputerView &&
                                   selected.Any(entry => !entry.IsParentDirectory && !entry.IsDrive);
+        var canChangeTimestamp = !_isComputerView &&
+                                 selected.Any(entry => !entry.IsParentDirectory && !entry.IsDrive);
         var canCopyImage = !_isComputerView &&
                            selected.Count == 1 &&
                            selected[0].Kind == BrowserEntryKind.Image &&
@@ -2753,6 +2931,12 @@ public partial class MainWindow : Window
         CutMenuItem.IsEnabled = hasMutableSelection;
         PasteMenuItem.IsEnabled = !_isComputerView && _currentDirectory is not null;
         UpButton.IsEnabled = !_isComputerView && _currentDirectory is not null;
+        ChangeTimestampMenuItem.IsEnabled = canChangeTimestamp;
+        ChangeTimestampContextMenuItem.IsEnabled = canChangeTimestamp;
+        ChangeTimestampThumbnailContextMenuItem.IsEnabled = canChangeTimestamp;
+        PropertiesMenuItem.IsEnabled = canChangeTimestamp;
+        PropertiesContextMenuItem.IsEnabled = canChangeTimestamp;
+        PropertiesThumbnailContextMenuItem.IsEnabled = canChangeTimestamp;
     }
 
     private void UpdateSlideshowCommands()

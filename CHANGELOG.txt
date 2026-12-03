@@ -1,6 +1,10 @@
 VibeSee - Changelog
 
 Version 1.2.0 (in development)
+- Expanded the Viewer right-click context menu with grouped clipboard, image view, file, wallpaper, timestamp, and properties actions.
+- Added the tabbed Properties dialog (Alt+Enter) with General and Timestamps tabs, batch multi-file timestamp updates including EXIF Date Taken, and Ctrl+T to open the Timestamps tab directly.
+- Standardized F11 as the Full Screen toggle in both the browser and viewer.
+- Added Change Timestamp (Ctrl+T) in the browser, viewer, and browser file list context menu with specific date and time setting, relative timestamp shifts, and EXIF Date Taken synchronization.
 - Added Set Wallpaper in the browser Tools and viewer Tools menus, the browser file list context menu, with Fill, Fit, Stretch, Tile, and Center modes, plus Clear Wallpaper.
 - Added Copy Image to clipboard for full-resolution image pixels with browser and viewer integration.
 - Added classic ACDSee Option B shortcuts: Ctrl+Shift+C copies pixels in the browser, Ctrl+C copies pixels in the viewer, and Ctrl+Shift+C copies the current image file in the viewer.
@@ -8,7 +12,6 @@ Version 1.2.0 (in development)
 - Added brief status bar feedback for successful image and file copies and clean English clipboard error messages.
 - Added native Windows shell icons to the folder tree for Computer, drives, network shares, and folders.
 - Added confirmed permanent deletion with Shift+Delete in the browser and image viewer.
-- Added Alt+Enter in the file browser to toggle between Maximize and Restore.
 - Added direct file and folder renaming with F2 in the browser and image viewer.
 - Enhanced the viewer status bar with image index, shell file icon, file size, dimensions, color depth, format, live zoom level, and measured load time; added confirmed Delete-to-Recycle-Bin support in the viewer.
 - Added an asynchronous Image Properties column to the browser file list, showing image dimensions, bit depth, and format.

@@ -491,6 +491,8 @@ public partial class ViewerWindow : Window
         RotateRightButton.IsEnabled = canRotate;
         RotateLeftMenuItem.IsEnabled = canRotate;
         RotateRightMenuItem.IsEnabled = canRotate;
+        RotateLeftContextMenuItem.IsEnabled = canRotate;
+        RotateRightContextMenuItem.IsEnabled = canRotate;
     }
 
     private static bool IsJpegPath(string path)
@@ -507,6 +509,18 @@ public partial class ViewerWindow : Window
             Close();
             e.Handled = true;
         }
+    }
+
+    private void ImageViewport_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (_slideshowActive)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        UpdateRotationCommands(CurrentPath);
+        UpdateSlideshowCommands();
     }
 
     private async void ViewerWindow_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -529,6 +543,13 @@ public partial class ViewerWindow : Window
             if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.C)
             {
                 CopyImage_Click(sender, e);
+                e.Handled = true;
+                return;
+            }
+
+            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.T)
+            {
+                ChangeTimestamp_Click(sender, e);
                 e.Handled = true;
                 return;
             }
@@ -560,7 +581,7 @@ public partial class ViewerWindow : Window
 
         if (e.Key == Key.System && e.SystemKey == Key.Enter && Keyboard.Modifiers == ModifierKeys.Alt)
         {
-            SetFullscreen(!_isFullscreen);
+            Properties_Click(sender, e);
             e.Handled = true;
             return;
         }
@@ -593,6 +614,10 @@ public partial class ViewerWindow : Window
                 if (_slideshowActive)
                 {
                     StopSlideshow();
+                }
+                else if (_isFullscreen)
+                {
+                    SetFullscreen(false);
                 }
                 else
                 {
@@ -1344,6 +1369,43 @@ public partial class ViewerWindow : Window
         RenameImageMenuItem.IsEnabled = _images.Count > 0 && !_slideshowActive &&
                                         !_navigationPending && !_isSavingRotation;
         UpdateWallpaperCommands();
+        var canUseProperties = _images.Count > 0 &&
+                                             !_slideshowActive &&
+                                             !_navigationPending &&
+                                             !_isSavingRotation &&
+                                             !string.IsNullOrEmpty(CurrentPath);
+        ChangeTimestampMenuItem.IsEnabled = canUseProperties;
+        PropertiesMenuItem.IsEnabled = canUseProperties;
+        UpdateContextMenuCommands();
+    }
+
+    private void UpdateContextMenuCommands()
+    {
+        var hasLoadedImage = _images.Count > 0 &&
+                             !_navigationPending &&
+                             !_isSavingRotation &&
+                             ViewerImage.Source is not null &&
+                             !string.IsNullOrEmpty(CurrentPath);
+        var canUseFile = hasLoadedImage && !_slideshowActive;
+
+        CopyImageContextMenuItem.IsEnabled = canUseFile;
+        CopyFileContextMenuItem.IsEnabled = canUseFile;
+        ZoomInContextMenuItem.IsEnabled = hasLoadedImage;
+        ZoomOutContextMenuItem.IsEnabled = hasLoadedImage;
+        FitContextMenuItem.IsEnabled = hasLoadedImage;
+        ActualSizeContextMenuItem.IsEnabled = hasLoadedImage;
+        SlideshowContextMenuItem.IsEnabled = _images.Count >= 2;
+        RenameContextMenuItem.IsEnabled = canUseFile;
+        DeleteContextMenuItem.IsEnabled = canUseFile;
+        DeletePermanentlyContextMenuItem.IsEnabled = canUseFile;
+        WallpaperFillContextMenuItem.IsEnabled = canUseFile;
+        WallpaperFitContextMenuItem.IsEnabled = canUseFile;
+        WallpaperStretchContextMenuItem.IsEnabled = canUseFile;
+        WallpaperTileContextMenuItem.IsEnabled = canUseFile;
+        WallpaperCenterContextMenuItem.IsEnabled = canUseFile;
+        ClearWallpaperContextMenuItem.IsEnabled = true;
+        ChangeTimestampContextMenuItem.IsEnabled = canUseFile;
+        PropertiesContextMenuItem.IsEnabled = canUseFile;
     }
 
     private void UpdateWallpaperCommands()
@@ -1416,6 +1478,88 @@ public partial class ViewerWindow : Window
 
     private async void SetWallpaperCenter_Click(object sender, RoutedEventArgs e) =>
         await SetWallpaperAsync(WallpaperStyle.Center);
+
+    private async void ChangeTimestamp_Click(object sender, RoutedEventArgs e)
+    {
+        if (_slideshowActive ||
+            _images.Count == 0 ||
+            _navigationPending ||
+            _isSavingRotation ||
+            string.IsNullOrEmpty(CurrentPath))
+        {
+            return;
+        }
+
+        try
+        {
+            var dialog = new PropertiesDialog(
+                [CurrentPath],
+                PropertiesTab.Timestamps,
+                result =>
+                {
+                    ShowViewerTimestampResult(result);
+                    return Task.CompletedTask;
+                })
+            {
+                Owner = this
+            };
+            dialog.ShowDialog();
+        }
+        catch (Exception exception)
+        {
+            ShowTransientStatus($"Could not open properties dialog: {exception.Message}");
+        }
+    }
+
+    private void ShowViewerTimestampResult(TimestampApplyResult result)
+    {
+        if (result.FailedCount > 0)
+        {
+            ShowTransientStatus(
+                $"Timestamp update failed for {result.FailedCount} item(s)");
+        }
+        else if (result.SkippedNoExifCount > 0)
+        {
+            ShowTransientStatus(
+                $"Updated {result.UpdatedCount} item(s) ({result.SkippedNoExifCount} skipped without EXIF Date Taken)");
+        }
+        else
+        {
+            ShowTransientStatus("Timestamp updated");
+        }
+    }
+
+    private void Properties_Click(object sender, RoutedEventArgs e)
+    {
+        if (_slideshowActive ||
+            _images.Count == 0 ||
+            _navigationPending ||
+            _isSavingRotation ||
+            string.IsNullOrEmpty(CurrentPath))
+        {
+            return;
+        }
+
+        try
+        {
+            var dialog = new PropertiesDialog(
+                [CurrentPath],
+                PropertiesTab.General,
+                result =>
+                {
+                    ShowViewerTimestampResult(result);
+                    return Task.CompletedTask;
+                })
+            {
+                Owner = this
+            };
+            dialog.ShowDialog();
+        }
+        catch (Exception exception)
+        {
+            ShowTransientStatus($"Could not open properties dialog: {exception.Message}");
+        }
+    }
 
     private void ClearWallpaper_Click(object sender, RoutedEventArgs e)
     {

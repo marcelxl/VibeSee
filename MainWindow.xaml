@@ -61,8 +61,11 @@
             <MenuItem Header="_View">
                 <MenuItem Header="_Details" Click="DetailsView_Click" />
                 <MenuItem Header="_Thumbnails" Click="ThumbnailsView_Click" />
-                <MenuItem Header="_Maximize / Restore" InputGestureText="Alt+Enter" Click="ToggleWindowState_Click" />
-                <MenuItem x:Name="FullscreenViewerMenuItem" Header="_Fullscreen Viewer" InputGestureText="Ctrl+F" Click="FullscreenViewer_Click" IsEnabled="False" />
+                <MenuItem x:Name="FullscreenBrowserMenuItem"
+                          Header="_Full Screen"
+                          InputGestureText="F11"
+                          Click="ToggleMainFullscreen_Click" />
+                <MenuItem x:Name="FullscreenViewerMenuItem" Header="Full_screen Viewer" InputGestureText="Ctrl+F" Click="FullscreenViewer_Click" IsEnabled="False" />
                 <Separator />
                 <MenuItem x:Name="SlideshowMenuItem"
                           Header="_Start Slideshow"
@@ -73,6 +76,11 @@
             </MenuItem>
             <MenuItem x:Name="SetWallpaperMenuItem"
                       Header="_Tools">
+                <MenuItem x:Name="PropertiesMenuItem"
+                          Header="_Properties..."
+                          InputGestureText="Alt+Enter"
+                          Click="Properties_Click"
+                          IsEnabled="False" />
                 <MenuItem Header="Set _Wallpaper"
                           x:Name="SetWallpaperSubmenu">
                     <MenuItem x:Name="WallpaperFillMenuItem" Header="_Fill" Click="SetWallpaperFill_Click" />
@@ -83,6 +91,12 @@
                     <Separator />
                     <MenuItem Header="_Clear Wallpaper" Click="ClearWallpaper_Click" />
                 </MenuItem>
+                <Separator />
+                <MenuItem x:Name="ChangeTimestampMenuItem"
+                          Header="Change _Timestamp..."
+                          InputGestureText="Ctrl+T"
+                          Click="ChangeTimestamp_Click"
+                          IsEnabled="False" />
             </MenuItem>
             <MenuItem Header="_Help">
                 <MenuItem Header="_About..." Click="About_Click" />
@@ -177,7 +191,7 @@
                             </Image.Style>
                         </Image>
                     </Button>
-                    <Button x:Name="FullscreenViewerButton" ToolTip="Fullscreen viewer (Ctrl+F)" Click="FullscreenViewer_Click" IsEnabled="False">
+                    <Button x:Name="FullscreenBrowserButton" ToolTip="Toggle Full Screen (F11)" Click="ToggleMainFullscreen_Click">
                         <Image Source="{StaticResource IconFullscreen}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
                     <Separator />
@@ -275,6 +289,16 @@
                                 <Separator />
                                 <MenuItem Header="_Clear Wallpaper" Click="ClearWallpaper_Click" />
                             </MenuItem>
+                            <MenuItem x:Name="ChangeTimestampContextMenuItem"
+                                      Header="Change _Timestamp..."
+                                      InputGestureText="Ctrl+T"
+                                      Click="ChangeTimestamp_Click"
+                                      IsEnabled="False" />
+                            <MenuItem x:Name="PropertiesContextMenuItem"
+                                      Header="_Properties..."
+                                      InputGestureText="Alt+Enter"
+                                      Click="Properties_Click"
+                                      IsEnabled="False" />
                         </ContextMenu>
                     </ListView.ContextMenu>
                     <ListView.View>
@@ -324,6 +348,16 @@
                                 <Separator />
                                 <MenuItem Header="_Clear Wallpaper" Click="ClearWallpaper_Click" />
                             </MenuItem>
+                            <MenuItem x:Name="ChangeTimestampThumbnailContextMenuItem"
+                                      Header="Change _Timestamp..."
+                                      InputGestureText="Ctrl+T"
+                                      Click="ChangeTimestamp_Click"
+                                      IsEnabled="False" />
+                            <MenuItem x:Name="PropertiesThumbnailContextMenuItem"
+                                      Header="_Properties..."
+                                      InputGestureText="Alt+Enter"
+                                      Click="Properties_Click"
+                                      IsEnabled="False" />
                         </ContextMenu>
                     </ListBox.ContextMenu>
                     <ListBox.ItemsPanel>

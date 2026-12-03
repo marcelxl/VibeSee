@@ -61,6 +61,10 @@
                           Click="RotateRight_Click" />
             </MenuItem>
             <MenuItem Header="_View">
+                <MenuItem x:Name="FullscreenMenuItem"
+                          Header="_Full Screen"
+                          InputGestureText="F11"
+                          Click="Fullscreen_Click" />
                 <MenuItem x:Name="SlideshowMenuItem"
                           Header="_Start Slideshow"
                           InputGestureText="F5 / S"
@@ -71,6 +75,11 @@
             <MenuItem x:Name="SetWallpaperMenuItem"
                       Header="_Tools"
                       IsEnabled="True">
+                <MenuItem x:Name="PropertiesMenuItem"
+                          Header="_Properties..."
+                          InputGestureText="Alt+Enter"
+                          Click="Properties_Click"
+                          IsEnabled="False" />
                 <MenuItem Header="Set _Wallpaper"
                           x:Name="SetWallpaperSubmenu">
                     <MenuItem x:Name="WallpaperFillMenuItem" Header="_Fill" Click="SetWallpaperFill_Click" />
@@ -81,6 +90,12 @@
                     <Separator />
                     <MenuItem x:Name="ClearWallpaperMenuItem" Header="_Clear Wallpaper" Click="ClearWallpaper_Click" />
                 </MenuItem>
+                <Separator />
+                <MenuItem x:Name="ChangeTimestampMenuItem"
+                          Header="Change _Timestamp..."
+                          InputGestureText="Ctrl+T"
+                          Click="ChangeTimestamp_Click"
+                          IsEnabled="False" />
             </MenuItem>
         </Menu>
         <ToolBar Grid.Row="1" x:Name="ViewerToolbar">
@@ -157,7 +172,7 @@
                 </Image>
             </Button>
             <Separator />
-            <Button ToolTip="Fullscreen (Ctrl+F / Alt+Enter / F11)" Click="Fullscreen_Click">
+            <Button ToolTip="Toggle Full Screen (F11)" Click="Fullscreen_Click">
                 <Image Source="{StaticResource IconFullscreen}" Style="{StaticResource ToolbarIconImageStyle}" />
             </Button>
         </ToolBar>
@@ -165,6 +180,7 @@
               Grid.Row="2"
               Background="#FF000000"
               ClipToBounds="True"
+              ContextMenuOpening="ImageViewport_ContextMenuOpening"
               PreviewMouseWheel="ImageViewport_PreviewMouseWheel"
               SizeChanged="ImageViewport_SizeChanged"
               MouseLeftButtonDown="ImageViewport_MouseLeftButtonDown"
@@ -173,10 +189,105 @@
               MouseDown="ImageViewport_MouseDown">
             <Grid.ContextMenu>
                 <ContextMenu>
+                    <ContextMenu.Resources>
+                        <Style TargetType="{x:Type MenuItem}">
+                            <Setter Property="Opacity" Value="1" />
+                            <Style.Triggers>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Opacity" Value="0.45" />
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ContextMenu.Resources>
                     <MenuItem x:Name="CopyImageContextMenuItem"
                               Header="Copy Image"
                               InputGestureText="Ctrl+C"
                               Click="CopyImage_Click"
+                              IsEnabled="False" />
+                    <MenuItem x:Name="CopyFileContextMenuItem"
+                              Header="Copy File"
+                              InputGestureText="Ctrl+Shift+C"
+                              Click="CopyFile_Click"
+                              IsEnabled="False" />
+                    <Separator />
+                    <MenuItem x:Name="RotateLeftContextMenuItem"
+                              Header="Rotate Left"
+                              InputGestureText="Ctrl+Shift+Left"
+                              Click="RotateLeft_Click"
+                              IsEnabled="False" />
+                    <MenuItem x:Name="RotateRightContextMenuItem"
+                              Header="Rotate Right"
+                              InputGestureText="Ctrl+Shift+Right"
+                              Click="RotateRight_Click"
+                              IsEnabled="False" />
+                    <MenuItem Header="Zoom">
+                        <MenuItem x:Name="ZoomInContextMenuItem"
+                                  Header="Zoom In"
+                                  InputGestureText="+"
+                                  Click="ZoomIn_Click"
+                                  IsEnabled="False" />
+                        <MenuItem x:Name="ZoomOutContextMenuItem"
+                                  Header="Zoom Out"
+                                  InputGestureText="-"
+                                  Click="ZoomOut_Click"
+                                  IsEnabled="False" />
+                        <Separator />
+                        <MenuItem x:Name="FitContextMenuItem"
+                                  Header="Fit to Window"
+                                  InputGestureText="*"
+                                  Click="Fit_Click"
+                                  IsEnabled="False" />
+                        <MenuItem x:Name="ActualSizeContextMenuItem"
+                                  Header="Actual Size (1:1)"
+                                  InputGestureText="/"
+                                  Click="ActualSize_Click"
+                                  IsEnabled="False" />
+                    </MenuItem>
+                    <MenuItem x:Name="FullscreenContextMenuItem"
+                              Header="Full Screen"
+                              InputGestureText="F11"
+                              Click="Fullscreen_Click" />
+                    <MenuItem x:Name="SlideshowContextMenuItem"
+                              Header="Start Slideshow..."
+                              InputGestureText="F5 / S"
+                              Click="Slideshow_Click"
+                              IsEnabled="False" />
+                    <Separator />
+                    <MenuItem x:Name="RenameContextMenuItem"
+                              Header="Rename..."
+                              InputGestureText="F2"
+                              Click="RenameImage_Click"
+                              IsEnabled="False" />
+                    <MenuItem x:Name="DeleteContextMenuItem"
+                              Header="Delete"
+                              InputGestureText="Delete"
+                              Click="DeleteImage_Click"
+                              IsEnabled="False" />
+                    <MenuItem x:Name="DeletePermanentlyContextMenuItem"
+                              Header="Delete Permanently"
+                              InputGestureText="Shift+Del"
+                              Click="DeleteImagePermanently_Click"
+                              IsEnabled="False" />
+                    <Separator />
+                    <MenuItem Header="Set Wallpaper">
+                        <MenuItem x:Name="WallpaperFillContextMenuItem" Header="Fill" Click="SetWallpaperFill_Click" />
+                        <MenuItem x:Name="WallpaperFitContextMenuItem" Header="Fit" Click="SetWallpaperFit_Click" />
+                        <MenuItem x:Name="WallpaperStretchContextMenuItem" Header="Stretch" Click="SetWallpaperStretch_Click" />
+                        <MenuItem x:Name="WallpaperTileContextMenuItem" Header="Tile" Click="SetWallpaperTile_Click" />
+                        <MenuItem x:Name="WallpaperCenterContextMenuItem" Header="Center" Click="SetWallpaperCenter_Click" />
+                        <Separator />
+                        <MenuItem x:Name="ClearWallpaperContextMenuItem" Header="Clear Wallpaper" Click="ClearWallpaper_Click" />
+                    </MenuItem>
+                    <MenuItem x:Name="ChangeTimestampContextMenuItem"
+                              Header="Change Timestamp..."
+                              InputGestureText="Ctrl+T"
+                              Click="ChangeTimestamp_Click"
+                              IsEnabled="False" />
+                    <Separator />
+                    <MenuItem x:Name="PropertiesContextMenuItem"
+                              Header="Properties..."
+                              InputGestureText="Alt+Enter"
+                              Click="Properties_Click"
                               IsEnabled="False" />
                 </ContextMenu>
             </Grid.ContextMenu>
