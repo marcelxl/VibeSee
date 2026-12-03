@@ -72,7 +72,7 @@ try {
         throw "Publish succeeded but the expected executable was not created: $applicationPath"
     }
 
-    $portableArchive = Join-Path $OutputDirectory "VibeSee-$version-win-x64.zip"
+    $portableArchive = Join-Path $OutputDirectory "VibeSee-v$version-win-x64.zip"
     if (Test-Path -LiteralPath $portableArchive) {
         Remove-Item -LiteralPath $portableArchive -Force
     }

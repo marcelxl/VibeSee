@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
+using VibeSee.Services;
 
 namespace VibeSee;
 
@@ -8,6 +9,7 @@ public partial class SaveRotationDialog : Window
     public SaveRotationDialog(string filename)
     {
         InitializeComponent();
+        ThemeService.Instance.RegisterWindow(this);
         MessageText.Text = $"Save lossless rotation changes to \"{filename}\"?";
     }
 

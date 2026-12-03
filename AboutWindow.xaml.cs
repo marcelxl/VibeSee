@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Navigation;
+using VibeSee.Services;
 
 namespace VibeSee;
 
@@ -10,6 +11,7 @@ public partial class AboutWindow : Window
     public AboutWindow()
     {
         InitializeComponent();
+        ThemeService.Instance.RegisterWindow(this);
 
         var version = Assembly.GetExecutingAssembly().GetName().Version
             ?? throw new InvalidOperationException("The application assembly has no version.");

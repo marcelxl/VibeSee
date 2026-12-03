@@ -1,6 +1,27 @@
 VibeSee - Changelog
 
-Version 1.1.0 (in development)
+Version 1.2.0 (2026-12-03)
+- Added a polished Windows 11 Browser layout with theme-aware slim scrollbars, refined toolbars and address bar, rounded file rows, an improved Quick Preview card, richer file metadata, and a clearer status bar.
+- Added complete System, Light, and Dark themes with live Windows appearance tracking and native dark title bars across windows and dialogs.
+- Hidden and system files are now excluded by default across the folder tree, Browser, and Viewer sequence; Ctrl+H and the View and Options controls toggle visibility.
+- Added persistent Options for validated multi-monitor window bounds, last-folder startup, Viewer background and zoom defaults, hidden files, theme, and an external editor.
+- Added Tools -> Shell actions for File Explorer, the configured external editor, the default application, and Windows Properties in the Browser and Viewer.
+- Added Copy to Folder (Alt+C) and Move to Folder (Alt+M) for single and multi-selection Browser items and the current Viewer image, with recent destinations and Auto-rename, Skip, and Overwrite conflict handling.
+- Added the extensible Properties dialog with General, EXIF & Metadata, and Timestamps tabs, including batch timestamp changes, EXIF Date Taken, coordinate copying and map links, and Copy All metadata.
+- Added keyboard-first, zero-click scrolling for Help, Options, and Properties content while preserving native navigation in editable and selectable controls.
+- Added a keyboard shortcut catalog available with F1 from the Browser and Viewer, synchronized with implemented commands and menu labels.
+- Expanded Viewer and Browser context menus with clipboard, transfer, shell, wallpaper, timestamp, properties, and image-view actions.
+- Added wallpaper Fill, Fit, Stretch, Tile, and Center actions plus Clear Wallpaper in the Browser and Viewer.
+- Added full-resolution image-pixel clipboard commands: Ctrl+Shift+C in the Browser and Ctrl+C in the Viewer, including unsaved visual rotation; Viewer Ctrl+Shift+C copies the image file.
+- Added confirmed Shift+Delete permanent deletion, Viewer Delete-to-Recycle-Bin, and F2 rename support for files and folders.
+- Added asynchronous image dimensions, bit depth, and format metadata to the Browser file list, plus an expanded Viewer status bar with file, image, zoom, and load details.
+- Added the virtual Computer view, drive-letter ordering and type-ahead, parent-folder navigation, subdirectory rows, all file types, and default-app opening for non-images.
+- Preserved file-list focus through navigation, refresh, dialogs, renaming, and deletion, with incremental type-ahead selection.
+- Changed F11 to maximize or restore the Browser while retaining the title bar and taskbar, and to toggle true borderless full screen in the Viewer.
+- Added native shell icons for drives, network locations, folders, files, and virtual entries without locking listed files.
+- Added measured safeguards for lock-free image and metadata reads, bounded caching, stale asynchronous work, lossless JPEG rotation, and cache invalidation after file changes.
+
+Version 1.1.0
 - Added portable ZIP packaging, SHA256 checksum generation, and SmartScreen/verification notes in README.md.
 - Fixed Copy (Ctrl+C) and Cut (Ctrl+X) so Copy preserves the original file and only Cut moves it.
 - Added automatic file list refresh (via folder watcher) so cut or externally moved files disappear cleanly without preview errors.

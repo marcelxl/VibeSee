@@ -1,0 +1,39 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="ChromeSurfaceBrush" Color="#161B26" />
+    <SolidColorBrush x:Key="PrimarySurfaceBrush" Color="#0F141E" />
+    <SolidColorBrush x:Key="SecondarySurfaceBrush" Color="#1A2232" />
+    <SolidColorBrush x:Key="SubtleBorderBrush" Color="#263248" />
+    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#E6ECF5" />
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#8E9BB0" />
+    <SolidColorBrush x:Key="HoverBrush" Color="#1F293B" />
+    <SolidColorBrush x:Key="SelectionBackgroundBrush" Color="#1D3557" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#00D4FF" />
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#38BDF8" />
+    <SolidColorBrush x:Key="PrimaryButtonBrush" Color="#1E3A5F" />
+    <SolidColorBrush x:Key="PrimaryButtonHoverBrush" Color="#274B7A" />
+    <SolidColorBrush x:Key="PrimaryButtonTextBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="SecondaryButtonBrush" Color="#1A2232" />
+    <SolidColorBrush x:Key="SecondaryButtonBorderBrush" Color="#334155" />
+    <SolidColorBrush x:Key="SecondaryButtonTextBrush" Color="#E6ECF5" />
+    <SolidColorBrush x:Key="DisabledSurfaceBrush" Color="#1A2232" />
+    <SolidColorBrush x:Key="DisabledTextBrush" Color="#64748B" />
+    <SolidColorBrush x:Key="MenuPopupBrush" Color="#1A2232" />
+    <SolidColorBrush x:Key="ValidationTextBrush" Color="#F87171" />
+    <SolidColorBrush x:Key="SuccessTextBrush" Color="#4ADE80" />
+    <SolidColorBrush x:Key="PreviewMatteBrush" Color="#090D14" />
+    <SolidColorBrush x:Key="ScrollBarThumbBrush" Color="#536178" />
+    <SolidColorBrush x:Key="ScrollBarThumbHoverBrush" Color="#718096" />
+    <SolidColorBrush x:Key="ScrollBarTrackBrush" Color="#121824" />
+    <Color x:Key="ToolbarInkColor">#E6ECF5</Color>
+    <Color x:Key="ToolbarPaperColor">#0F141E</Color>
+    <LinearGradientBrush x:Key="BrandHeaderBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#0D1628" Offset="0" />
+        <GradientStop Color="#162642" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BrandAccentBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#00D4FF" Offset="0" />
+        <GradientStop Color="#FF8C42" Offset="0.52" />
+        <GradientStop Color="#E03E8C" Offset="1" />
+    </LinearGradientBrush>
+</ResourceDictionary>

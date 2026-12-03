@@ -1,12 +1,12 @@
 <Window x:Class="VibeSee.ViewerWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="VibeSee Viewer"
+        Title="VibeSee Viewer 1.2.0"
         Width="1000"
         Height="700"
         MinWidth="400"
         MinHeight="300"
-        Background="Black"
+        Background="{DynamicResource PrimarySurfaceBrush}"
         Icon="pack://application:,,,/Assets/VibeSee.ico"
         ToolTipService.InitialShowDelay="400"
         WindowStartupLocation="CenterScreen"
@@ -14,7 +14,7 @@
         PreviewMouseMove="ViewerWindow_PreviewMouseMove"
         Closing="ViewerWindow_Closing"
         Closed="ViewerWindow_Closed">
-    <Grid x:Name="RootGrid" Background="Black" ClipToBounds="True">
+    <Grid x:Name="RootGrid" Background="{DynamicResource PrimarySurfaceBrush}" ClipToBounds="True">
         <Grid.RowDefinitions>
             <RowDefinition x:Name="MenuRow" Height="Auto" />
             <RowDefinition x:Name="ToolbarRow" Height="Auto" />
@@ -22,7 +22,46 @@
             <RowDefinition x:Name="StatusRow" Height="Auto" />
         </Grid.RowDefinitions>
         <Menu Grid.Row="0" x:Name="ViewerMenu">
+            <MenuItem Header="_Edit">
+                <MenuItem x:Name="RenameImageMenuItem"
+                          Header="Rename (F2)"
+                          InputGestureText="F2"
+                          ToolTip="Rename the current image (F2)"
+                          Click="RenameImage_Click"
+                          IsEnabled="False" />
+                <MenuItem x:Name="CopyImageMenuItem"
+                          Header="Copy _Image"
+                          InputGestureText="Ctrl+C"
+                          Click="CopyImage_Click"
+                          IsEnabled="False" />
+                <MenuItem x:Name="CopyFileMenuItem"
+                          Header="Copy _File"
+                          InputGestureText="Ctrl+Shift+C"
+                          Click="CopyFile_Click"
+                          IsEnabled="False" />
+                <Separator />
+                <MenuItem x:Name="CopyToMenuItem"
+                          Header="Copy to Folder..."
+                          InputGestureText="Alt+C"
+                          Click="CopyTo_Click"
+                          IsEnabled="False" />
+                <MenuItem x:Name="MoveToMenuItem"
+                          Header="Move to Folder..."
+                          InputGestureText="Alt+M"
+                          Click="MoveTo_Click"
+                          IsEnabled="False" />
+            </MenuItem>
             <MenuItem Header="_Image">
+                <MenuItem Header="_Delete Image..."
+                          x:Name="DeleteImageMenuItem"
+                          InputGestureText="Delete"
+                          Click="DeleteImage_Click" />
+                <MenuItem Header="Delete Image _Permanently"
+                          x:Name="DeleteImagePermanentlyMenuItem"
+                          InputGestureText="Shift+Del"
+                          Click="DeleteImagePermanently_Click"
+                          IsEnabled="False" />
+                <Separator />
                 <MenuItem x:Name="RotateLeftMenuItem"
                           Header="Rotate _Left"
                           InputGestureText="Ctrl+Shift+Left"
@@ -33,6 +72,28 @@
                           Click="RotateRight_Click" />
             </MenuItem>
             <MenuItem Header="_View">
+                <MenuItem Header="_Theme">
+                    <MenuItem x:Name="SystemThemeMenuItem"
+                              Header="_System (Match Windows)"
+                              Tag="System"
+                              IsCheckable="True"
+                              Click="ThemeMenuItem_Click" />
+                    <MenuItem x:Name="LightThemeMenuItem"
+                              Header="_Light"
+                              Tag="Light"
+                              IsCheckable="True"
+                              Click="ThemeMenuItem_Click" />
+                    <MenuItem x:Name="DarkThemeMenuItem"
+                              Header="_Dark"
+                              Tag="Dark"
+                              IsCheckable="True"
+                              Click="ThemeMenuItem_Click" />
+                </MenuItem>
+                <Separator />
+                <MenuItem x:Name="FullscreenMenuItem"
+                          Header="_Full Screen"
+                          InputGestureText="Ctrl+F / F11"
+                          Click="Fullscreen_Click" />
                 <MenuItem x:Name="SlideshowMenuItem"
                           Header="_Start Slideshow"
                           InputGestureText="F5 / S"
@@ -40,78 +101,251 @@
                           IsEnabled="False" />
                 <MenuItem Header="Slideshow _Settings..." Click="SlideshowSettings_Click" />
             </MenuItem>
+            <MenuItem x:Name="SetWallpaperMenuItem"
+                      Header="_Tools"
+                      IsEnabled="True">
+                <MenuItem x:Name="PropertiesMenuItem"
+                          Header="_Properties..."
+                          InputGestureText="Alt+Enter"
+                          Click="Properties_Click"
+                          IsEnabled="False" />
+                <MenuItem Header="Set _Wallpaper"
+                          x:Name="SetWallpaperSubmenu">
+                    <MenuItem x:Name="WallpaperFillMenuItem" Header="_Fill" Click="SetWallpaperFill_Click" />
+                    <MenuItem x:Name="WallpaperFitMenuItem" Header="_Fit" Click="SetWallpaperFit_Click" />
+                    <MenuItem x:Name="WallpaperStretchMenuItem" Header="_Stretch" Click="SetWallpaperStretch_Click" />
+                    <MenuItem x:Name="WallpaperTileMenuItem" Header="_Tile" Click="SetWallpaperTile_Click" />
+                    <MenuItem x:Name="WallpaperCenterMenuItem" Header="_Center" Click="SetWallpaperCenter_Click" />
+                    <Separator />
+                    <MenuItem x:Name="ClearWallpaperMenuItem" Header="_Clear Wallpaper" Click="ClearWallpaper_Click" />
+                </MenuItem>
+                <Separator />
+                <MenuItem x:Name="ChangeTimestampMenuItem"
+                          Header="Change _Timestamp..."
+                          InputGestureText="Ctrl+T"
+                          Click="ChangeTimestamp_Click"
+                          IsEnabled="False" />
+                <Separator />
+                <MenuItem x:Name="ShellMenuItem" Header="_Shell" IsEnabled="False">
+                    <MenuItem x:Name="ShowInExplorerMenuItem"
+                              Header="Show in _File Explorer"
+                              InputGestureText="Ctrl+Shift+E"
+                              Click="ShowInExplorer_Click"
+                              IsEnabled="False" />
+                    <MenuItem x:Name="ExternalEditorMenuItem"
+                              Header="Open in External _Editor"
+                              InputGestureText="Ctrl+E"
+                              Click="OpenInExternalEditor_Click"
+                              IsEnabled="False" />
+                    <MenuItem x:Name="OpenWithDefaultMenuItem"
+                              Header="Open with _Default App"
+                              Click="OpenWithDefaultApp_Click"
+                              IsEnabled="False" />
+                    <MenuItem x:Name="WindowsPropertiesMenuItem"
+                              Header="Windows _Properties..."
+                              Click="WindowsProperties_Click"
+                              IsEnabled="False" />
+                </MenuItem>
+                <Separator />
+                <MenuItem x:Name="OptionsMenuItem"
+                          Header="_Options..."
+                          InputGestureText="Ctrl+O"
+                          Click="Options_Click" />
+            </MenuItem>
+            <MenuItem Header="_Help">
+                <MenuItem Header="_Keyboard Shortcuts..."
+                          InputGestureText="F1"
+                          Click="KeyboardShortcuts_Click" />
+            </MenuItem>
         </Menu>
-        <ToolBar Grid.Row="1" x:Name="ViewerToolbar">
-            <Button ToolTip="Previous image (Backspace / Left Arrow / Page Up)" Click="Previous_Click">
-                <Image Source="{StaticResource IconPrevious}" Style="{StaticResource ToolbarIconImageStyle}" />
-            </Button>
-            <Button ToolTip="Next image (Space / Right Arrow / Page Down)" Click="Next_Click">
-                <Image Source="{StaticResource IconNext}" Style="{StaticResource ToolbarIconImageStyle}" />
-            </Button>
-            <Separator />
-            <Button ToolTip="Zoom in (+)" Click="ZoomIn_Click">
-                <Image Source="{StaticResource IconZoomIn}" Style="{StaticResource ToolbarIconImageStyle}" />
-            </Button>
-            <Button ToolTip="Zoom out (-)" Click="ZoomOut_Click">
-                <Image Source="{StaticResource IconZoomOut}" Style="{StaticResource ToolbarIconImageStyle}" />
-            </Button>
-            <Button ToolTip="Fit to window (*)" Click="Fit_Click">
-                <Image Source="{StaticResource IconFitToWindow}" Style="{StaticResource ToolbarIconImageStyle}" />
-            </Button>
-            <Button ToolTip="Actual size (/)" Click="ActualSize_Click">
-                <Image Source="{StaticResource IconActualSize}" Style="{StaticResource ToolbarIconImageStyle}" />
-            </Button>
-            <Separator />
-            <Button x:Name="SlideshowButton"
-                    ToolTip="Start Slideshow (F5 / S)"
-                    Click="Slideshow_Click"
-                    IsEnabled="False">
-                <Image Source="{StaticResource IconSlideshow}" Style="{StaticResource ToolbarIconImageStyle}" />
-            </Button>
-            <Separator />
-            <Button x:Name="RotateLeftButton" ToolTip="Rotate left (Ctrl+Shift+Left)" Click="RotateLeft_Click">
-                <Image Source="{StaticResource IconRotateLeft}">
-                    <Image.Style>
-                        <Style TargetType="{x:Type Image}" BasedOn="{StaticResource ToolbarIconImageStyle}">
-                            <Setter Property="Opacity" Value="1.0" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsEnabled, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" Value="False">
-                                    <Setter Property="Opacity" Value="0.32" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Image.Style>
-                </Image>
-            </Button>
-            <Button x:Name="RotateRightButton" ToolTip="Rotate right (Ctrl+Shift+Right)" Click="RotateRight_Click">
-                <Image Source="{StaticResource IconRotateRight}">
-                    <Image.Style>
-                        <Style TargetType="{x:Type Image}" BasedOn="{StaticResource ToolbarIconImageStyle}">
-                            <Setter Property="Opacity" Value="1.0" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsEnabled, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" Value="False">
-                                    <Setter Property="Opacity" Value="0.32" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Image.Style>
-                </Image>
-            </Button>
-            <Separator />
-            <Button ToolTip="Fullscreen (Ctrl+F / Alt+Enter / F11)" Click="Fullscreen_Click">
-                <Image Source="{StaticResource IconFullscreen}" Style="{StaticResource ToolbarIconImageStyle}" />
-            </Button>
-        </ToolBar>
+        <Border Grid.Row="1"
+                x:Name="ViewerToolbar"
+                Padding="8,3"
+                Background="{DynamicResource ChromeSurfaceBrush}">
+            <StackPanel Orientation="Horizontal">
+                <Button Style="{StaticResource ToolbarButtonStyle}" ToolTip="Previous image (Backspace / Left Arrow / Page Up / mouse wheel up)" Click="Previous_Click">
+                    <Image Source="{StaticResource IconPrevious}" Style="{StaticResource ToolbarIconImageStyle}" />
+                </Button>
+                <Button Style="{StaticResource ToolbarButtonStyle}" ToolTip="Next image (Space / Right Arrow / Page Down / mouse wheel down)" Click="Next_Click">
+                    <Image Source="{StaticResource IconNext}" Style="{StaticResource ToolbarIconImageStyle}" />
+                </Button>
+                <Border Style="{StaticResource ToolbarSeparatorStyle}" />
+                <Button Style="{StaticResource ToolbarButtonStyle}" ToolTip="Zoom in (+ / Ctrl+mouse wheel up)" Click="ZoomIn_Click">
+                    <Image Source="{StaticResource IconZoomIn}" Style="{StaticResource ToolbarIconImageStyle}" />
+                </Button>
+                <Button Style="{StaticResource ToolbarButtonStyle}" ToolTip="Zoom out (- / Ctrl+mouse wheel down)" Click="ZoomOut_Click">
+                    <Image Source="{StaticResource IconZoomOut}" Style="{StaticResource ToolbarIconImageStyle}" />
+                </Button>
+                <Button Style="{StaticResource ToolbarButtonStyle}" ToolTip="Fit to window (*)" Click="Fit_Click">
+                    <Image Source="{StaticResource IconFitToWindow}" Style="{StaticResource ToolbarIconImageStyle}" />
+                </Button>
+                <Button Style="{StaticResource ToolbarButtonStyle}" ToolTip="Actual size (/)" Click="ActualSize_Click">
+                    <Image Source="{StaticResource IconActualSize}" Style="{StaticResource ToolbarIconImageStyle}" />
+                </Button>
+                <Border Style="{StaticResource ToolbarSeparatorStyle}" />
+                <Button x:Name="SlideshowButton"
+                        Style="{StaticResource ToolbarButtonStyle}"
+                        ToolTip="Start Slideshow (F5 / S)"
+                        Click="Slideshow_Click"
+                        IsEnabled="False">
+                    <Image Source="{StaticResource IconSlideshow}" Style="{StaticResource ToolbarIconImageStyle}" />
+                </Button>
+                <Button x:Name="CopyImageButton"
+                        Style="{StaticResource ToolbarButtonStyle}"
+                        ToolTip="Copy Image to Clipboard (Ctrl+C)"
+                        Click="CopyImage_Click"
+                        IsEnabled="False">
+                    <Image Source="{StaticResource IconCopyImage}" Style="{StaticResource ToolbarIconImageStyle}" />
+                </Button>
+                <Border Style="{StaticResource ToolbarSeparatorStyle}" />
+                <Button x:Name="RotateLeftButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Rotate left (Ctrl+Shift+Left)" Click="RotateLeft_Click">
+                    <Image Source="{StaticResource IconRotateLeft}" Style="{StaticResource ToolbarIconImageStyle}" />
+                </Button>
+                <Button x:Name="RotateRightButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Rotate right (Ctrl+Shift+Right)" Click="RotateRight_Click">
+                    <Image Source="{StaticResource IconRotateRight}" Style="{StaticResource ToolbarIconImageStyle}" />
+                </Button>
+                <Border Style="{StaticResource ToolbarSeparatorStyle}" />
+                <Button Style="{StaticResource ToolbarButtonStyle}" ToolTip="Toggle Full Screen (Ctrl+F / F11)" Click="Fullscreen_Click">
+                    <Image Source="{StaticResource IconFullscreen}" Style="{StaticResource ToolbarIconImageStyle}" />
+                </Button>
+            </StackPanel>
+        </Border>
         <Grid x:Name="ImageViewport"
               Grid.Row="2"
               Background="#FF000000"
               ClipToBounds="True"
+              ContextMenuOpening="ImageViewport_ContextMenuOpening"
               PreviewMouseWheel="ImageViewport_PreviewMouseWheel"
               SizeChanged="ImageViewport_SizeChanged"
               MouseLeftButtonDown="ImageViewport_MouseLeftButtonDown"
               MouseLeftButtonUp="ImageViewport_MouseLeftButtonUp"
               MouseMove="ImageViewport_MouseMove"
               MouseDown="ImageViewport_MouseDown">
+            <Grid.ContextMenu>
+                <ContextMenu>
+                    <MenuItem x:Name="CopyImageContextMenuItem"
+                              Header="Copy Image"
+                              InputGestureText="Ctrl+C"
+                              Click="CopyImage_Click"
+                              IsEnabled="False" />
+                    <MenuItem x:Name="CopyFileContextMenuItem"
+                              Header="Copy File"
+                              InputGestureText="Ctrl+Shift+C"
+                              Click="CopyFile_Click"
+                              IsEnabled="False" />
+                    <MenuItem x:Name="CopyToContextMenuItem"
+                              Header="Copy to Folder..."
+                              InputGestureText="Alt+C"
+                              Click="CopyTo_Click"
+                              IsEnabled="False" />
+                    <MenuItem x:Name="MoveToContextMenuItem"
+                              Header="Move to Folder..."
+                              InputGestureText="Alt+M"
+                              Click="MoveTo_Click"
+                              IsEnabled="False" />
+                    <Separator />
+                    <MenuItem x:Name="ShellContextMenuItem" Header="_Shell" IsEnabled="False">
+                        <MenuItem x:Name="ShowInExplorerContextMenuItem"
+                                  Header="Show in File Explorer"
+                                  InputGestureText="Ctrl+Shift+E"
+                                  Click="ShowInExplorer_Click"
+                                  IsEnabled="False" />
+                        <MenuItem x:Name="ExternalEditorContextMenuItem"
+                                  Header="Open in External Editor"
+                                  InputGestureText="Ctrl+E"
+                                  Click="OpenInExternalEditor_Click"
+                                  IsEnabled="False" />
+                        <MenuItem x:Name="OpenWithDefaultContextMenuItem"
+                                  Header="Open with Default App"
+                                  Click="OpenWithDefaultApp_Click"
+                                  IsEnabled="False" />
+                        <MenuItem x:Name="WindowsPropertiesContextMenuItem"
+                                  Header="Windows Properties..."
+                                  Click="WindowsProperties_Click"
+                                  IsEnabled="False" />
+                    </MenuItem>
+                    <Separator />
+                    <MenuItem x:Name="RotateLeftContextMenuItem"
+                              Header="Rotate Left"
+                              InputGestureText="Ctrl+Shift+Left"
+                              Click="RotateLeft_Click"
+                              IsEnabled="False" />
+                    <MenuItem x:Name="RotateRightContextMenuItem"
+                              Header="Rotate Right"
+                              InputGestureText="Ctrl+Shift+Right"
+                              Click="RotateRight_Click"
+                              IsEnabled="False" />
+                    <MenuItem Header="Zoom">
+                        <MenuItem x:Name="ZoomInContextMenuItem"
+                                  Header="Zoom In"
+                                  InputGestureText="+"
+                                  Click="ZoomIn_Click"
+                                  IsEnabled="False" />
+                        <MenuItem x:Name="ZoomOutContextMenuItem"
+                                  Header="Zoom Out"
+                                  InputGestureText="-"
+                                  Click="ZoomOut_Click"
+                                  IsEnabled="False" />
+                        <Separator />
+                        <MenuItem x:Name="FitContextMenuItem"
+                                  Header="Fit to Window"
+                                  InputGestureText="*"
+                                  Click="Fit_Click"
+                                  IsEnabled="False" />
+                        <MenuItem x:Name="ActualSizeContextMenuItem"
+                                  Header="Actual Size (1:1)"
+                                  InputGestureText="/"
+                                  Click="ActualSize_Click"
+                                  IsEnabled="False" />
+                    </MenuItem>
+                    <MenuItem x:Name="FullscreenContextMenuItem"
+                              Header="Full Screen"
+                              InputGestureText="Ctrl+F / F11"
+                              Click="Fullscreen_Click" />
+                    <MenuItem x:Name="SlideshowContextMenuItem"
+                              Header="Start Slideshow..."
+                              InputGestureText="F5 / S"
+                              Click="Slideshow_Click"
+                              IsEnabled="False" />
+                    <Separator />
+                    <MenuItem x:Name="RenameContextMenuItem"
+                              Header="Rename..."
+                              InputGestureText="F2"
+                              Click="RenameImage_Click"
+                              IsEnabled="False" />
+                    <MenuItem x:Name="DeleteContextMenuItem"
+                              Header="Delete"
+                              InputGestureText="Delete"
+                              Click="DeleteImage_Click"
+                              IsEnabled="False" />
+                    <MenuItem x:Name="DeletePermanentlyContextMenuItem"
+                              Header="Delete Permanently"
+                              InputGestureText="Shift+Del"
+                              Click="DeleteImagePermanently_Click"
+                              IsEnabled="False" />
+                    <Separator />
+                    <MenuItem Header="Set Wallpaper">
+                        <MenuItem x:Name="WallpaperFillContextMenuItem" Header="Fill" Click="SetWallpaperFill_Click" />
+                        <MenuItem x:Name="WallpaperFitContextMenuItem" Header="Fit" Click="SetWallpaperFit_Click" />
+                        <MenuItem x:Name="WallpaperStretchContextMenuItem" Header="Stretch" Click="SetWallpaperStretch_Click" />
+                        <MenuItem x:Name="WallpaperTileContextMenuItem" Header="Tile" Click="SetWallpaperTile_Click" />
+                        <MenuItem x:Name="WallpaperCenterContextMenuItem" Header="Center" Click="SetWallpaperCenter_Click" />
+                        <Separator />
+                        <MenuItem x:Name="ClearWallpaperContextMenuItem" Header="Clear Wallpaper" Click="ClearWallpaper_Click" />
+                    </MenuItem>
+                    <MenuItem x:Name="ChangeTimestampContextMenuItem"
+                              Header="Change Timestamp..."
+                              InputGestureText="Ctrl+T"
+                              Click="ChangeTimestamp_Click"
+                              IsEnabled="False" />
+                    <Separator />
+                    <MenuItem x:Name="PropertiesContextMenuItem"
+                              Header="Properties..."
+                              InputGestureText="Alt+Enter"
+                              Click="Properties_Click"
+                              IsEnabled="False" />
+                </ContextMenu>
+            </Grid.ContextMenu>
             <Canvas x:Name="ImageCanvas"
                     Background="Transparent"
                     ClipToBounds="False">
@@ -152,16 +386,65 @@
                        FontSize="13"
                        FontWeight="SemiBold" />
         </Border>
-        <StatusBar Grid.Row="3" x:Name="ViewerStatusBar">
-            <StatusBarItem><TextBlock x:Name="ViewerFileName" /></StatusBarItem>
-            <Separator />
-            <StatusBarItem><TextBlock x:Name="ViewerPosition" /></StatusBarItem>
-            <Separator />
-            <StatusBarItem><TextBlock x:Name="ViewerResolution" /></StatusBarItem>
-            <Separator />
-            <StatusBarItem><TextBlock x:Name="ViewerDepth" /></StatusBarItem>
-            <Separator />
-            <StatusBarItem><TextBlock x:Name="ViewerZoom" /></StatusBarItem>
-        </StatusBar>
+        <Border Grid.Row="3"
+                x:Name="ViewerStatusBar"
+                Background="{DynamicResource ChromeSurfaceBrush}"
+                BorderBrush="{DynamicResource SubtleBorderBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="8,0">
+            <Grid Height="28">
+                <Grid.Resources>
+                    <Style TargetType="{x:Type TextBlock}">
+                        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                        <Setter Property="FontSize" Value="12" />
+                        <Setter Property="VerticalAlignment" Value="Center" />
+                    </Style>
+                </Grid.Resources>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Padding="8,0" BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="0,0,1,0">
+                    <TextBlock x:Name="ViewerPosition" VerticalAlignment="Center" />
+                </Border>
+                <Border x:Name="ViewerFileSegment"
+                        Grid.Column="1"
+                        Padding="8,0"
+                        BorderBrush="{DynamicResource SubtleBorderBrush}"
+                        BorderThickness="0,0,1,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Image x:Name="ViewerFileIcon"
+                               Width="16"
+                               Height="16"
+                               VerticalAlignment="Center" />
+                        <TextBlock x:Name="ViewerFileName"
+                                   Grid.Column="1"
+                                   Margin="6,0,0,0"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                </Border>
+                <Border Grid.Column="2" Padding="8,0" BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="0,0,1,0">
+                    <TextBlock x:Name="ViewerFileSize" VerticalAlignment="Center" />
+                </Border>
+                <Border Grid.Column="3" Padding="8,0" BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="0,0,1,0">
+                    <TextBlock x:Name="ViewerProperties" VerticalAlignment="Center" />
+                </Border>
+                <Border Grid.Column="4" Padding="8,0" BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="0,0,1,0">
+                    <TextBlock x:Name="ViewerZoom" VerticalAlignment="Center" />
+                </Border>
+                <Border Grid.Column="5" Padding="8,0">
+                    <TextBlock x:Name="ViewerLoadTime" VerticalAlignment="Center" />
+                </Border>
+            </Grid>
+        </Border>
     </Grid>
 </Window>
