@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using VibeSee.Services;
 
 namespace VibeSee;
 
@@ -21,6 +22,7 @@ public partial class KeyboardShortcutsDialog : Window
     public KeyboardShortcutsDialog(KeyboardShortcutContext context)
     {
         InitializeComponent();
+        ThemeService.Instance.RegisterWindow(this);
         DataContext = this;
         ShortcutTabs.SelectedItem = context == KeyboardShortcutContext.Viewer
             ? ViewerTab
@@ -58,6 +60,7 @@ public partial class KeyboardShortcutsDialog : Window
             new("Ctrl+Shift+Left / Right", "Rotate the selected JPEG 90 degrees left or right."),
         ]),
         new("View and help", [
+            new("Ctrl+H", "Show or hide hidden and system files and folders; ignored while an editable text box has focus."),
             new("Ctrl+F", "Open the selected image in the full-screen Viewer."),
             new("F5", "Start the slideshow."),
             new("F11", "Maximize or restore the Browser window."),
@@ -76,11 +79,14 @@ public partial class KeyboardShortcutsDialog : Window
             new("Right / PageDown", "Show the next image."),
             new("Space", "Show the next image, or pause/resume an active slideshow."),
             new("Left / PageUp / Backspace", "Show the previous image."),
-            new("Home / End", "Show the first or last image.")
+            new("Home / End", "Show the first or last image."),
+            new("Mouse wheel down / up", "Show the next or previous image."),
+            new("Middle mouse button", "Return to the Browser or close the Viewer.")
         ]),
         new("Zoom and rotation", [
             new("+ / = / Num+", "Zoom in."),
             new("- / Num-", "Zoom out."),
+            new("Ctrl+mouse wheel up / down", "Zoom in or out."),
             new("* / Num*", "Fit the image to the window without upscaling."),
             new("/ / \\ / Num/", "Show the image at actual size (1:1)."),
             new("Ctrl+Shift+Left / Right", "Rotate a JPEG 90 degrees left or right.")

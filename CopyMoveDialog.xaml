@@ -13,13 +13,13 @@
         helpers:KeyboardScrollBehavior.IsEnabled="True"
         PreviewKeyDown="CopyMoveDialog_PreviewKeyDown"
         Icon="pack://application:,,,/Assets/VibeSee.ico"
-        Background="#FFFFFF">
+        Background="{DynamicResource PrimarySurfaceBrush}">
     <Window.Resources>
         <Style x:Key="DialogButtonStyle" TargetType="{x:Type Button}">
             <Setter Property="MinWidth" Value="92" />
             <Setter Property="Padding" Value="16,6" />
-            <Setter Property="Foreground" Value="#FFFFFF" />
-            <Setter Property="Background" Value="#162642" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryButtonTextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource PrimaryButtonBrush}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -40,7 +40,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ButtonBorder" Property="Background" Value="#1E3A5F" />
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="{DynamicResource PrimaryButtonHoverBrush}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.85" />
@@ -56,15 +56,15 @@
         <Style x:Key="SecondaryButtonStyle"
                TargetType="{x:Type Button}"
                BasedOn="{StaticResource DialogButtonStyle}">
-            <Setter Property="Foreground" Value="#162642" />
-            <Setter Property="Background" Value="#FFFFFF" />
-            <Setter Property="BorderBrush" Value="#CBD5E1" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryButtonTextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SecondaryButtonBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryButtonBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="FontWeight" Value="Normal" />
         </Style>
         <Style x:Key="LinkButtonStyle" TargetType="{x:Type Button}">
             <Setter Property="Padding" Value="4,2" />
-            <Setter Property="Foreground" Value="#1D4ED8" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Cursor" Value="Hand" />
@@ -77,13 +77,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <Border Grid.Row="0" Padding="20,14">
-            <Border.Background>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                    <GradientStop Color="#0D1628" Offset="0" />
-                    <GradientStop Color="#162642" Offset="1" />
-                </LinearGradientBrush>
-            </Border.Background>
+        <Border Grid.Row="0" Padding="20,14" Background="{DynamicResource BrandHeaderBrush}">
             <StackPanel>
                 <TextBlock x:Name="DialogTitleText"
                            Foreground="#FFFFFF"
@@ -96,15 +90,7 @@
                            TextTrimming="CharacterEllipsis" />
             </StackPanel>
         </Border>
-        <Border Grid.Row="1">
-            <Border.Background>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                    <GradientStop Color="#00D4FF" Offset="0" />
-                    <GradientStop Color="#FF8C42" Offset="0.52" />
-                    <GradientStop Color="#E03E8C" Offset="1" />
-                </LinearGradientBrush>
-            </Border.Background>
-        </Border>
+        <Border Grid.Row="1" Background="{DynamicResource BrandAccentBrush}" />
         <Grid Grid.Row="2" Margin="20,18">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -118,7 +104,7 @@
             <TextBlock Grid.Row="0"
                        Margin="0,0,0,6"
                        Text="Destination folder"
-                       Foreground="#0F172A"
+                       Foreground="{DynamicResource PrimaryTextBrush}"
                        FontWeight="SemiBold" />
             <Grid Grid.Row="1">
                 <Grid.ColumnDefinitions>
@@ -140,20 +126,20 @@
             <TextBlock x:Name="DestinationNote"
                        Grid.Row="2"
                        Margin="0,6,0,0"
-                       Foreground="#64748B"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
                        FontSize="12"
                        TextWrapping="Wrap" />
             <TextBlock x:Name="ValidationText"
                        Grid.Row="3"
                        Margin="0,4,0,0"
-                       Foreground="#B91C1C"
+                       Foreground="{DynamicResource ValidationTextBrush}"
                        FontSize="12"
                        TextWrapping="Wrap"
                        Visibility="Collapsed" />
             <Grid Grid.Row="4" Margin="0,14,0,5">
                 <TextBlock Text="Recent folders"
                            HorizontalAlignment="Left"
-                           Foreground="#0F172A"
+                           Foreground="{DynamicResource PrimaryTextBrush}"
                            FontWeight="SemiBold" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                     <Button x:Name="RemoveRecentButton"
@@ -181,7 +167,7 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="If a destination item exists"
                            VerticalAlignment="Center"
-                           Foreground="#0F172A"
+                           Foreground="{DynamicResource PrimaryTextBrush}"
                            FontWeight="SemiBold" />
                 <ComboBox x:Name="ConflictComboBox"
                           Grid.Column="1"
@@ -195,8 +181,8 @@
             </Grid>
         </Grid>
         <Border Grid.Row="3"
-                Background="#F3F5F8"
-                BorderBrush="#E2E8F0"
+                Background="{DynamicResource SecondarySurfaceBrush}"
+                BorderBrush="{DynamicResource SubtleBorderBrush}"
                 BorderThickness="0,1,0,0"
                 Padding="16,10">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">

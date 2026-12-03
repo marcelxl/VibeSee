@@ -15,7 +15,7 @@
         helpers:KeyboardScrollBehavior.IsEnabled="True"
         PreviewKeyDown="KeyboardShortcutsDialog_PreviewKeyDown"
         Icon="pack://application:,,,/Assets/VibeSee.ico"
-        Background="#F8FAFC">
+        Background="{DynamicResource PrimarySurfaceBrush}">
     <Window.Resources>
         <Style x:Key="ShortcutTabStyle" TargetType="{x:Type TabItem}">
             <Setter Property="Padding" Value="16,9" />
@@ -25,8 +25,8 @@
         <Style x:Key="CloseButtonStyle" TargetType="{x:Type Button}">
             <Setter Property="MinWidth" Value="88" />
             <Setter Property="Padding" Value="16,6" />
-            <Setter Property="Foreground" Value="#FFFFFF" />
-            <Setter Property="Background" Value="#162642" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryButtonTextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource PrimaryButtonBrush}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -36,17 +36,17 @@
             <StackPanel Margin="0,0,0,20">
                 <TextBlock Text="{Binding Title}"
                            Margin="0,0,0,8"
-                           Foreground="#162642"
+                           Foreground="{DynamicResource PrimaryTextBrush}"
                            FontSize="15"
                            FontWeight="SemiBold" />
-                <Border BorderBrush="#D9E1EA"
+                <Border BorderBrush="{DynamicResource SubtleBorderBrush}"
                         BorderThickness="1"
-                        Background="#FFFFFF"
+                        Background="{DynamicResource PrimarySurfaceBrush}"
                         CornerRadius="4">
                     <ItemsControl ItemsSource="{Binding Shortcuts}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border BorderBrush="#E8EDF3"
+                                <Border BorderBrush="{DynamicResource SubtleBorderBrush}"
                                         BorderThickness="0,0,0,1"
                                         Padding="12,8">
                                     <Grid>
@@ -55,7 +55,7 @@
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Text="{Binding Keys}"
-                                                   Foreground="#0F172A"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}"
                                                    FontFamily="Consolas"
                                                    FontSize="12.5"
                                                    FontWeight="SemiBold"
@@ -63,7 +63,7 @@
                                         <TextBlock Grid.Column="1"
                                                    Text="{Binding Action}"
                                                    Margin="16,0,0,0"
-                                                   Foreground="#334155"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}"
                                                    FontSize="12.5"
                                                    TextWrapping="Wrap" />
                                     </Grid>
@@ -85,7 +85,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Padding="20,14" Background="#162642">
+        <Border Grid.Row="0" Padding="20,14" Background="{DynamicResource BrandHeaderBrush}">
             <StackPanel>
                 <TextBlock Text="Keyboard Shortcuts"
                            Foreground="#FFFFFF"
@@ -98,20 +98,12 @@
                            TextWrapping="Wrap" />
             </StackPanel>
         </Border>
-        <Border Grid.Row="1">
-            <Border.Background>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                    <GradientStop Color="#00D4FF" Offset="0" />
-                    <GradientStop Color="#FF8C42" Offset="0.52" />
-                    <GradientStop Color="#E03E8C" Offset="1" />
-                </LinearGradientBrush>
-            </Border.Background>
-        </Border>
+        <Border Grid.Row="1" Background="{DynamicResource BrandAccentBrush}" />
 
         <TextBlock Grid.Row="2"
                    Margin="16,12,16,4"
                    Text="Use Left/Right to switch focused tabs, Ctrl+Tab for the next tab, and Ctrl+Shift+Tab for the previous tab."
-                   Foreground="#64748B"
+                   Foreground="{DynamicResource SecondaryTextBrush}"
                    FontSize="11.5"
                    TextWrapping="Wrap" />
 
@@ -119,7 +111,7 @@
                     Grid.Row="3"
                     Margin="12,0,12,12"
                     Background="Transparent"
-                    BorderBrush="#D9E1EA">
+                    BorderBrush="{DynamicResource SubtleBorderBrush}">
             <TabItem x:Name="BrowserTab"
                      Header="_File Browser"
                      Style="{StaticResource ShortcutTabStyle}">
@@ -153,14 +145,14 @@
         </TabControl>
 
         <Border Grid.Row="4"
-                Background="#F1F5F9"
-                BorderBrush="#D9E1EA"
+                Background="{DynamicResource SecondarySurfaceBrush}"
+                BorderBrush="{DynamicResource SubtleBorderBrush}"
                 BorderThickness="0,1,0,0"
                 Padding="16,10">
             <Grid>
                 <TextBlock Text="F1 opens this dialog from the Browser or Viewer. F1 or Esc closes it."
                            VerticalAlignment="Center"
-                           Foreground="#64748B"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
                            FontSize="11.5" />
                 <Button HorizontalAlignment="Right"
                         Content="Close"

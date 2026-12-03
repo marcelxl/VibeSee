@@ -13,6 +13,7 @@ public partial class RenameDialog : Window
     public RenameDialog(string currentPath, bool isDirectory)
     {
         InitializeComponent();
+        ThemeService.Instance.RegisterWindow(this);
         _currentPath = Path.GetFullPath(currentPath);
         _isDirectory = isDirectory;
         var currentName = Path.GetFileName(_currentPath.TrimEnd(

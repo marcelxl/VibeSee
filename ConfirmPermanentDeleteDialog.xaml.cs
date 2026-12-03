@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
+using VibeSee.Services;
 
 namespace VibeSee;
 
@@ -14,6 +15,7 @@ public partial class ConfirmPermanentDeleteDialog : Window
         }
 
         InitializeComponent();
+        ThemeService.Instance.RegisterWindow(this);
         MessageText.Text = itemNames.Count == 1
             ? $"Are you sure you want to permanently delete \"{itemNames[0]}\"?{Environment.NewLine}{Environment.NewLine}" +
               "This item will be permanently deleted and cannot be recovered from the Recycle Bin."

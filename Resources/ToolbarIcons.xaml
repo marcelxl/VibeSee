@@ -6,8 +6,8 @@
     <SolidColorBrush x:Key="ToolbarGreen" Color="#28A745" />
     <SolidColorBrush x:Key="ToolbarYellow" Color="#F4C542" />
     <SolidColorBrush x:Key="ToolbarRed" Color="#D93025" />
-    <SolidColorBrush x:Key="ToolbarInk" Color="#30343B" />
-    <SolidColorBrush x:Key="ToolbarPaper" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ToolbarInk" Color="{DynamicResource ToolbarInkColor}" />
+    <SolidColorBrush x:Key="ToolbarPaper" Color="{DynamicResource ToolbarPaperColor}" />
     <SolidColorBrush x:Key="ToolbarCanvasBrush" Color="#00FFFFFF" />
 
     <Style x:Key="ToolbarIconImageStyle" TargetType="{x:Type Image}">

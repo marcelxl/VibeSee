@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Security;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -60,6 +61,7 @@ public partial class ViewerWindow : Window
     private bool _slideshowAdvancePending;
     private int _slideshowOrderPosition;
     private Cursor? _cursorBeforeSlideshow;
+    private readonly string _windowTitle;
     private WindowStyle _windowStyleBeforeFullscreen;
     private WindowState _windowStateBeforeFullscreen;
     private bool _topmostBeforeFullscreen;
@@ -75,6 +77,11 @@ public partial class ViewerWindow : Window
         Func<string, Task>? imageDeletedCallback = null)
     {
         InitializeComponent();
+        var version = Assembly.GetExecutingAssembly().GetName().Version
+            ?? throw new InvalidOperationException("The application assembly has no version.");
+        _windowTitle = $"VibeSee Viewer {version.ToString(3)}";
+        Title = _windowTitle;
+        ThemeService.Instance.RegisterWindow(this);
         _images = images.ToList();
         _index = index;
         _cache = cache;
@@ -106,6 +113,7 @@ public partial class ViewerWindow : Window
         {
             Loaded += (_, _) => SetFullscreen(true);
         }
+        UpdateThemeMenuChecks();
     }
 
     public string CurrentPath => _images.Count == 0 ? string.Empty : _images[_index].FullPath;
@@ -154,7 +162,7 @@ public partial class ViewerWindow : Window
         ViewerProperties.Text = "Loading...";
         ViewerLoadTime.Text = "Loading...";
         ViewerMessage.Text = "Loading image...";
-        Title = $"{entry.Name} - VibeSee Viewer";
+        Title = $"{entry.Name} - {_windowTitle}";
         var propertiesTask = Task.Run(() => _imageProperties.GetProperties(entry.FullPath, rotation));
 
         try
@@ -650,7 +658,7 @@ public partial class ViewerWindow : Window
             }
         }
 
-        if (e.Key == Key.F2)
+        if (e.Key == Key.F2 && Keyboard.Modifiers == ModifierKeys.None)
         {
             if (!_slideshowActive)
             {
@@ -674,21 +682,23 @@ public partial class ViewerWindow : Window
             return;
         }
 
-        if (e.Key == Key.System && e.SystemKey == Key.Enter && Keyboard.Modifiers == ModifierKeys.Alt)
+        if (Keyboard.Modifiers == ModifierKeys.Alt &&
+            (e.Key == Key.Enter || e.Key == Key.System && effectiveKey is Key.Enter or Key.Return))
         {
             Properties_Click(sender, e);
             e.Handled = true;
             return;
         }
 
-        if ((Keyboard.Modifiers & ModifierKeys.Control) != 0 && e.Key == Key.F)
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F)
         {
             SetFullscreen(!_isFullscreen);
             e.Handled = true;
             return;
         }
 
-        if (e.Key == Key.F5 || (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.None))
+        if (e.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.None ||
+            e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.None)
         {
             if (_slideshowActive)
             {
@@ -852,7 +862,7 @@ public partial class ViewerWindow : Window
 
     private async Task DeleteCurrentImageAsync(bool permanently = false)
     {
-        if (_images.Count == 0 || _navigationPending || _isSavingRotation ||
+        if (_slideshowActive || _images.Count == 0 || _navigationPending || _isSavingRotation ||
             permanently && _slideshowActive)
         {
             return;
@@ -921,7 +931,7 @@ public partial class ViewerWindow : Window
                 ViewerMessage.Text = "No images to display";
                 ClearImageStatus();
                 UpdateRotationCommands(string.Empty);
-                Title = "VibeSee Viewer";
+                Title = _windowTitle;
                 return;
             }
 
@@ -1003,7 +1013,7 @@ public partial class ViewerWindow : Window
                     ViewerMessage.Text = "No images to display";
                     ClearImageStatus();
                     UpdateRotationCommands(string.Empty);
-                    Title = "VibeSee Viewer";
+                    Title = _windowTitle;
                     return;
                 }
 
@@ -1030,7 +1040,7 @@ public partial class ViewerWindow : Window
                                     displayedProperties is not ("Loading..." or "Unavailable" or "—")
                 ? $"{displayedProperties[..propertySeparator]} {newFormat}"
                 : "Loading...";
-            Title = $"{renamedEntry.Name} - VibeSee Viewer";
+            Title = $"{renamedEntry.Name} - {_windowTitle}";
             UpdateRotationCommands(newPath);
             if (ViewerImage.Source is null)
             {
@@ -1464,7 +1474,8 @@ public partial class ViewerWindow : Window
                                      !_isSavingRotation;
         CopyToMenuItem.IsEnabled = canCopyImage;
         MoveToMenuItem.IsEnabled = canCopyImage;
-        DeleteImageMenuItem.IsEnabled = _images.Count > 0 && !_navigationPending && !_isSavingRotation;
+        DeleteImageMenuItem.IsEnabled = _images.Count > 0 && !_slideshowActive &&
+                                        !_navigationPending && !_isSavingRotation;
         DeleteImagePermanentlyMenuItem.IsEnabled = _images.Count > 0 && !_slideshowActive &&
                                                    !_navigationPending && !_isSavingRotation;
         RenameImageMenuItem.IsEnabled = _images.Count > 0 && !_slideshowActive &&
@@ -1478,6 +1489,9 @@ public partial class ViewerWindow : Window
         ChangeTimestampMenuItem.IsEnabled = canUseProperties;
         PropertiesMenuItem.IsEnabled = canUseProperties;
         OptionsMenuItem.IsEnabled = !_slideshowActive;
+        SystemThemeMenuItem.IsEnabled = !_slideshowActive;
+        LightThemeMenuItem.IsEnabled = !_slideshowActive;
+        DarkThemeMenuItem.IsEnabled = !_slideshowActive;
         UpdateContextMenuCommands();
     }
 
@@ -1923,7 +1937,7 @@ public partial class ViewerWindow : Window
                     ViewerMessage.Text = "No images to display";
                     ClearImageStatus();
                     UpdateRotationCommands(string.Empty);
-                    Title = "VibeSee Viewer";
+                    Title = _windowTitle;
                 }
                 else
                 {
@@ -2000,6 +2014,35 @@ public partial class ViewerWindow : Window
         }
     }
 
+    private void ThemeMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_slideshowActive ||
+            sender is not MenuItem { Tag: string tag } ||
+            !Enum.TryParse<AppThemeMode>(tag, out var mode))
+        {
+            return;
+        }
+
+        try
+        {
+            var settings = _settingsService.Current.Clone();
+            settings.ThemeMode = mode;
+            _settingsService.Save(settings);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           SecurityException or InvalidOperationException)
+        {
+            MessageBox.Show(
+                this,
+                $"Could not save the theme: {exception.Message}",
+                "Options",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+
+        UpdateThemeMenuChecks();
+    }
+
     private void Previous_Click(object sender, RoutedEventArgs e) => Navigate(-1);
     private void Next_Click(object sender, RoutedEventArgs e) => Navigate(1);
     private void ZoomIn_Click(object sender, RoutedEventArgs e) => ZoomIn();
@@ -2048,6 +2091,15 @@ public partial class ViewerWindow : Window
     {
         ApplyViewerSettings(e.Settings);
         UpdateSlideshowCommands();
+        UpdateThemeMenuChecks(e.Settings.ThemeMode);
+    }
+
+    private void UpdateThemeMenuChecks(AppThemeMode? mode = null)
+    {
+        var selectedMode = mode ?? _settingsService.Current.ThemeMode;
+        SystemThemeMenuItem.IsChecked = selectedMode == AppThemeMode.System;
+        LightThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Light;
+        DarkThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Dark;
     }
 
     private void ApplyViewerSettings(AppSettings settings)
@@ -2056,8 +2108,6 @@ public partial class ViewerWindow : Window
         {
             var background = (Brush)new BrushConverter().ConvertFromString(settings.ViewerBackgroundColor)!;
             background.Freeze();
-            Background = background;
-            RootGrid.Background = background;
             ImageViewport.Background = background;
         }
 

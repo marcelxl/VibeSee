@@ -17,6 +17,7 @@ public partial class OptionsDialog : Window
     public OptionsDialog(OptionsTab initialTab = OptionsTab.General)
     {
         InitializeComponent();
+        ThemeService.Instance.RegisterWindow(this);
         _draft = AppSettingsService.Instance.Current.Clone();
         PopulateControls();
         OptionsTabs.SelectedItem = initialTab switch
@@ -34,6 +35,8 @@ public partial class OptionsDialog : Window
     {
         RememberBoundsCheckBox.IsChecked = _draft.RememberWindowBounds;
         StartInLastFolderCheckBox.IsChecked = _draft.StartInLastFolder;
+        ShowHiddenAndSystemFilesCheckBox.IsChecked = _draft.ShowHiddenAndSystemFiles;
+        SelectThemeMode(_draft.ThemeMode);
         CustomColorTextBox.Text = _draft.ViewerBackgroundColor;
         SelectColorPreset(_draft.ViewerBackgroundColor);
         SelectZoomMode(_draft.DefaultViewerZoomMode);
@@ -47,6 +50,7 @@ public partial class OptionsDialog : Window
         {
             _draft.RememberWindowBounds = RememberBoundsCheckBox.IsChecked == true;
             _draft.StartInLastFolder = StartInLastFolderCheckBox.IsChecked == true;
+            _draft.ShowHiddenAndSystemFiles = ShowHiddenAndSystemFilesCheckBox.IsChecked == true;
         }
     }
 
@@ -82,6 +86,16 @@ public partial class OptionsDialog : Window
             Enum.TryParse<ViewerZoomMode>(tag, out var mode))
         {
             _draft.DefaultViewerZoomMode = mode;
+        }
+    }
+
+    private void ThemeModeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isInitialized &&
+            ThemeModeComboBox.SelectedItem is ComboBoxItem { Tag: string tag } &&
+            Enum.TryParse<AppThemeMode>(tag, out var mode))
+        {
+            _draft.ThemeMode = mode;
         }
     }
 
@@ -222,6 +236,14 @@ public partial class OptionsDialog : Window
     private void SelectZoomMode(ViewerZoomMode mode)
     {
         DefaultZoomComboBox.SelectedItem = DefaultZoomComboBox.Items
+            .OfType<ComboBoxItem>()
+            .FirstOrDefault(item =>
+                string.Equals(item.Tag as string, mode.ToString(), StringComparison.Ordinal));
+    }
+
+    private void SelectThemeMode(AppThemeMode mode)
+    {
+        ThemeModeComboBox.SelectedItem = ThemeModeComboBox.Items
             .OfType<ComboBoxItem>()
             .FirstOrDefault(item =>
                 string.Equals(item.Tag as string, mode.ToString(), StringComparison.Ordinal));

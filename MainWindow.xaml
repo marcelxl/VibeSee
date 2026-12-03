@@ -11,12 +11,14 @@
         ToolTipService.InitialShowDelay="400"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
+        Background="{DynamicResource ChromeSurfaceBrush}"
         Loaded="MainWindow_Loaded"
         PreviewKeyDown="Window_PreviewKeyDown">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="2" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -72,6 +74,29 @@
             <MenuItem Header="_View">
                 <MenuItem Header="_Details" Click="DetailsView_Click" />
                 <MenuItem Header="_Thumbnails" Click="ThumbnailsView_Click" />
+                <MenuItem Header="_Theme">
+                    <MenuItem x:Name="SystemThemeMenuItem"
+                              Header="_System (Match Windows)"
+                              Tag="System"
+                              IsCheckable="True"
+                              Click="ThemeMenuItem_Click" />
+                    <MenuItem x:Name="LightThemeMenuItem"
+                              Header="_Light"
+                              Tag="Light"
+                              IsCheckable="True"
+                              Click="ThemeMenuItem_Click" />
+                    <MenuItem x:Name="DarkThemeMenuItem"
+                              Header="_Dark"
+                              Tag="Dark"
+                              IsCheckable="True"
+                              Click="ThemeMenuItem_Click" />
+                </MenuItem>
+                <MenuItem x:Name="ShowHiddenAndSystemFilesMenuItem"
+                          Header="Show Hidden and System Files"
+                          InputGestureText="Ctrl+H"
+                          IsCheckable="True"
+                          Click="ShowHiddenAndSystemFiles_Click" />
+                <Separator />
                 <MenuItem x:Name="MaximizeBrowserMenuItem"
                           Header="Maximize / Restore"
                           InputGestureText="F11"
@@ -143,46 +168,86 @@
             </MenuItem>
         </Menu>
 
-        <Grid Grid.Row="1" Margin="4,2">
+        <Grid Grid.Row="1" Margin="8,5">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <DockPanel Grid.Row="0" LastChildFill="True">
-                <Button x:Name="UpButton" DockPanel.Dock="Left" Width="32" Margin="0,0,4,0" ToolTip="Up one level (Alt+Up / Backspace)" Click="UpOneLevel_Click" IsEnabled="False">↑</Button>
-                <Button DockPanel.Dock="Right" Margin="4,0,0,0" Padding="12,2" ToolTip="Go to path (Enter)" Click="GoToPath_Click">Go</Button>
-                <TextBox x:Name="PathBox" VerticalContentAlignment="Center" KeyDown="PathBox_KeyDown" />
+                <Button x:Name="UpButton"
+                        DockPanel.Dock="Left"
+                        Width="30"
+                        Height="30"
+                        Margin="0,0,6,0"
+                        Padding="0"
+                        ToolTip="Up one level (Alt+Up / Backspace)"
+                        Click="UpOneLevel_Click"
+                        IsEnabled="False">↑</Button>
+                <Button x:Name="GoButton"
+                        DockPanel.Dock="Right"
+                        Width="42"
+                        Height="30"
+                        Margin="6,0,0,0"
+                        Padding="0"
+                        ToolTip="Go to path (Enter)"
+                        Click="GoToPath_Click">Go</Button>
+                <Border x:Name="AddressBar"
+                        Height="30"
+                        CornerRadius="5">
+                    <TextBox x:Name="PathBox"
+                             Padding="9,3"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             VerticalContentAlignment="Center"
+                             KeyDown="PathBox_KeyDown" />
+                    <Border.Style>
+                        <Style TargetType="{x:Type Border}">
+                            <Setter Property="Background" Value="{DynamicResource PrimarySurfaceBrush}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryButtonBorderBrush}" />
+                            <Setter Property="BorderThickness" Value="1" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsKeyboardFocused, ElementName=PathBox}" Value="True">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                </Border>
             </DockPanel>
-            <ToolBarTray Grid.Row="1" IsLocked="True">
-                <ToolBar>
-                    <Button x:Name="PreviousButton" ToolTip="Previous image" Click="Previous_Click" IsEnabled="False">
+            <Border Grid.Row="1"
+                    Margin="0,5,0,0"
+                    Padding="2"
+                    Background="{DynamicResource ChromeSurfaceBrush}">
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="PreviousButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Previous image" Click="Previous_Click" IsEnabled="False">
                         <Image Source="{StaticResource IconPrevious}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
-                    <Button x:Name="NextButton" ToolTip="Next image" Click="Next_Click" IsEnabled="False">
+                    <Button x:Name="NextButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Next image" Click="Next_Click" IsEnabled="False">
                         <Image Source="{StaticResource IconNext}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
-                    <Separator />
-                    <Button x:Name="ZoomInButton" ToolTip="Zoom in" Click="ZoomIn_Click" IsEnabled="False">
+                    <Border Style="{StaticResource ToolbarSeparatorStyle}" />
+                    <Button x:Name="ZoomInButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Zoom in" Click="ZoomIn_Click" IsEnabled="False">
                         <Image Source="{StaticResource IconZoomIn}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
-                    <Button x:Name="ZoomOutButton" ToolTip="Zoom out" Click="ZoomOut_Click" IsEnabled="False">
+                    <Button x:Name="ZoomOutButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Zoom out" Click="ZoomOut_Click" IsEnabled="False">
                         <Image Source="{StaticResource IconZoomOut}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
-                    <Button x:Name="FitButton" ToolTip="Fit to window" Click="Fit_Click" IsEnabled="False">
+                    <Button x:Name="FitButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Fit to window" Click="Fit_Click" IsEnabled="False">
                         <Image Source="{StaticResource IconFitToWindow}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
-                    <Button x:Name="ActualSizeButton" ToolTip="Actual size" Click="ActualSize_Click" IsEnabled="False">
+                    <Button x:Name="ActualSizeButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Actual size" Click="ActualSize_Click" IsEnabled="False">
                         <Image Source="{StaticResource IconActualSize}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
-                    <Separator />
+                    <Border Style="{StaticResource ToolbarSeparatorStyle}" />
                     <Button x:Name="SlideshowButton"
+                            Style="{StaticResource ToolbarButtonStyle}"
                             ToolTip="Start Slideshow (F5)"
                             Click="Slideshow_Click"
                             IsEnabled="False">
                         <Image Source="{StaticResource IconSlideshow}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
-                    <Separator />
-                    <Button x:Name="RotateLeftButton" ToolTip="Rotate left (Ctrl+Shift+Left)" Click="RotateLeft_Click" IsEnabled="False">
+                    <Border Style="{StaticResource ToolbarSeparatorStyle}" />
+                    <Button x:Name="RotateLeftButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Rotate left (Ctrl+Shift+Left)" Click="RotateLeft_Click" IsEnabled="False">
                         <Image Source="{StaticResource IconRotateLeft}">
                             <Image.Style>
                                 <Style TargetType="{x:Type Image}" BasedOn="{StaticResource ToolbarIconImageStyle}">
@@ -196,7 +261,7 @@
                             </Image.Style>
                         </Image>
                     </Button>
-                    <Button x:Name="RotateRightButton" ToolTip="Rotate right (Ctrl+Shift+Right)" Click="RotateRight_Click" IsEnabled="False">
+                    <Button x:Name="RotateRightButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Rotate right (Ctrl+Shift+Right)" Click="RotateRight_Click" IsEnabled="False">
                         <Image Source="{StaticResource IconRotateRight}">
                             <Image.Style>
                                 <Style TargetType="{x:Type Image}" BasedOn="{StaticResource ToolbarIconImageStyle}">
@@ -210,11 +275,12 @@
                             </Image.Style>
                         </Image>
                     </Button>
-                    <Separator />
-                    <Button x:Name="DeleteButton" ToolTip="Delete selected items (Delete)" Click="Delete_Click" IsEnabled="False">
+                    <Border Style="{StaticResource ToolbarSeparatorStyle}" />
+                    <Button x:Name="DeleteButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Delete selected items (Delete)" Click="Delete_Click" IsEnabled="False">
                         <Image Source="{StaticResource IconDelete}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
                     <Button x:Name="CopyImageButton"
+                            Style="{StaticResource ToolbarButtonStyle}"
                             ToolTip="Copy Image to Clipboard (Ctrl+Shift+C)"
                             Click="CopyImage_Click"
                             IsEnabled="False">
@@ -231,24 +297,26 @@
                             </Image.Style>
                         </Image>
                     </Button>
-                    <Button x:Name="MaximizeBrowserButton" ToolTip="Maximize / Restore Window (F11)" Click="ToggleWindowState_Click">
+                    <Button x:Name="MaximizeBrowserButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Maximize / Restore Window (F11)" Click="ToggleWindowState_Click">
                         <Image Source="{StaticResource IconFullscreen}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
-                    <Separator />
-                    <Button ToolTip="Details view" Click="DetailsView_Click">
+                    <Border Style="{StaticResource ToolbarSeparatorStyle}" />
+                    <Button x:Name="DetailsViewButton" Style="{StaticResource ToolbarButtonStyle}" Tag="Active" ToolTip="Details view" Click="DetailsView_Click">
                         <Image Source="{StaticResource IconDetails}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
-                    <Button ToolTip="Thumbnail view" Click="ThumbnailsView_Click">
+                    <Button x:Name="ThumbnailViewButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Thumbnail view" Click="ThumbnailsView_Click">
                         <Image Source="{StaticResource IconThumbnails}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
-                    <Button ToolTip="Open image" Click="OpenImage_Click">
+                    <Button Style="{StaticResource ToolbarButtonStyle}" ToolTip="Open image" Click="OpenImage_Click">
                         <Image Source="{StaticResource IconOpenFolder}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
-                </ToolBar>
-            </ToolBarTray>
+                </StackPanel>
+            </Border>
         </Grid>
 
-        <Grid Grid.Row="2" Margin="4">
+        <Border Grid.Row="2" Height="2" Background="{DynamicResource BrandAccentBrush}" />
+
+        <Grid Grid.Row="3" Margin="6">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="280" MinWidth="180" />
                 <ColumnDefinition Width="5" />
@@ -282,7 +350,8 @@
                         </HierarchicalDataTemplate>
                     </TreeView.Resources>
                     <TreeView.ItemContainerStyle>
-                        <Style TargetType="{x:Type TreeViewItem}">
+                        <Style TargetType="{x:Type TreeViewItem}"
+                               BasedOn="{StaticResource {x:Type TreeViewItem}}">
                             <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
                             <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
                             <EventSetter Event="Expanded" Handler="FolderTreeItem_Expanded" />
@@ -290,17 +359,57 @@
                     </TreeView.ItemContainerStyle>
                 </TreeView>
                 <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
-                <GroupBox Grid.Row="2" Header="Quick Preview" Margin="0,2,0,0">
-                    <Grid Background="#FF202020">
-                        <Image x:Name="PreviewImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
-                        <TextBlock x:Name="PreviewMessage"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   Foreground="White"
-                                   TextWrapping="Wrap"
-                                   Margin="8" />
+                <Border Grid.Row="2"
+                        Margin="0,3,0,0"
+                        Background="{DynamicResource PrimarySurfaceBrush}"
+                        BorderBrush="{DynamicResource SubtleBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border Grid.Row="0"
+                                Padding="9,6"
+                                Background="{DynamicResource SecondarySurfaceBrush}"
+                                BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                BorderThickness="0,0,0,1"
+                                CornerRadius="5,5,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Quick Preview"
+                                           FontSize="12"
+                                           FontWeight="SemiBold" />
+                                <TextBlock x:Name="QuickPreviewCaption"
+                                           Grid.Column="1"
+                                           Margin="8,0,0,0"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                            </Grid>
+                        </Border>
+                        <Border Grid.Row="1"
+                                Margin="7"
+                                Padding="6"
+                                Background="{DynamicResource PreviewMatteBrush}"
+                                CornerRadius="4">
+                            <Grid>
+                                <Image x:Name="PreviewImage"
+                                       Stretch="Uniform"
+                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                                <TextBlock x:Name="PreviewMessage"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource SecondaryTextBrush}"
+                                           TextWrapping="Wrap"
+                                           Margin="8" />
+                            </Grid>
+                        </Border>
                     </Grid>
-                </GroupBox>
+                </Border>
             </Grid>
             <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch" />
             <Grid Grid.Column="2">
@@ -375,22 +484,71 @@
                     </ListView.ContextMenu>
                     <ListView.View>
                         <GridView>
-                            <GridViewColumn Header="Name" Width="280">
+                            <GridViewColumn Width="280">
+                                <GridViewColumn.Header>
+                                    <GridViewColumnHeader x:Name="NameColumnHeader" Content="Name" Tag="Ascending" />
+                                </GridViewColumn.Header>
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal">
                                             <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,7,0"
                                                    Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
                                                    SnapsToDevicePixels="True" />
-                                            <TextBlock Text="{Binding Name}" />
+                                            <TextBlock Text="{Binding Name}"
+                                                       Foreground="{DynamicResource PrimaryTextBrush}" />
                                         </StackPanel>
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
-                            <GridViewColumn Header="Type" Width="72" DisplayMemberBinding="{Binding Extension}" />
-                            <GridViewColumn Header="Size" Width="90" DisplayMemberBinding="{Binding LengthDisplay}" />
-                            <GridViewColumn Header="Image Properties" Width="160" DisplayMemberBinding="{Binding ImageProperties}" />
-                            <GridViewColumn Header="Modified" Width="150" DisplayMemberBinding="{Binding ModifiedDisplay}" />
+                            <GridViewColumn Width="72">
+                                <GridViewColumn.Header>
+                                    <GridViewColumnHeader x:Name="TypeColumnHeader" Content="Type" />
+                                </GridViewColumn.Header>
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Extension}"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                            <GridViewColumn Width="90">
+                                <GridViewColumn.Header>
+                                    <GridViewColumnHeader x:Name="SizeColumnHeader"
+                                                          Content="Size"
+                                                          HorizontalContentAlignment="Right" />
+                                </GridViewColumn.Header>
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding LengthDisplay}"
+                                                   Margin="0,0,8,0"
+                                                   HorizontalAlignment="Right"
+                                                   TextAlignment="Right"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                            <GridViewColumn Width="160">
+                                <GridViewColumn.Header>
+                                    <GridViewColumnHeader x:Name="ImagePropertiesColumnHeader" Content="Image Properties" />
+                                </GridViewColumn.Header>
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding ImageProperties}"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                            <GridViewColumn Width="150">
+                                <GridViewColumn.Header>
+                                    <GridViewColumnHeader x:Name="ModifiedColumnHeader" Content="Modified" />
+                                </GridViewColumn.Header>
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding ModifiedDisplay}"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
                         </GridView>
                     </ListView.View>
                 </ListView>
@@ -470,7 +628,8 @@
                         </ItemsPanelTemplate>
                     </ListBox.ItemsPanel>
                     <ListBox.ItemContainerStyle>
-                        <Style TargetType="{x:Type ListBoxItem}">
+                        <Style TargetType="{x:Type ListBoxItem}"
+                               BasedOn="{StaticResource {x:Type ListBoxItem}}">
                             <Setter Property="Width" Value="150" />
                             <Setter Property="Height" Value="145" />
                             <Setter Property="Padding" Value="4" />
@@ -480,9 +639,9 @@
                     </ListBox.ItemContainerStyle>
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <Border BorderBrush="#FFD0D0D0" BorderThickness="1" Padding="3">
+                            <Border BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1" Padding="3">
                                 <StackPanel>
-                                    <Border Height="105" Background="#FFF4F4F4">
+                                    <Border Height="105" Background="{DynamicResource SecondarySurfaceBrush}">
                                         <Grid>
                                             <Image Source="{Binding Thumbnail}"
                                                    Width="120"
@@ -527,18 +686,57 @@
             </Grid>
         </Grid>
 
-        <StatusBar Grid.Row="3">
+        <StatusBar Grid.Row="4">
+            <StatusBar.Resources>
+                <Style x:Key="StatusSeparatorStyle" TargetType="{x:Type Border}">
+                    <Setter Property="Width" Value="1" />
+                    <Setter Property="Height" Value="16" />
+                    <Setter Property="Margin" Value="7,0" />
+                    <Setter Property="Background" Value="{DynamicResource SubtleBorderBrush}" />
+                </Style>
+                <Style x:Key="StatusHelpButtonStyle" TargetType="{x:Type Button}">
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="BorderBrush" Value="Transparent" />
+                    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+                    <Setter Property="Padding" Value="6,2" />
+                    <Setter Property="Cursor" Value="Hand" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="{x:Type Button}">
+                                <Border x:Name="HelpBorder"
+                                        Padding="{TemplateBinding Padding}"
+                                        Background="{TemplateBinding Background}"
+                                        CornerRadius="4">
+                                    <ContentPresenter />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="HelpBorder" Property="Background" Value="{DynamicResource HoverBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </StatusBar.Resources>
             <StatusBarItem><TextBlock x:Name="StatusName" Text="No image selected" /></StatusBarItem>
-            <Separator />
+            <Border Style="{StaticResource StatusSeparatorStyle}" />
             <StatusBarItem><TextBlock x:Name="StatusPosition" Text="0 / 0" /></StatusBarItem>
-            <Separator />
+            <Border Style="{StaticResource StatusSeparatorStyle}" />
             <StatusBarItem><TextBlock x:Name="StatusResolution" Text="—" /></StatusBarItem>
-            <Separator />
+            <Border Style="{StaticResource StatusSeparatorStyle}" />
             <StatusBarItem><TextBlock x:Name="StatusDepth" Text="—" /></StatusBarItem>
-            <Separator />
+            <Border Style="{StaticResource StatusSeparatorStyle}" />
             <StatusBarItem><TextBlock x:Name="StatusSize" Text="—" /></StatusBarItem>
-            <Separator />
+            <Border Style="{StaticResource StatusSeparatorStyle}" />
             <StatusBarItem HorizontalContentAlignment="Stretch"><TextBlock x:Name="StatusMessage" Text="Ready" /></StatusBarItem>
+            <StatusBarItem DockPanel.Dock="Right">
+                <Button Content="F1 Shortcuts"
+                        Style="{StaticResource StatusHelpButtonStyle}"
+                        Click="KeyboardShortcuts_Click"
+                        ToolTip="Open Keyboard Shortcuts (F1)" />
+            </StatusBarItem>
         </StatusBar>
     </Grid>
 </Window>

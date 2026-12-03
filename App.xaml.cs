@@ -1,4 +1,5 @@
 using System.Windows;
+using VibeSee.Services;
 
 namespace VibeSee;
 
@@ -7,6 +8,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        ThemeService.Instance.Initialize();
 
         var fullscreen = e.Args.Any(argument =>
             argument.Equals("/fullscreen", StringComparison.OrdinalIgnoreCase) ||
@@ -18,5 +20,11 @@ public partial class App : Application
         var window = new MainWindow(startPath, fullscreen);
         MainWindow = window;
         window.Show();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        ThemeService.Instance.Shutdown();
+        base.OnExit(e);
     }
 }

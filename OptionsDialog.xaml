@@ -15,13 +15,13 @@
         helpers:KeyboardScrollBehavior.IsEnabled="True"
         PreviewKeyDown="OptionsDialog_PreviewKeyDown"
         Icon="pack://application:,,,/Assets/VibeSee.ico"
-        Background="#FFFFFF">
+        Background="{DynamicResource PrimarySurfaceBrush}">
     <Window.Resources>
         <Style x:Key="DialogButtonStyle" TargetType="{x:Type Button}">
             <Setter Property="MinWidth" Value="88" />
             <Setter Property="Padding" Value="16,6" />
-            <Setter Property="Foreground" Value="#FFFFFF" />
-            <Setter Property="Background" Value="#162642" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryButtonTextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource PrimaryButtonBrush}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -39,7 +39,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.88" />
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="{DynamicResource PrimaryButtonHoverBrush}" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.5" />
@@ -52,9 +52,9 @@
         <Style x:Key="SecondaryButtonStyle"
                TargetType="{x:Type Button}"
                BasedOn="{StaticResource DialogButtonStyle}">
-            <Setter Property="Foreground" Value="#162642" />
-            <Setter Property="Background" Value="#FFFFFF" />
-            <Setter Property="BorderBrush" Value="#CBD5E1" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryButtonTextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SecondaryButtonBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryButtonBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="FontWeight" Value="Normal" />
         </Style>
@@ -66,13 +66,7 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <Border Grid.Row="0" Padding="20,14">
-            <Border.Background>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                    <GradientStop Color="#0D1628" Offset="0" />
-                    <GradientStop Color="#162642" Offset="1" />
-                </LinearGradientBrush>
-            </Border.Background>
+        <Border Grid.Row="0" Padding="20,14" Background="{DynamicResource BrandHeaderBrush}">
             <StackPanel>
                 <TextBlock Text="Options"
                            Foreground="#FFFFFF"
@@ -84,15 +78,7 @@
                            FontSize="12" />
             </StackPanel>
         </Border>
-        <Border Grid.Row="1">
-            <Border.Background>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                    <GradientStop Color="#00D4FF" Offset="0" />
-                    <GradientStop Color="#FF8C42" Offset="0.52" />
-                    <GradientStop Color="#E03E8C" Offset="1" />
-                </LinearGradientBrush>
-            </Border.Background>
-        </Border>
+        <Border Grid.Row="1" Background="{DynamicResource BrandAccentBrush}" />
 
         <TabControl x:Name="OptionsTabs"
                     Grid.Row="2"
@@ -105,7 +91,7 @@
                         <TextBlock Text="Startup and window behavior"
                                    FontSize="14"
                                    FontWeight="SemiBold"
-                                   Foreground="#162642"
+                                   Foreground="{DynamicResource PrimaryTextBrush}"
                                    Margin="0,0,0,14" />
                         <CheckBox x:Name="RememberBoundsCheckBox"
                                   Content="Remember window size and position"
@@ -115,7 +101,28 @@
                         <CheckBox x:Name="StartInLastFolderCheckBox"
                                   Content="Reopen last visited folder on startup"
                                   Checked="OptionChanged"
-                                  Unchecked="OptionChanged" />
+                                  Unchecked="OptionChanged"
+                                  Margin="0,0,0,12" />
+                        <CheckBox x:Name="ShowHiddenAndSystemFilesCheckBox"
+                                  Content="Show hidden and system files and folders"
+                                  Checked="OptionChanged"
+                                  Unchecked="OptionChanged"
+                                  Margin="0,0,0,18" />
+                        <TextBlock Text="Appearance"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource PrimaryTextBrush}"
+                                   Margin="0,0,0,8" />
+                        <TextBlock Text="Theme"
+                                   Margin="0,0,0,6" />
+                        <ComboBox x:Name="ThemeModeComboBox"
+                                  Width="230"
+                                  HorizontalAlignment="Left"
+                                  SelectionChanged="ThemeModeComboBox_SelectionChanged">
+                            <ComboBoxItem Content="System (Match Windows)" Tag="System" />
+                            <ComboBoxItem Content="Light" Tag="Light" />
+                            <ComboBoxItem Content="Dark" Tag="Dark" />
+                        </ComboBox>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -134,7 +141,7 @@
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="Black" VerticalAlignment="Center" />
                                     <Border Width="20" Height="20" Margin="6,0,0,0"
-                                            BorderBrush="#CBD5E1" BorderThickness="1"
+                                            BorderBrush="{DynamicResource SecondaryButtonBorderBrush}" BorderThickness="1"
                                             Background="#000000" CornerRadius="3" />
                                 </StackPanel>
                             </RadioButton>
@@ -146,7 +153,7 @@
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="Dark Gray" VerticalAlignment="Center" />
                                     <Border Width="20" Height="20" Margin="6,0,0,0"
-                                            BorderBrush="#CBD5E1" BorderThickness="1"
+                                            BorderBrush="{DynamicResource SecondaryButtonBorderBrush}" BorderThickness="1"
                                             Background="#1E1E1E" CornerRadius="3" />
                                 </StackPanel>
                             </RadioButton>
@@ -158,7 +165,7 @@
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="Neutral Gray" VerticalAlignment="Center" />
                                     <Border Width="20" Height="20" Margin="6,0,0,0"
-                                            BorderBrush="#CBD5E1" BorderThickness="1"
+                                            BorderBrush="{DynamicResource SecondaryButtonBorderBrush}" BorderThickness="1"
                                             Background="#808080" CornerRadius="3" />
                                 </StackPanel>
                             </RadioButton>
@@ -170,7 +177,7 @@
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="White" VerticalAlignment="Center" />
                                     <Border Width="20" Height="20" Margin="6,0,0,0"
-                                            BorderBrush="#CBD5E1" BorderThickness="1"
+                                            BorderBrush="{DynamicResource SecondaryButtonBorderBrush}" BorderThickness="1"
                                             Background="#FFFFFF" CornerRadius="3" />
                                 </StackPanel>
                             </RadioButton>
@@ -196,14 +203,14 @@
                                     Width="58"
                                     Height="26"
                                     Margin="10,0,0,0"
-                                    BorderBrush="#CBD5E1"
+                                    BorderBrush="{DynamicResource SecondaryButtonBorderBrush}"
                                     BorderThickness="1"
                                     CornerRadius="3" />
                             <TextBlock x:Name="ColorValidationText"
                                        Grid.Column="3"
                                        Margin="10,0,0,0"
                                        VerticalAlignment="Center"
-                                       Foreground="#B91C1C"
+                                       Foreground="{DynamicResource ValidationTextBrush}"
                                        Text="Enter a valid hex color."
                                        Visibility="Collapsed" />
                         </Grid>
@@ -246,7 +253,7 @@
                         </Grid>
                         <TextBlock x:Name="EditorPathValidationText"
                                    Margin="0,5,0,0"
-                                   Foreground="#B91C1C"
+                                   Foreground="{DynamicResource ValidationTextBrush}"
                                    Text="The selected executable does not exist."
                                    Visibility="Collapsed" />
                         <TextBlock Text="Arguments"
@@ -262,7 +269,7 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="{}{file} = selected image path"
                                        VerticalAlignment="Center"
-                                       Foreground="#64748B"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
                                        FontSize="11.5" />
                             <Button Grid.Column="1"
                                     Content="Clear"
@@ -275,8 +282,8 @@
         </TabControl>
 
         <Border Grid.Row="3"
-                Background="#F3F5F8"
-                BorderBrush="#E2E8F0"
+                Background="{DynamicResource SecondarySurfaceBrush}"
+                BorderBrush="{DynamicResource SubtleBorderBrush}"
                 BorderThickness="0,1,0,0"
                 Padding="16,10">
             <Grid>

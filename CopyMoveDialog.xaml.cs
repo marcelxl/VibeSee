@@ -22,6 +22,7 @@ public partial class CopyMoveDialog : Window
         RecentFoldersService recentFolders)
     {
         InitializeComponent();
+        ThemeService.Instance.RegisterWindow(this);
         _mode = mode;
         _recentFolders = recentFolders;
         _folders = new ObservableCollection<string>(recentFolders.Folders);

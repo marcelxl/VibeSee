@@ -133,6 +133,9 @@ public sealed class AppSettingsService
     private static AppSettings Normalize(AppSettings settings)
     {
         var normalized = settings.Clone();
+        normalized.ThemeMode = Enum.IsDefined(normalized.ThemeMode)
+            ? normalized.ThemeMode
+            : AppThemeMode.System;
         normalized.ViewerBackgroundColor = IsValidColor(normalized.ViewerBackgroundColor)
             ? normalized.ViewerBackgroundColor
             : "#FF000000";

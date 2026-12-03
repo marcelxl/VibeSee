@@ -196,6 +196,7 @@
 - Keep `CHANGELOG.txt` as strict plain text with 100% English content.
 - Do NOT use Markdown `#` headings in `CHANGELOG.txt`.
 - Add every user-facing change under the active `Version ... (in development)` section.
+- Always preserve the `## Inspiration` section in `README.md`, including the ACDSee32 2.4 link `https://www.youtube.com/watch?v=3ZfGoQ23UiY`.
 - Keep `README.md` shortcut/control tables synchronized with `KeyboardShortcutsDialog` and actual code.
 - Preserve an "AS IS" warranty/liability disclaimer and license notice in public release documentation. Audit their presence before release; do not claim the repository already contains absent text.
 - Update directly related documentation when behavior or shortcuts change.

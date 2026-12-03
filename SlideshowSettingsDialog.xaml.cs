@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using VibeSee.Models;
+using VibeSee.Services;
 
 namespace VibeSee;
 
@@ -9,6 +10,7 @@ public partial class SlideshowSettingsDialog : Window
     public SlideshowSettingsDialog(SlideshowOptions options)
     {
         InitializeComponent();
+        ThemeService.Instance.RegisterWindow(this);
         IntervalComboBox.SelectedItem = IntervalComboBox.Items
             .Cast<ComboBoxItem>()
             .First(item => int.Parse((string)item.Tag) == options.IntervalSeconds);

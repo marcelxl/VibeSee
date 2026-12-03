@@ -17,16 +17,24 @@ public sealed class FileSystemImageSource
         .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
         .ToArray();
 
-    public Task<IReadOnlyList<string>> GetSubdirectoriesAsync(string path, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<string>> GetSubdirectoriesAsync(
+        string path,
+        bool showHiddenAndSystemFiles,
+        CancellationToken cancellationToken) =>
         Task.Run<IReadOnlyList<string>>(
             () => Directory.EnumerateDirectories(path)
+                .Where(directory => ShouldInclude(directory, showHiddenAndSystemFiles))
                 .OrderBy(directory => directory, StringComparer.OrdinalIgnoreCase)
                 .ToArray(),
             cancellationToken);
 
-    public Task<IReadOnlyList<ImageEntry>> GetImagesAsync(string path, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<ImageEntry>> GetImagesAsync(
+        string path,
+        bool showHiddenAndSystemFiles,
+        CancellationToken cancellationToken) =>
         Task.Run<IReadOnlyList<ImageEntry>>(
             () => Directory.EnumerateFiles(path)
+                .Where(file => ShouldInclude(file, showHiddenAndSystemFiles))
                 .Where(file => SupportedExtensions.Contains(Path.GetExtension(file)))
                 .Select(file =>
                 {
@@ -40,6 +48,7 @@ public sealed class FileSystemImageSource
 
     public Task<FolderContents> GetFolderContentsAsync(
         string path,
+        bool showHiddenAndSystemFiles,
         CancellationToken cancellationToken) =>
         Task.Run(() =>
         {
@@ -51,7 +60,9 @@ public sealed class FileSystemImageSource
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
-                    if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+                    var attributes = File.GetAttributes(directory);
+                    if ((attributes & FileAttributes.ReparsePoint) != 0 ||
+                        !ShouldInclude(attributes, showHiddenAndSystemFiles))
                     {
                         continue;
                     }
@@ -72,7 +83,7 @@ public sealed class FileSystemImageSource
                 {
                     var info = new FileInfo(file);
                     info.Refresh();
-                    if (!info.Exists)
+                    if (!info.Exists || !ShouldInclude(info.Attributes, showHiddenAndSystemFiles))
                     {
                         continue;
                     }
@@ -146,6 +157,13 @@ public sealed class FileSystemImageSource
         }, cancellationToken);
 
     public bool IsSupportedImage(string path) => SupportedExtensions.Contains(Path.GetExtension(path));
+
+    private static bool ShouldInclude(string path, bool showHiddenAndSystemFiles) =>
+        ShouldInclude(File.GetAttributes(path), showHiddenAndSystemFiles);
+
+    private static bool ShouldInclude(FileAttributes attributes, bool showHiddenAndSystemFiles) =>
+        showHiddenAndSystemFiles ||
+        (attributes & (FileAttributes.Hidden | FileAttributes.System)) == 0;
 }
 
 public sealed record FolderContents(IReadOnlyList<BrowserEntry> Entries, IReadOnlyList<string> Errors);

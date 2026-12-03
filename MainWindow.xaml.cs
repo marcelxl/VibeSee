@@ -56,6 +56,7 @@ public partial class MainWindow : Window
     private bool _isDeletingPermanently;
     private bool _isClosing;
     private bool _settingsSaved;
+    private bool _showHiddenAndSystemFiles;
     private string _sortProperty = nameof(BrowserEntry.Name);
     private ListSortDirection _sortDirection = ListSortDirection.Ascending;
     private string _statusBeforeTransient = "Ready";
@@ -63,6 +64,7 @@ public partial class MainWindow : Window
     public MainWindow(string? startPath = null, bool startFullscreen = false)
     {
         InitializeComponent();
+        ThemeService.Instance.RegisterWindow(this);
         var version = Assembly.GetExecutingAssembly().GetName().Version
             ?? throw new InvalidOperationException("The application assembly has no version.");
         Title = $"VibeSee {version.ToString(3)}";
@@ -94,6 +96,8 @@ public partial class MainWindow : Window
         FolderTree.ItemsSource = _folderTreeNodes;
         _imageCache.ImageInvalidated += ImageCache_ImageInvalidated;
         _settingsService.SettingsChanged += SettingsService_SettingsChanged;
+        _showHiddenAndSystemFiles = _settingsService.Current.ShowHiddenAndSystemFiles;
+        ShowHiddenAndSystemFilesMenuItem.IsChecked = _showHiddenAndSystemFiles;
         if (_settingsService.Current.RememberWindowBounds)
         {
             AppSettingsService.TryApplyWindowBounds(this, _settingsService.Current.MainWindowBounds);
@@ -101,6 +105,7 @@ public partial class MainWindow : Window
 
         Closing += MainWindow_Closing;
         Closed += MainWindow_Closed;
+        UpdateThemeMenuChecks();
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -132,14 +137,18 @@ public partial class MainWindow : Window
                 return;
             }
 
-            if (_startFullscreen && _images.Count > 0)
+            var explicitStartFile = _startPath is not null &&
+                                    File.Exists(_startPath) &&
+                                    _imageSource.IsSupportedImage(_startPath)
+                ? _startPath
+                : null;
+            if (_startFullscreen && (explicitStartFile is not null || _images.Count > 0))
             {
-                OpenViewer(_startPath is not null && File.Exists(_startPath) ? _startPath : null, fullscreen: true);
+                OpenViewer(explicitStartFile, fullscreen: true);
             }
-            else if (_startPath is not null && File.Exists(_startPath) &&
-                     _imageSource.IsSupportedImage(_startPath))
+            else if (explicitStartFile is not null)
             {
-                OpenViewer(_startPath);
+                OpenViewer(explicitStartFile);
             }
 
             if (!string.IsNullOrWhiteSpace(_settingsService.LoadError) && !_isClosing)
@@ -355,7 +364,8 @@ public partial class MainWindow : Window
         item.IsLoading = true;
         try
         {
-            var directories = await _imageSource.GetSubdirectoriesAsync(path, CancellationToken.None);
+            var directories = await _imageSource.GetSubdirectoriesAsync(
+                path, _settingsService.Current.ShowHiddenAndSystemFiles, CancellationToken.None);
             if (_isClosing || treeVersion != Volatile.Read(ref _folderTreeVersion) ||
                 !ContainsFolderTreeNode(item))
             {
@@ -477,13 +487,15 @@ public partial class MainWindow : Window
 
             PreviewImage.Source = null;
             PreviewMessage.Text = "Select an image to preview";
+            QuickPreviewCaption.Text = string.Empty;
             _browserEntries.Clear();
             _images.Clear();
             UpdateBrowserCommands();
             UpdateImageCommands(null);
             UpdateSlideshowCommands();
 
-            var contents = await _imageSource.GetFolderContentsAsync(fullPath, folderLoadToken);
+            var contents = await _imageSource.GetFolderContentsAsync(
+                fullPath, _settingsService.Current.ShowHiddenAndSystemFiles, folderLoadToken);
             if (!IsCurrentFolderNavigation(fullPath, folderLoadToken, navigationVersion))
             {
                 return;
@@ -942,6 +954,7 @@ public partial class MainWindow : Window
         CancelPreviewLoad();
         PreviewImage.Source = null;
         PreviewMessage.Text = string.Empty;
+        QuickPreviewCaption.Text = string.Empty;
     }
 
     private async Task LoadPreviewAsync(ImageEntry entry)
@@ -965,8 +978,11 @@ public partial class MainWindow : Window
 
             PreviewImage.Source = previewTask.Result;
             PreviewMessage.Text = string.Empty;
-            StatusResolution.Text = $"{metadataTask.Result.Width}x{metadataTask.Result.Height}";
-            StatusDepth.Text = $"{metadataTask.Result.BitsPerPixel}-bit";
+            var metadata = metadataTask.Result;
+            StatusResolution.Text = $"{metadata.Width}x{metadata.Height}";
+            StatusDepth.Text = $"{metadata.BitsPerPixel}-bit";
+            QuickPreviewCaption.Text =
+                $"{metadata.Width} × {metadata.Height} · {entry.Extension.TrimStart('.').ToUpperInvariant()}";
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -984,6 +1000,7 @@ public partial class MainWindow : Window
                     PreviewMessage.Text = string.Empty;
                     StatusResolution.Text = "—";
                     StatusDepth.Text = "—";
+                    QuickPreviewCaption.Text = string.Empty;
                 }
                 else
                 {
@@ -1272,7 +1289,7 @@ public partial class MainWindow : Window
     private void DetailsList_ColumnHeader_Click(object sender, RoutedEventArgs e)
     {
         if (e.OriginalSource is not GridViewColumnHeader { Role: not GridViewColumnHeaderRole.Padding } header ||
-            header.Column?.Header is not string property)
+            header.Content is not string property)
         {
             return;
         }
@@ -1291,6 +1308,21 @@ public partial class MainWindow : Window
 
         _browserView.CustomSort = new BrowserEntryComparer(_sortProperty, _sortDirection);
         _browserView.Refresh();
+        UpdateSortIndicators(header, _sortDirection);
+    }
+
+    private void UpdateSortIndicators(GridViewColumnHeader activeHeader, ListSortDirection direction)
+    {
+        foreach (var header in new[]
+                 {
+                     NameColumnHeader, TypeColumnHeader, SizeColumnHeader,
+                     ImagePropertiesColumnHeader, ModifiedColumnHeader
+                 })
+        {
+            header.Tag = ReferenceEquals(header, activeHeader)
+                ? direction.ToString()
+                : null;
+        }
     }
 
     private sealed class BrowserEntryComparer(string property, ListSortDirection direction) : IComparer
@@ -1341,7 +1373,7 @@ public partial class MainWindow : Window
 
     private void OpenViewer(string? preferredPath = null, bool fullscreen = false, bool startSlideshow = false)
     {
-        if (_openingViewer || _images.Count == 0)
+        if (_openingViewer)
         {
             return;
         }
@@ -1352,16 +1384,33 @@ public partial class MainWindow : Window
             return;
         }
 
-        var selected = preferredPath is null
-            ? GetSelectedImages().FirstOrDefault()
-            : _images.FirstOrDefault(image =>
+        var viewerImages = _images.ToList();
+        ImageEntry? selected;
+        if (preferredPath is not null)
+        {
+            var fullPath = Path.GetFullPath(preferredPath);
+            selected = viewerImages.FirstOrDefault(image =>
                 image.FullPath.Equals(preferredPath, StringComparison.OrdinalIgnoreCase));
-        if (preferredPath is not null && selected is null)
+            if (selected is null && File.Exists(fullPath) && _imageSource.IsSupportedImage(fullPath))
+            {
+                var info = new FileInfo(fullPath);
+                selected = new ImageEntry(info.FullName, info.Length, info.LastWriteTimeUtc);
+                viewerImages.Add(selected);
+                viewerImages.Sort((left, right) =>
+                    string.Compare(left.Name, right.Name, StringComparison.OrdinalIgnoreCase));
+            }
+        }
+        else
+        {
+            selected = GetSelectedImages().FirstOrDefault();
+        }
+
+        if (viewerImages.Count == 0 || preferredPath is not null && selected is null)
         {
             return;
         }
 
-        var index = selected is null ? 0 : _images.IndexOf(selected);
+        var index = selected is null ? 0 : viewerImages.IndexOf(selected);
         if (index < 0)
         {
             return;
@@ -1369,7 +1418,7 @@ public partial class MainWindow : Window
 
         _openingViewer = true;
         var viewer = new ViewerWindow(
-            _images.ToArray(), index, _imageCache, _imageProperties, fullscreen, startSlideshow,
+            viewerImages.ToArray(), index, _imageCache, _imageProperties, fullscreen, startSlideshow,
             SyncAfterViewerImageDeletedAsync);
         viewer.Closed += (_, _) =>
         {
@@ -1465,6 +1514,13 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.H)
+        {
+            e.Handled = true;
+            await ToggleHiddenAndSystemFilesAsync();
+            return;
+        }
+
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.O)
         {
             ShowOptions();
@@ -1503,7 +1559,7 @@ public partial class MainWindow : Window
         }
 
         if ((e.Key == Key.System && e.SystemKey == Key.Up || e.Key == Key.Up) &&
-            (Keyboard.Modifiers & ModifierKeys.Alt) != 0)
+            Keyboard.Modifiers == ModifierKeys.Alt)
         {
             await NavigateUpAsync();
             e.Handled = true;
@@ -1546,30 +1602,30 @@ public partial class MainWindow : Window
 
             switch (e.Key)
             {
-                case Key.A:
+                case Key.A when Keyboard.Modifiers == ModifierKeys.Control:
                     SelectAll_Click(sender, e);
                     e.Handled = true;
                     return;
-                case Key.C:
+                case Key.C when Keyboard.Modifiers == ModifierKeys.Control:
                     Copy_Click(sender, e);
                     e.Handled = true;
                     return;
-                case Key.X:
+                case Key.X when Keyboard.Modifiers == ModifierKeys.Control:
                     Cut_Click(sender, e);
                     e.Handled = true;
                     return;
-                case Key.V:
+                case Key.V when Keyboard.Modifiers == ModifierKeys.Control:
                     Paste_Click(sender, e);
                     e.Handled = true;
                     return;
-                case Key.F:
+                case Key.F when Keyboard.Modifiers == ModifierKeys.Control:
                     FullscreenViewer_Click(sender, e);
                     e.Handled = true;
                     return;
             }
         }
 
-        if (e.Key == Key.F5)
+        if (e.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.None)
         {
             StartSlideshow();
             e.Handled = true;
@@ -1578,7 +1634,7 @@ public partial class MainWindow : Window
 
         switch (e.Key)
         {
-            case Key.Enter:
+            case Key.Enter when Keyboard.Modifiers == ModifierKeys.None:
                 if (IsFileListFocused())
                 {
                     if (GetSelectedEntries().FirstOrDefault() is { } entry)
@@ -1593,11 +1649,11 @@ public partial class MainWindow : Window
 
                 e.Handled = true;
                 break;
-            case Key.Back:
+            case Key.Back when Keyboard.Modifiers == ModifierKeys.None:
                 await NavigateUpAsync();
                 e.Handled = true;
                 break;
-            case Key.F2:
+            case Key.F2 when Keyboard.Modifiers == ModifierKeys.None:
                 if (IsFileListFocused())
                 {
                     Rename_Click(sender, e);
@@ -1605,12 +1661,8 @@ public partial class MainWindow : Window
                 }
 
                 break;
-            case Key.Delete:
-                if (Keyboard.Modifiers != ModifierKeys.Shift)
-                {
-                    Delete_Click(sender, e);
-                }
-
+            case Key.Delete when Keyboard.Modifiers == ModifierKeys.None:
+                Delete_Click(sender, e);
                 e.Handled = true;
                 break;
         }
@@ -2835,6 +2887,8 @@ public partial class MainWindow : Window
         _thumbnailMode = enabled;
         DetailsList.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
         ThumbnailList.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+        DetailsViewButton.Tag = enabled ? null : "Active";
+        ThumbnailViewButton.Tag = enabled ? "Active" : null;
         var target = enabled ? ThumbnailList : DetailsList;
         _syncingSelection = true;
         try
@@ -2849,6 +2903,8 @@ public partial class MainWindow : Window
         {
             _syncingSelection = false;
         }
+
+        FocusFileList();
     }
 
     private async void OpenImage_Click(object sender, RoutedEventArgs e)
@@ -3333,6 +3389,83 @@ public partial class MainWindow : Window
 
     private void Options_Click(object sender, RoutedEventArgs e) => ShowOptions();
 
+    private void ThemeMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Tag: string tag } ||
+            !Enum.TryParse<AppThemeMode>(tag, out var mode))
+        {
+            return;
+        }
+
+        TrySaveTheme(mode);
+        UpdateThemeMenuChecks();
+    }
+
+    private async void ShowHiddenAndSystemFiles_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await ToggleHiddenAndSystemFilesAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ObjectDisposedException) when (_isClosing)
+        {
+        }
+    }
+
+    private async Task ToggleHiddenAndSystemFilesAsync()
+    {
+        var settings = _settingsService.Current.Clone();
+        settings.ShowHiddenAndSystemFiles = !settings.ShowHiddenAndSystemFiles;
+        _showHiddenAndSystemFiles = settings.ShowHiddenAndSystemFiles;
+        ShowHiddenAndSystemFilesMenuItem.IsChecked = settings.ShowHiddenAndSystemFiles;
+        try
+        {
+            _settingsService.Save(settings);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           System.Security.SecurityException or InvalidOperationException)
+        {
+            _showHiddenAndSystemFiles = _settingsService.Current.ShowHiddenAndSystemFiles;
+            ShowHiddenAndSystemFilesMenuItem.IsChecked = _showHiddenAndSystemFiles;
+            ShowError("Options", new IOException($"Could not save the setting: {exception.Message}", exception));
+            return;
+        }
+
+        await RefreshHiddenFileVisibilityAsync();
+    }
+
+    private async Task RefreshHiddenFileVisibilityAsync()
+    {
+        await RefreshFolderAsync();
+        await PopulateDriveTreeAsync();
+        if (_currentDirectory is not null)
+        {
+            var navigationVersion = Volatile.Read(ref _navigationVersion);
+            await SynchronizeTreeSelectionAsync(
+                _currentDirectory, CancellationToken.None, navigationVersion);
+        }
+
+        FocusFileList();
+    }
+
+    private void TrySaveTheme(AppThemeMode mode)
+    {
+        try
+        {
+            var settings = _settingsService.Current.Clone();
+            settings.ThemeMode = mode;
+            _settingsService.Save(settings);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           System.Security.SecurityException or InvalidOperationException)
+        {
+            ShowError("Options", new IOException($"Could not save the theme: {exception.Message}", exception));
+        }
+    }
+
     private void ShowOptions(OptionsTab initialTab = OptionsTab.General)
     {
         var dialog = new OptionsDialog(initialTab) { Owner = this };
@@ -3429,9 +3562,33 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SettingsService_SettingsChanged(object? sender, AppSettingsChangedEventArgs e)
+    private async void SettingsService_SettingsChanged(object? sender, AppSettingsChangedEventArgs e)
     {
         UpdateBrowserCommands();
+        UpdateThemeMenuChecks(e.Settings.ThemeMode);
+        ShowHiddenAndSystemFilesMenuItem.IsChecked = e.Settings.ShowHiddenAndSystemFiles;
+        if (_showHiddenAndSystemFiles != e.Settings.ShowHiddenAndSystemFiles)
+        {
+            _showHiddenAndSystemFiles = e.Settings.ShowHiddenAndSystemFiles;
+            try
+            {
+                await RefreshHiddenFileVisibilityAsync();
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (ObjectDisposedException) when (_isClosing)
+            {
+            }
+        }
+    }
+
+    private void UpdateThemeMenuChecks(AppThemeMode? mode = null)
+    {
+        var selectedMode = mode ?? _settingsService.Current.ThemeMode;
+        SystemThemeMenuItem.IsChecked = selectedMode == AppThemeMode.System;
+        LightThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Light;
+        DarkThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Dark;
     }
 
     private void SetStatusMessage(string message)

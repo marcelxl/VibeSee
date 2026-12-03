@@ -5,7 +5,6 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using VibeSee.Services;
 
 namespace VibeSee;
@@ -39,6 +38,7 @@ public partial class PropertiesDialog : Window
         Func<TimestampApplyResult, Task>? updatedCallback = null)
     {
         InitializeComponent();
+        ThemeService.Instance.RegisterWindow(this);
         _targets = targets.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         _updatedCallback = updatedCallback;
 
@@ -55,6 +55,7 @@ public partial class PropertiesDialog : Window
         Closed += PropertiesDialog_Closed;
         _isInitialized = true;
         ValidateTimestampInputs();
+        Loaded += (_, _) => ((TabItem)PropertiesTabs.SelectedItem).Focus();
         if (ReferenceEquals(PropertiesTabs.SelectedItem, ExifMetadataTab))
         {
             _ = LoadMetadataAsync();
@@ -274,7 +275,9 @@ public partial class PropertiesDialog : Window
         catch (Exception exception)
         {
             ApplyFeedbackText.Text = $"Could not apply timestamps: {exception.Message}";
-            ApplyFeedbackText.Foreground = new SolidColorBrush(Color.FromRgb(185, 28, 28));
+            ApplyFeedbackText.SetResourceReference(
+                System.Windows.Controls.TextBlock.ForegroundProperty,
+                "ValidationTextBrush");
             ApplyFeedbackText.Visibility = Visibility.Visible;
         }
         finally
@@ -586,7 +589,9 @@ public partial class PropertiesDialog : Window
                                            ArgumentException or NotSupportedException)
         {
             MetadataCopyFeedback.Text = $"Could not open maps: {exception.Message}";
-            MetadataCopyFeedback.Foreground = new SolidColorBrush(Color.FromRgb(185, 28, 28));
+            MetadataCopyFeedback.SetResourceReference(
+                System.Windows.Controls.TextBlock.ForegroundProperty,
+                "ValidationTextBrush");
             MetadataCopyFeedback.Visibility = Visibility.Visible;
         }
     }
@@ -597,14 +602,18 @@ public partial class PropertiesDialog : Window
         {
             Clipboard.SetText(text);
             MetadataCopyFeedback.Text = "Copied to clipboard";
-            MetadataCopyFeedback.Foreground = new SolidColorBrush(Color.FromRgb(22, 101, 52));
+            MetadataCopyFeedback.SetResourceReference(
+                System.Windows.Controls.TextBlock.ForegroundProperty,
+                "SuccessTextBrush");
             MetadataCopyFeedback.Visibility = Visibility.Visible;
         }
         catch (Exception exception) when (exception is ExternalException or InvalidOperationException or
                                            ArgumentException)
         {
             MetadataCopyFeedback.Text = $"Could not copy metadata: {exception.Message}";
-            MetadataCopyFeedback.Foreground = new SolidColorBrush(Color.FromRgb(185, 28, 28));
+            MetadataCopyFeedback.SetResourceReference(
+                System.Windows.Controls.TextBlock.ForegroundProperty,
+                "ValidationTextBrush");
             MetadataCopyFeedback.Visibility = Visibility.Visible;
         }
     }

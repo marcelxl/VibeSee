@@ -13,23 +13,23 @@
         SnapsToDevicePixels="True"
         helpers:KeyboardScrollBehavior.IsEnabled="True"
         Icon="pack://application:,,,/Assets/VibeSee.ico"
-        Background="#FFFFFF">
+        Background="{DynamicResource PrimarySurfaceBrush}">
     <Window.Resources>
         <Style x:Key="MetadataLabelStyle" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#64748B" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
             <Setter Property="FontSize" Value="12.5" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style x:Key="MetadataValueStyle" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#0F172A" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
             <Setter Property="FontSize" Value="12.5" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style x:Key="AboutButtonStyle" TargetType="Button">
             <Setter Property="MinWidth" Value="88" />
             <Setter Property="Padding" Value="16,6" />
-            <Setter Property="Foreground" Value="#FFFFFF" />
-            <Setter Property="Background" Value="#162642" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryButtonTextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource PrimaryButtonBrush}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -48,7 +48,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ButtonBorder" Property="Background" Value="#1E3A5F" />
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="{DynamicResource PrimaryButtonHoverBrush}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.85" />
@@ -71,13 +71,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Padding="24,20">
-            <Border.Background>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                    <GradientStop Color="#0D1628" Offset="0" />
-                    <GradientStop Color="#162642" Offset="1" />
-                </LinearGradientBrush>
-            </Border.Background>
+        <Border Grid.Row="0" Padding="24,20" Background="{DynamicResource BrandHeaderBrush}">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="72" />
@@ -127,19 +121,11 @@
             </Grid>
         </Border>
 
-        <Border Grid.Row="1">
-            <Border.Background>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                    <GradientStop Color="#00D4FF" Offset="0" />
-                    <GradientStop Color="#FF8C42" Offset="0.52" />
-                    <GradientStop Color="#E03E8C" Offset="1" />
-                </LinearGradientBrush>
-            </Border.Background>
-        </Border>
+        <Border Grid.Row="1" Background="{DynamicResource BrandAccentBrush}" />
 
         <ScrollViewer x:Name="AboutScrollViewer"
                       Grid.Row="2"
-                      Background="#FFFFFF"
+                      Background="{DynamicResource PrimarySurfaceBrush}"
                       Padding="24,18"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
@@ -175,15 +161,15 @@
                 <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource MetadataValueStyle}">
                     <Hyperlink NavigateUri="https://github.com/marcelxl/VibeSee"
                                RequestNavigate="RepositoryLink_RequestNavigate"
-                               Foreground="#0F172A"
+                               Foreground="{DynamicResource AccentTextBrush}"
                                TextDecorations="None">github.com/marcelxl/VibeSee</Hyperlink>
                 </TextBlock>
             </Grid>
         </ScrollViewer>
 
         <Border Grid.Row="3"
-                Background="#F3F5F8"
-                BorderBrush="#E2E8F0"
+                Background="{DynamicResource SecondarySurfaceBrush}"
+                BorderBrush="{DynamicResource SubtleBorderBrush}"
                 BorderThickness="0,1,0,0"
                 Padding="24,12">
             <Grid>
@@ -193,7 +179,7 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="0"
                            Text="Copyright © 2026 XL"
-                           Foreground="#64748B"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
                            FontSize="11.5"
                            VerticalAlignment="Center" />
                 <Button Grid.Column="1"
