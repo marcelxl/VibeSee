@@ -102,9 +102,10 @@ See [CHANGELOG.txt](CHANGELOG.txt) for the full release history.
 | `Ctrl + C` / `Ctrl + X` / `Ctrl + V` | Copy / cut / paste files |
 | `Alt + C` / `Alt + M` | Copy / move selected files or folders to a destination folder |
 | `Ctrl + F` | Open the full-screen Viewer |
-| `Alt + Enter` / `Ctrl + T` | Open Properties / open the Timestamps tab |
-| `Ctrl + Shift + E` / `Ctrl + E` | Show the single selected real item in File Explorer / open a single selected image in the external editor |
 | `Ctrl + O` | Open Options |
+| `Ctrl + E` | Open the single selected image in the external editor |
+| `Ctrl + Shift + E` | Show the single selected file or folder in File Explorer |
+| `Alt + Enter` / `Ctrl + T` | Open Properties / open the Timestamps tab |
 | `F5` | Start a slideshow |
 | `F11` | Maximize / restore the Browser window |
 | `F1` | Open Keyboard Shortcuts |
@@ -124,9 +125,10 @@ See [CHANGELOG.txt](CHANGELOG.txt) for the full release history.
 | `Ctrl + Shift + Left` / `Ctrl + Shift + Right` | Rotate a JPEG left / right |
 | `Alt + C` / `Alt + M` | Copy / move the current image file to a destination folder |
 | `Ctrl + F` / `F11` | Toggle full screen |
+| `Ctrl + O` | Open Options when no slideshow is active |
+| `Ctrl + E` | Open the current image in the external editor when no slideshow is active |
+| `Ctrl + Shift + E` | Show the current image in File Explorer when no slideshow is active |
 | `Alt + Enter` / `Ctrl + T` | Open Properties / open the Timestamps tab |
-| `Ctrl + Shift + E` / `Ctrl + E` | Show the current image in File Explorer / open it in the external editor (outside slideshow mode) |
-| `Ctrl + O` | Open Options (outside slideshow mode) |
 | `F1` | Open Keyboard Shortcuts |
 | `Esc` / middle mouse button | Return to the Browser or close fullscreen |
 

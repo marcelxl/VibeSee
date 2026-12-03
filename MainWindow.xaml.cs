@@ -147,6 +147,7 @@ public partial class MainWindow : Window
                 ShowTransientStatus($"Could not load saved settings: {_settingsService.LoadError}");
             }
         }
+
         catch (OperationCanceledException) when (_isClosing)
         {
         }
@@ -470,6 +471,7 @@ public partial class MainWindow : Window
 
             _currentDirectory = fullPath;
             _isComputerView = false;
+            _settingsService.Current.LastVisitedFolder = fullPath;
             PathBox.Text = fullPath;
             SetStatusMessage($"Loading {fullPath}...");
 

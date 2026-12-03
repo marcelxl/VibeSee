@@ -97,6 +97,7 @@ public partial class ViewerWindow : Window
         _statusResetTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2500) };
         _statusResetTimer.Tick += StatusResetTimer_Tick;
         _cache.BackgroundDecodeFailed += Cache_BackgroundDecodeFailed;
+
         Loaded += ViewerWindow_Loaded;
         StateChanged += ViewerWindow_StateChanged;
         UpdateRotationCommands(CurrentPath);
@@ -173,15 +174,7 @@ public partial class ViewerWindow : Window
             ViewerMessage.Text = string.Empty;
             ImageTranslation.X = 0;
             ImageTranslation.Y = 0;
-            if (_fitMode)
-            {
-                ApplyFit();
-            }
-            else
-            {
-                ApplyTransform();
-            }
-
+            ApplyViewerZoomMode(_zoomMode);
             UpdateSlideshowCommands();
             var properties = await propertiesTask;
             if (generation == _loadGeneration && _rotation == rotation)
@@ -205,6 +198,7 @@ public partial class ViewerWindow : Window
                 ViewerMessage.Text = $"Cannot decode {entry.Name}: {exception.Message}";
                 ViewerProperties.Text = "Unavailable";
                 ViewerLoadTime.Text = "Unavailable";
+                UpdateSlideshowCommands();
             }
         }
     }
@@ -319,6 +313,28 @@ public partial class ViewerWindow : Window
         ImageTranslation.X = 0;
         ImageTranslation.Y = 0;
         ApplyTransform();
+    }
+
+    private void ApplyViewerZoomMode(ViewerZoomMode mode)
+    {
+        _zoomMode = mode;
+        _fitMode = mode != ViewerZoomMode.ActualSize;
+        if (ViewerImage.Source is null)
+        {
+            return;
+        }
+
+        if (_fitMode)
+        {
+            ApplyFit();
+        }
+        else
+        {
+            _scale = 1;
+            ImageTranslation.X = 0;
+            ImageTranslation.Y = 0;
+            ApplyTransform();
+        }
     }
 
     private void ApplyTransform()
@@ -594,7 +610,6 @@ public partial class ViewerWindow : Window
             {
                 ShowInExplorer();
             }
-
             e.Handled = true;
             return;
         }

@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using Microsoft.Win32;
 using VibeSee.Models;
 using VibeSee.Services;
@@ -10,95 +11,146 @@ namespace VibeSee;
 
 public partial class OptionsDialog : Window
 {
-    private readonly AppSettingsService _settingsService = AppSettingsService.Instance;
+    private AppSettings _draft;
+    private bool _isInitialized;
 
     public OptionsDialog(OptionsTab initialTab = OptionsTab.General)
     {
         InitializeComponent();
-        var settings = _settingsService.Current;
-        RememberWindowBoundsCheckBox.IsChecked = settings.RememberWindowBounds;
-        StartInLastFolderCheckBox.IsChecked = settings.StartInLastFolder;
-        ExternalEditorPathBox.Text = settings.ExternalEditorPath;
-        ExternalEditorArgumentsBox.Text = settings.ExternalEditorArguments;
-        SelectTaggedItem(DefaultZoomComboBox, settings.DefaultViewerZoomMode.ToString());
-        SelectTaggedItem(ViewerBackgroundComboBox, settings.ViewerBackgroundColor);
+        _draft = AppSettingsService.Instance.Current.Clone();
+        PopulateControls();
         OptionsTabs.SelectedItem = initialTab switch
         {
             OptionsTab.Viewer => ViewerTab,
             OptionsTab.ExternalEditor => ExternalEditorTab,
             _ => GeneralTab
         };
-        Loaded += (_, _) =>
-        {
-            if (initialTab == OptionsTab.ExternalEditor)
-            {
-                ExternalEditorPathBox.Focus();
-            }
-            else if (initialTab == OptionsTab.Viewer)
-            {
-                DefaultZoomComboBox.Focus();
-            }
-            else
-            {
-                RememberWindowBoundsCheckBox.Focus();
-            }
-        };
+        _isInitialized = true;
+        ValidateInputs();
+        Loaded += (_, _) => ((TabItem)OptionsTabs.SelectedItem).Focus();
     }
 
-    private void BrowseEditor_Click(object sender, RoutedEventArgs e)
+    private void PopulateControls()
+    {
+        RememberBoundsCheckBox.IsChecked = _draft.RememberWindowBounds;
+        StartInLastFolderCheckBox.IsChecked = _draft.StartInLastFolder;
+        CustomColorTextBox.Text = _draft.ViewerBackgroundColor;
+        SelectColorPreset(_draft.ViewerBackgroundColor);
+        SelectZoomMode(_draft.DefaultViewerZoomMode);
+        ExternalEditorPathTextBox.Text = _draft.ExternalEditorPath;
+        ExternalEditorArgumentsTextBox.Text = _draft.ExternalEditorArguments;
+    }
+
+    private void OptionChanged(object sender, RoutedEventArgs e)
+    {
+        if (_isInitialized)
+        {
+            _draft.RememberWindowBounds = RememberBoundsCheckBox.IsChecked == true;
+            _draft.StartInLastFolder = StartInLastFolderCheckBox.IsChecked == true;
+        }
+    }
+
+    private void ViewerColorPreset_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!_isInitialized || sender is not RadioButton { IsChecked: true, Tag: string color })
+        {
+            return;
+        }
+
+        CustomColorTextBox.Text = color;
+    }
+
+    private void CustomColorTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!_isInitialized)
+        {
+            return;
+        }
+
+        _draft.ViewerBackgroundColor = CustomColorTextBox.Text.Trim();
+        ValidateInputs();
+        if (AppSettingsService.IsValidColor(_draft.ViewerBackgroundColor))
+        {
+            SelectColorPreset(_draft.ViewerBackgroundColor, updateCustomText: false);
+        }
+    }
+
+    private void DefaultZoomComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isInitialized &&
+            DefaultZoomComboBox.SelectedItem is ComboBoxItem { Tag: string tag } &&
+            Enum.TryParse<ViewerZoomMode>(tag, out var mode))
+        {
+            _draft.DefaultViewerZoomMode = mode;
+        }
+    }
+
+    private void ExternalEditorPathTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_isInitialized)
+        {
+            _draft.ExternalEditorPath = ExternalEditorPathTextBox.Text.Trim();
+            ValidateInputs();
+        }
+    }
+
+    private void ExternalEditorArgumentsTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_isInitialized)
+        {
+            _draft.ExternalEditorArguments = ExternalEditorArgumentsTextBox.Text;
+        }
+    }
+
+    private void Browse_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Select External Editor",
-            Filter = "Applications (*.exe)|*.exe|All files (*.*)|*.*",
-            CheckFileExists = true,
-            FileName = ExternalEditorPathBox.Text
+            Filter = "Executable files (*.exe)|*.exe|All files (*.*)|*.*",
+            Title = "Select an External Editor",
+            CheckFileExists = true
         };
+        var currentPath = ExternalEditorPathTextBox.Text.Trim();
+        if (File.Exists(currentPath))
+        {
+            dialog.InitialDirectory = Path.GetDirectoryName(currentPath);
+            dialog.FileName = currentPath;
+        }
+
         if (dialog.ShowDialog(this) == true)
         {
-            ExternalEditorPathBox.Text = dialog.FileName;
+            ExternalEditorPathTextBox.Text = dialog.FileName;
         }
+    }
+
+    private void ClearEditor_Click(object sender, RoutedEventArgs e)
+    {
+        ExternalEditorPathTextBox.Text = string.Empty;
+        ExternalEditorArgumentsTextBox.Text = "{file}";
+    }
+
+    private void ResetDefaults_Click(object sender, RoutedEventArgs e)
+    {
+        _isInitialized = false;
+        _draft = new AppSettings();
+        PopulateControls();
+        _isInitialized = true;
+        ValidateInputs();
     }
 
     private void OkButton_Click(object sender, RoutedEventArgs e)
     {
-        if (DefaultZoomComboBox.SelectedItem is not ComboBoxItem { Tag: string zoomTag } ||
-            !Enum.TryParse<ViewerZoomMode>(zoomTag, out var zoomMode) ||
-            ViewerBackgroundComboBox.SelectedItem is not ComboBoxItem { Tag: string background })
+        if (!ValidateInputs())
         {
-            MessageBox.Show(
-                this,
-                "Select a valid Viewer zoom mode and background color.",
-                "Options",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
             return;
         }
 
-        var editorPath = ExternalEditorPathBox.Text.Trim();
-        if (!string.IsNullOrEmpty(editorPath) && !File.Exists(editorPath))
-        {
-            MessageBox.Show(
-                this,
-                "The selected external editor does not exist.",
-                "Options",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
-            ExternalEditorPathBox.Focus();
-            return;
-        }
-
-        var settings = _settingsService.Current.Clone();
-        settings.RememberWindowBounds = RememberWindowBoundsCheckBox.IsChecked == true;
-        settings.StartInLastFolder = StartInLastFolderCheckBox.IsChecked == true;
-        settings.DefaultViewerZoomMode = zoomMode;
-        settings.ViewerBackgroundColor = background;
-        settings.ExternalEditorPath = editorPath;
-        settings.ExternalEditorArguments = ExternalEditorArgumentsBox.Text.Trim();
         try
         {
-            _settingsService.Save(settings);
+            _draft.ViewerBackgroundColor = _draft.ViewerBackgroundColor.ToUpperInvariant();
+            AppSettingsService.Instance.Save(_draft);
             DialogResult = true;
+            Close();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                            System.Security.SecurityException or InvalidOperationException)
@@ -112,26 +164,66 @@ public partial class OptionsDialog : Window
         }
     }
 
-    private void OptionsDialog_PreviewKeyDown(object sender, KeyEventArgs e)
+    private void OptionsTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Tab)
+        if (_isInitialized && OptionsTabs.SelectedItem is TabItem tab)
         {
-            OptionsTabs.SelectedIndex = (OptionsTabs.SelectedIndex + 1) % OptionsTabs.Items.Count;
-            e.Handled = true;
-        }
-        else if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.Tab)
-        {
-            OptionsTabs.SelectedIndex =
-                (OptionsTabs.SelectedIndex - 1 + OptionsTabs.Items.Count) % OptionsTabs.Items.Count;
-            e.Handled = true;
+            Dispatcher.BeginInvoke(() => tab.Focus());
         }
     }
 
-    private static void SelectTaggedItem(ComboBox comboBox, string tag)
+    private void OptionsDialog_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        comboBox.SelectedItem = comboBox.Items
+        if (e.Key != Key.Tab || (Keyboard.Modifiers & ModifierKeys.Control) == 0)
+        {
+            return;
+        }
+
+        var delta = (Keyboard.Modifiers & ModifierKeys.Shift) != 0 ? -1 : 1;
+        OptionsTabs.SelectedIndex =
+            (OptionsTabs.SelectedIndex + delta + OptionsTabs.Items.Count) % OptionsTabs.Items.Count;
+        e.Handled = true;
+    }
+
+    private bool ValidateInputs()
+    {
+        var colorValid = AppSettingsService.IsValidColor(_draft.ViewerBackgroundColor);
+        ColorValidationText.Visibility = colorValid ? Visibility.Collapsed : Visibility.Visible;
+        if (colorValid)
+        {
+            ColorPreview.Background =
+                (SolidColorBrush)new BrushConverter().ConvertFromString(_draft.ViewerBackgroundColor)!;
+        }
+
+        var editorPath = ExternalEditorPathTextBox.Text.Trim();
+        var editorValid = string.IsNullOrEmpty(editorPath) || File.Exists(editorPath);
+        EditorPathValidationText.Visibility = editorValid ? Visibility.Collapsed : Visibility.Visible;
+        OkButton.IsEnabled = colorValid && editorValid;
+        return colorValid && editorValid;
+    }
+
+    private void SelectColorPreset(string color, bool updateCustomText = true)
+    {
+        foreach (var radio in new[]
+                 {
+                     BlackColorRadio, DarkGrayColorRadio, NeutralGrayColorRadio, WhiteColorRadio
+                 })
+        {
+            radio.IsChecked = string.Equals(
+                radio.Tag as string, color, StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (updateCustomText)
+        {
+            CustomColorTextBox.Text = color;
+        }
+    }
+
+    private void SelectZoomMode(ViewerZoomMode mode)
+    {
+        DefaultZoomComboBox.SelectedItem = DefaultZoomComboBox.Items
             .OfType<ComboBoxItem>()
-            .FirstOrDefault(item => string.Equals(
-                item.Tag?.ToString(), tag, StringComparison.OrdinalIgnoreCase));
+            .FirstOrDefault(item =>
+                string.Equals(item.Tag as string, mode.ToString(), StringComparison.Ordinal));
     }
 }
