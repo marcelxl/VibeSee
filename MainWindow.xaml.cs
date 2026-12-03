@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using VibeSee.Models;
 using VibeSee.Services;
@@ -18,8 +20,10 @@ public partial class MainWindow : Window
     private readonly ImageCacheService _imageCache = new();
     private readonly ObservableCollection<ImageEntry> _images = [];
     private readonly HashSet<TreeViewItem> _loadedFolders = [];
+    private readonly DispatcherTimer _folderRefreshDebounceTimer;
     private readonly string? _startPath;
     private readonly bool _startFullscreen;
+    private FileSystemWatcher? _folderWatcher;
     private CancellationTokenSource? _thumbnailCancellation;
     private CancellationTokenSource? _previewCancellation;
     private string? _currentDirectory;
@@ -27,14 +31,21 @@ public partial class MainWindow : Window
     private bool _syncingSelection;
     private bool _syncingTree;
     private bool _thumbnailMode;
-    private bool _clipboardCut;
     private bool _openingViewer;
 
     public MainWindow(string? startPath = null, bool startFullscreen = false)
     {
         InitializeComponent();
+        var version = Assembly.GetExecutingAssembly().GetName().Version
+            ?? throw new InvalidOperationException("The application assembly has no version.");
+        Title = $"VibeSee {version.ToString(3)}";
         _startPath = startPath;
         _startFullscreen = startFullscreen;
+        _folderRefreshDebounceTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(300)
+        };
+        _folderRefreshDebounceTimer.Tick += FolderRefreshDebounceTimer_Tick;
         DetailsList.ItemsSource = _images;
         ThumbnailList.ItemsSource = _images;
         _imageCache.ImageInvalidated += ImageCache_ImageInvalidated;
@@ -190,6 +201,11 @@ public partial class MainWindow : Window
     private async Task NavigateToFolderAsync(string path, bool synchronizeTree)
     {
         var fullPath = Path.GetFullPath(path);
+        if (!string.Equals(_currentDirectory, fullPath, StringComparison.OrdinalIgnoreCase))
+        {
+            SetFolderWatcher(fullPath);
+        }
+
         _currentDirectory = fullPath;
         PathBox.Text = fullPath;
         SetStatusMessage($"Loading {fullPath}...");
@@ -397,8 +413,17 @@ public partial class MainWindow : Window
             if (generation == _previewGeneration)
             {
                 PreviewImage.Source = null;
-                PreviewMessage.Text = $"Preview unavailable: {exception.Message}";
-                SetStatusMessage($"Could not decode {entry.Name}: {exception.Message}");
+                if (!File.Exists(entry.FullPath))
+                {
+                    PreviewMessage.Text = string.Empty;
+                    StatusResolution.Text = "—";
+                    StatusDepth.Text = "—";
+                }
+                else
+                {
+                    PreviewMessage.Text = $"Preview unavailable: {exception.Message}";
+                    SetStatusMessage($"Could not decode {entry.Name}: {exception.Message}");
+                }
             }
         }
     }
@@ -604,12 +629,116 @@ public partial class MainWindow : Window
 
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshFolderAsync();
 
-    private async Task RefreshFolderAsync()
+    private async Task RefreshFolderAsync(bool selectNextIfMissing = true)
     {
-        if (_currentDirectory is not null)
+        if (_currentDirectory is null)
         {
-            await NavigateToFolderAsync(_currentDirectory, synchronizeTree: false);
+            return;
         }
+
+        var selected = GetSelectedImages().FirstOrDefault();
+        var selectedIndex = selected is null ? -1 : _images.IndexOf(selected);
+        var selectedPath = selected?.FullPath;
+        await NavigateToFolderAsync(_currentDirectory, synchronizeTree: false);
+
+        if (selectedPath is null)
+        {
+            return;
+        }
+
+        var refreshedSelection = _images.FirstOrDefault(image =>
+            image.FullPath.Equals(selectedPath, StringComparison.OrdinalIgnoreCase));
+        if (selectNextIfMissing && refreshedSelection is null && _images.Count > 0)
+        {
+            refreshedSelection = _images[Math.Clamp(selectedIndex, 0, _images.Count - 1)];
+        }
+
+        if (refreshedSelection is not null)
+        {
+            SelectImage(refreshedSelection);
+        }
+    }
+
+    private void SetFolderWatcher(string path)
+    {
+        DisposeFolderWatcher();
+
+        try
+        {
+            var watcher = new FileSystemWatcher(path)
+            {
+                IncludeSubdirectories = false,
+                NotifyFilter = NotifyFilters.FileName
+            };
+            watcher.Created += FolderWatcher_Changed;
+            watcher.Deleted += FolderWatcher_Changed;
+            watcher.Renamed += FolderWatcher_Renamed;
+            watcher.Error += FolderWatcher_Error;
+            _folderWatcher = watcher;
+            watcher.EnableRaisingEvents = true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or System.Security.SecurityException)
+        {
+            DisposeFolderWatcher();
+            SetStatusMessage($"Could not watch folder changes: {exception.Message}");
+        }
+    }
+
+    private void DisposeFolderWatcher()
+    {
+        _folderRefreshDebounceTimer.Stop();
+        if (_folderWatcher is not { } watcher)
+        {
+            return;
+        }
+
+        _folderWatcher = null;
+        watcher.Created -= FolderWatcher_Changed;
+        watcher.Deleted -= FolderWatcher_Changed;
+        watcher.Renamed -= FolderWatcher_Renamed;
+        watcher.Error -= FolderWatcher_Error;
+        watcher.Dispose();
+    }
+
+    private void FolderWatcher_Changed(object sender, FileSystemEventArgs e) =>
+        QueueFolderRefresh(sender);
+
+    private void FolderWatcher_Renamed(object sender, RenamedEventArgs e) =>
+        QueueFolderRefresh(sender);
+
+    private void FolderWatcher_Error(object sender, ErrorEventArgs e)
+    {
+        _ = Dispatcher.InvokeAsync(() =>
+        {
+            if (!ReferenceEquals(sender, _folderWatcher))
+            {
+                return;
+            }
+
+            SetStatusMessage($"Folder watcher error: {e.GetException().Message}");
+            QueueFolderRefresh(sender);
+        });
+    }
+
+    private void QueueFolderRefresh(object sender)
+    {
+        _ = Dispatcher.InvokeAsync(() =>
+        {
+            if (!ReferenceEquals(sender, _folderWatcher))
+            {
+                return;
+            }
+
+            _folderRefreshDebounceTimer.Stop();
+            _folderRefreshDebounceTimer.Start();
+        });
+    }
+
+    private async void FolderRefreshDebounceTimer_Tick(object? sender, EventArgs e)
+    {
+        _folderRefreshDebounceTimer.Stop();
+        await RefreshFolderAsync(selectNextIfMissing: false);
     }
 
     private void SelectAll_Click(object sender, RoutedEventArgs e)
@@ -716,10 +845,13 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Copy_Click(object sender, RoutedEventArgs e) => PutSelectedFilesOnClipboard(cut: false);
-    private void Cut_Click(object sender, RoutedEventArgs e) => PutSelectedFilesOnClipboard(cut: true);
+    private void Copy_Click(object sender, RoutedEventArgs e) =>
+        PutSelectedFilesOnClipboard(DragDropEffects.Copy);
 
-    private void PutSelectedFilesOnClipboard(bool cut)
+    private void Cut_Click(object sender, RoutedEventArgs e) =>
+        PutSelectedFilesOnClipboard(DragDropEffects.Move);
+
+    private void PutSelectedFilesOnClipboard(DragDropEffects preferredDropEffect)
     {
         var selected = GetSelectedImages();
         if (selected.Count == 0)
@@ -727,26 +859,32 @@ public partial class MainWindow : Window
             return;
         }
 
-        var files = new System.Collections.Specialized.StringCollection();
-        files.AddRange(selected.Select(entry => entry.FullPath).ToArray());
-        var data = new DataObject();
-        data.SetFileDropList(files);
-        data.SetData("Preferred DropEffect", cut ? DragDropEffects.Move : DragDropEffects.Copy);
-        Clipboard.SetDataObject(data, true);
-        _clipboardCut = cut;
+        var files = selected.Select(entry => entry.FullPath).ToArray();
+        var dataObject = new DataObject();
+        dataObject.SetData(DataFormats.FileDrop, files);
+        dataObject.SetData("Preferred DropEffect",
+            new MemoryStream(BitConverter.GetBytes((int)preferredDropEffect)));
+        Clipboard.SetDataObject(dataObject, true);
+        var cut = preferredDropEffect == DragDropEffects.Move;
         SetStatusMessage(cut ? $"{selected.Count} file(s) cut" : $"{selected.Count} file(s) copied");
     }
 
     private async void Paste_Click(object sender, RoutedEventArgs e)
     {
         var destinationDirectory = _currentDirectory;
-        if (destinationDirectory is null || !Clipboard.ContainsFileDropList())
+        var dataObject = Clipboard.GetDataObject();
+        if (destinationDirectory is null ||
+            dataObject?.GetData(DataFormats.FileDrop) is not string[] files)
         {
             return;
         }
 
-        var files = Clipboard.GetFileDropList();
+        var effectData = dataObject.GetData("Preferred DropEffect");
+        var isCut = effectData is MemoryStream effectStream &&
+                    effectStream.Length >= sizeof(int) &&
+                    (DragDropEffects)BitConverter.ToInt32(effectStream.ToArray(), 0) == DragDropEffects.Move;
         var errors = new List<string>();
+        var movedAny = false;
         foreach (string? source in files)
         {
             if (string.IsNullOrWhiteSpace(source))
@@ -758,12 +896,23 @@ public partial class MainWindow : Window
             try
             {
                 var destination = Path.Combine(destinationDirectory, Path.GetFileName(source));
-                if (_clipboardCut)
+                if (isCut)
                 {
+                    if (PathsEqual(source, destination))
+                    {
+                        continue;
+                    }
+
                     File.Move(source, destination);
+                    movedAny = true;
                 }
                 else
                 {
+                    if (PathsEqual(source, destination))
+                    {
+                        destination = GetNonCollidingCopyPath(source, destinationDirectory);
+                    }
+
                     File.Copy(source, destination);
                 }
             }
@@ -774,13 +923,33 @@ public partial class MainWindow : Window
             }
         }
 
-        _clipboardCut = false;
+        if (isCut && movedAny)
+        {
+            Clipboard.Clear();
+        }
+
         await RefreshFolderAsync();
         if (errors.Count > 0)
         {
             MessageBox.Show(this, string.Join(Environment.NewLine, errors), "Some files could not be pasted",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
+
+    private static bool PathsEqual(string first, string second) =>
+        string.Equals(Path.GetFullPath(first), Path.GetFullPath(second), StringComparison.OrdinalIgnoreCase);
+
+    private static string GetNonCollidingCopyPath(string source, string destinationDirectory)
+    {
+        var name = Path.GetFileNameWithoutExtension(source);
+        var extension = Path.GetExtension(source);
+        var candidate = Path.Combine(destinationDirectory, $"{name} - Copy{extension}");
+        for (var copyNumber = 2; File.Exists(candidate); copyNumber++)
+        {
+            candidate = Path.Combine(destinationDirectory, $"{name} - Copy ({copyNumber}){extension}");
+        }
+
+        return candidate;
     }
 
     private void DetailsView_Click(object sender, RoutedEventArgs e) => SetThumbnailMode(false);
@@ -967,6 +1136,7 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
+        DisposeFolderWatcher();
         _thumbnailCancellation?.Cancel();
         _thumbnailCancellation?.Dispose();
         _previewCancellation?.Cancel();
