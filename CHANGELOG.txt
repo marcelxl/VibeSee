@@ -1,6 +1,7 @@
 VibeSee - Changelog
 
 Version 1.2.0 (in development)
+- Added Alt+Enter in the file browser to toggle between Maximize and Restore.
 - Added direct file and folder renaming with F2 in the browser and image viewer.
 - Enhanced the viewer status bar with image index, shell file icon, file size, dimensions, color depth, format, live zoom level, and measured load time; added confirmed Delete-to-Recycle-Bin support in the viewer.
 - Added an asynchronous Image Properties column to the browser file list, showing image dimensions, bit depth, and format.

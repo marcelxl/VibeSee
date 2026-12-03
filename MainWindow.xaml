@@ -54,6 +54,7 @@
             <MenuItem Header="_View">
                 <MenuItem Header="_Details" Click="DetailsView_Click" />
                 <MenuItem Header="_Thumbnails" Click="ThumbnailsView_Click" />
+                <MenuItem Header="_Maximize / Restore" InputGestureText="Alt+Enter" Click="ToggleWindowState_Click" />
                 <MenuItem x:Name="FullscreenViewerMenuItem" Header="_Fullscreen Viewer" InputGestureText="Ctrl+F" Click="FullscreenViewer_Click" IsEnabled="False" />
                 <Separator />
                 <MenuItem x:Name="SlideshowMenuItem"
@@ -139,7 +140,7 @@
                     <Button x:Name="DeleteButton" ToolTip="Delete selected items (Delete)" Click="Delete_Click" IsEnabled="False">
                         <Image Source="{StaticResource IconDelete}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
-                    <Button x:Name="FullscreenViewerButton" ToolTip="Fullscreen viewer (Ctrl+F, Alt+Enter)" Click="FullscreenViewer_Click" IsEnabled="False">
+                    <Button x:Name="FullscreenViewerButton" ToolTip="Fullscreen viewer (Ctrl+F)" Click="FullscreenViewer_Click" IsEnabled="False">
                         <Image Source="{StaticResource IconFullscreen}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
                     <Separator />

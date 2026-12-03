@@ -956,9 +956,11 @@ public partial class MainWindow : Window
 
     private async void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.System && e.SystemKey == Key.Enter && Keyboard.Modifiers == ModifierKeys.Alt)
+        if (Keyboard.Modifiers == ModifierKeys.Alt &&
+            (e.Key == Key.Enter || e.Key == Key.System && e.SystemKey is Key.Enter or Key.Return))
         {
-            FullscreenViewer_Click(sender, e);
+            ToggleWindowState();
+            FocusFileList();
             e.Handled = true;
             return;
         }
@@ -1793,6 +1795,14 @@ public partial class MainWindow : Window
     }
 
     private void FullscreenViewer_Click(object sender, RoutedEventArgs e) => OpenViewer(fullscreen: true);
+
+    private void ToggleWindowState_Click(object sender, RoutedEventArgs e) => ToggleWindowState();
+
+    private void ToggleWindowState()
+    {
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    }
+
     private void Slideshow_Click(object sender, RoutedEventArgs e) => StartSlideshow();
 
     private void StartSlideshow()
