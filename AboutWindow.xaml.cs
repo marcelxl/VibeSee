@@ -11,6 +11,6 @@ public partial class AboutWindow : Window
 
         var version = Assembly.GetExecutingAssembly().GetName().Version
             ?? throw new InvalidOperationException("The application assembly has no version.");
-        VersionLabel.Text = $"VibeSee {version.Major}.{version.Minor} (x64)";
+        VersionLabel.Text = $"VibeSee {version.ToString(3)} (x64)";
     }
 }
