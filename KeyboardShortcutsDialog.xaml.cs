@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 
 namespace VibeSee;
 
@@ -104,14 +105,15 @@ public partial class KeyboardShortcutsDialog : Window
             new("Ctrl+Tab", "Switch to the next Properties tab."),
             new("Ctrl+Shift+Tab", "Switch to the previous Properties tab.")
         ]),
-        new("EXIF and metadata", [
-            new("Up / Down", "Scroll the EXIF & Metadata content up or down."),
-            new("PageUp / PageDown", "Scroll the EXIF & Metadata content by one page."),
-            new("Home / End", "Scroll to the start or end of EXIF & Metadata when a text box is not focused.")
+        new("Scrollable dialogs", [
+            new("Up / Down", "Scroll the active Help or Properties content up or down."),
+            new("PageUp / PageDown", "Scroll the active Help or Properties content by one page."),
+            new("Home / End", "Scroll to the start or end when a read-only text box is not focused.")
         ]),
         new("Modal controls", [
             new("Tab / Shift+Tab", "Move focus forward or backward between dialog controls."),
             new("Enter", "Activate the dialog's default button."),
+            new("F1", "Close Keyboard Shortcuts."),
             new("Esc", "Cancel or close a dialog that defines a cancel action.")
         ])
     ];
@@ -119,5 +121,14 @@ public partial class KeyboardShortcutsDialog : Window
     private void CloseButton_Click(object sender, RoutedEventArgs e)
     {
         Close();
+    }
+
+    private void KeyboardShortcutsDialog_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.F1 && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            Close();
+            e.Handled = true;
+        }
     }
 }

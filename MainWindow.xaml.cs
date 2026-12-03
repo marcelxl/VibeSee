@@ -3093,12 +3093,14 @@ public partial class MainWindow : Window
     {
         var dialog = new KeyboardShortcutsDialog(KeyboardShortcutContext.Browser) { Owner = this };
         dialog.ShowDialog();
+        FocusFileList();
     }
 
     private void About_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new AboutWindow { Owner = this };
         dialog.ShowDialog();
+        FocusFileList();
     }
 
     private void SetStatusMessage(string message)

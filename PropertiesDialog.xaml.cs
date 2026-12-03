@@ -5,7 +5,6 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
 using VibeSee.Services;
 
@@ -68,47 +67,6 @@ public partial class PropertiesDialog : Window
                                     File.Exists(_targets[0]) &&
                                     _supportedImageExtensions.Contains(
                                         Path.GetExtension(_targets[0]).ToLowerInvariant());
-    }
-
-    private void PropertiesDialog_PreviewKeyDown(object sender, KeyEventArgs e)
-    {
-        if (!ReferenceEquals(PropertiesTabs.SelectedItem, ExifMetadataTab) ||
-            Keyboard.Modifiers != ModifierKeys.None)
-        {
-            return;
-        }
-
-        switch (e.Key)
-        {
-            case Key.Down:
-                ExifScrollViewer.ScrollToVerticalOffset(Math.Min(
-                    ExifScrollViewer.ScrollableHeight,
-                    ExifScrollViewer.VerticalOffset + 32));
-                e.Handled = true;
-                break;
-            case Key.Up:
-                ExifScrollViewer.ScrollToVerticalOffset(Math.Max(
-                    0,
-                    ExifScrollViewer.VerticalOffset - 32));
-                e.Handled = true;
-                break;
-            case Key.PageDown:
-                ExifScrollViewer.PageDown();
-                e.Handled = true;
-                break;
-            case Key.PageUp:
-                ExifScrollViewer.PageUp();
-                e.Handled = true;
-                break;
-            case Key.Home when Keyboard.FocusedElement is not TextBox:
-                ExifScrollViewer.ScrollToHome();
-                e.Handled = true;
-                break;
-            case Key.End when Keyboard.FocusedElement is not TextBox:
-                ExifScrollViewer.ScrollToEnd();
-                e.Handled = true;
-                break;
-        }
     }
 
     private void RefreshGeneralTab()
@@ -287,13 +245,19 @@ public partial class PropertiesDialog : Window
 
     private async void ApplyButton_Click(object sender, RoutedEventArgs e)
     {
+        if (!ReferenceEquals(PropertiesTabs.SelectedItem, TimestampsTab))
+        {
+            ValidateTimestampInputs();
+            return;
+        }
+
         if (!ValidateTimestampInputs() ||
             GetTimestampOptions() is not { } options)
         {
             return;
         }
 
-        ApplyButton.IsEnabled = false;
+        UpdateTimestampApplyButtonState(false);
         try
         {
             var result = await Task.Run(() =>
@@ -424,8 +388,21 @@ public partial class PropertiesDialog : Window
         ValidationText.Visibility = string.IsNullOrEmpty(error)
             ? Visibility.Collapsed
             : Visibility.Visible;
-        ApplyButton.IsEnabled = string.IsNullOrEmpty(error);
-        return string.IsNullOrEmpty(error);
+        var isValid = string.IsNullOrEmpty(error);
+        UpdateTimestampApplyButtonState(isValid);
+        return isValid;
+    }
+
+    private void UpdateTimestampApplyButtonState(bool isValid)
+    {
+        var isTimestampsTabSelected =
+            ReferenceEquals(PropertiesTabs.SelectedItem, TimestampsTab);
+
+        ApplyButton.Visibility = isTimestampsTabSelected
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        ApplyButton.IsEnabled = isTimestampsTabSelected && isValid;
+        ApplyButton.IsDefault = ApplyButton.IsEnabled;
     }
 
     private void ModeChanged(object sender, RoutedEventArgs e)
@@ -486,7 +463,13 @@ public partial class PropertiesDialog : Window
 
     private async void PropertiesTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!_isInitialized || !ReferenceEquals(PropertiesTabs.SelectedItem, ExifMetadataTab))
+        if (!_isInitialized)
+        {
+            return;
+        }
+
+        ValidateTimestampInputs();
+        if (!ReferenceEquals(PropertiesTabs.SelectedItem, ExifMetadataTab))
         {
             return;
         }

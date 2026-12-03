@@ -95,13 +95,16 @@ See [CHANGELOG.txt](CHANGELOG.txt) for the full release history.
 
 | Key or mouse action | Action |
 | :--- | :--- |
-| `Enter` / double-click | Open the selected image in the Viewer |
+| `Enter` / double-click | Open the selected file, folder, or image |
 | `Backspace` | Go up one folder |
 | `F2` / `Delete` | Rename the selected file / move it to the Recycle Bin |
 | `Ctrl + A` | Select all files |
 | `Ctrl + C` / `Ctrl + X` / `Ctrl + V` | Copy / cut / paste files |
-| `Ctrl + F` / `Alt + Enter` | Open the fullscreen Viewer |
-| `F5` / `S` | Start a slideshow |
+| `Ctrl + F` | Open the full-screen Viewer |
+| `Alt + Enter` / `Ctrl + T` | Open Properties / open the Timestamps tab |
+| `F5` | Start a slideshow |
+| `F11` | Maximize / restore the Browser window |
+| `F1` | Open Keyboard Shortcuts |
 | `Ctrl + Shift + Left` / `Ctrl + Shift + Right` | Rotate the selected JPEG left / right |
 
 ### Viewer
@@ -116,8 +119,23 @@ See [CHANGELOG.txt](CHANGELOG.txt) for the full release history.
 | `+` / `-` / `Ctrl + mouse wheel` | Zoom in / out |
 | `*` / `/` | Fit to Window / 1:1 native size |
 | `Ctrl + Shift + Left` / `Ctrl + Shift + Right` | Rotate a JPEG left / right |
-| `Ctrl + F` / `Alt + Enter` / `F11` | Toggle fullscreen |
+| `Ctrl + F` / `F11` | Toggle full screen |
+| `Alt + Enter` / `Ctrl + T` | Open Properties / open the Timestamps tab |
+| `F1` | Open Keyboard Shortcuts |
 | `Esc` / middle mouse button | Return to the Browser or close fullscreen |
+
+### Dialogs
+
+| Key or mouse action | Action |
+| :--- | :--- |
+| `Up` / `Down` | Scroll active Help or Properties content |
+| `PageUp` / `PageDown` | Scroll active Help or Properties content by one page |
+| `Home` / `End` | Scroll to the start / end when a read-only text box is not focused |
+| `Left` / `Right` | Switch tabs when a tab header has focus |
+| `Ctrl + Tab` / `Ctrl + Shift + Tab` | Switch to the next / previous tab |
+| `Tab` / `Shift + Tab` | Move between dialog controls |
+| `F1` | Close Keyboard Shortcuts |
+| `Esc` | Close or cancel a dialog that defines a cancel action |
 
 ---
 
