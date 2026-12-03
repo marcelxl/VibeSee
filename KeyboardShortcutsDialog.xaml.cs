@@ -42,6 +42,8 @@ public partial class KeyboardShortcutsDialog : Window
             new("Ctrl+A", "Select all entries in the current file list."),
             new("Shift+navigation key", "Extend the selection with Up, Down, PageUp, PageDown, Home, or End."),
             new("Ctrl+C", "Copy the selected file or files."),
+            new("Alt+C", "Open Copy to Folder... for the selected files or folders."),
+            new("Alt+M", "Open Move to Folder... for the selected files or folders."),
             new("Ctrl+Shift+C", "Copy the selected image pixels."),
             new("Ctrl+X", "Cut the selected file or files."),
             new("Ctrl+V", "Paste files into the current folder."),
@@ -89,6 +91,8 @@ public partial class KeyboardShortcutsDialog : Window
         new("Files and clipboard", [
             new("Ctrl+C", "Copy the current image pixels."),
             new("Ctrl+Shift+C", "Copy the current image file."),
+            new("Alt+C", "Open Copy to Folder... for the current image file."),
+            new("Alt+M", "Open Move to Folder... for the current image file."),
             new("F2", "Rename the current image."),
             new("Delete", "Move the current image to the Recycle Bin."),
             new("Shift+Delete", "Permanently delete the current image after confirmation."),
@@ -115,6 +119,12 @@ public partial class KeyboardShortcutsDialog : Window
             new("Enter", "Activate the dialog's default button."),
             new("F1", "Close Keyboard Shortcuts."),
             new("Esc", "Cancel or close a dialog that defines a cancel action.")
+        ]),
+        new("Copy and Move dialog", [
+            new("Up / Down", "Choose among recent destination folders; Down from the destination box enters the recent list."),
+            new("Enter", "Confirm the copy or move to the selected destination."),
+            new("Alt+B", "Browse for a destination folder."),
+            new("Delete", "Remove the selected recent destination while the recent list has focus.")
         ])
     ];
 

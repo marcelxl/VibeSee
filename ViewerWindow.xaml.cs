@@ -525,6 +525,8 @@ public partial class ViewerWindow : Window
 
     private async void ViewerWindow_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        var effectiveKey = e.Key == Key.System ? e.SystemKey : e.Key;
+
         if (e.Key == Key.F1 && Keyboard.Modifiers == ModifierKeys.None)
         {
             ShowKeyboardShortcuts();
@@ -532,7 +534,25 @@ public partial class ViewerWindow : Window
             return;
         }
 
-        if (Keyboard.FocusedElement is TextBox)
+        if (Keyboard.Modifiers == ModifierKeys.Alt &&
+            effectiveKey is Key.C or Key.M)
+        {
+            if (Keyboard.FocusedElement is TextBox { IsReadOnly: false })
+            {
+                return;
+            }
+
+            e.Handled = true;
+            if (!_slideshowActive)
+            {
+                await TransferCurrentImageAsync(
+                    effectiveKey == Key.C ? FileTransferMode.Copy : FileTransferMode.Move);
+            }
+
+            return;
+        }
+
+        if (Keyboard.FocusedElement is TextBox { IsReadOnly: false })
         {
             return;
         }
@@ -1367,9 +1387,12 @@ public partial class ViewerWindow : Window
         CopyImageMenuItem.IsEnabled = canCopyImage;
         CopyImageContextMenuItem.IsEnabled = canCopyImage;
         CopyFileMenuItem.IsEnabled = _images.Count > 0 &&
+                                     !_slideshowActive &&
                                      !string.IsNullOrEmpty(CurrentPath) &&
                                      !_navigationPending &&
                                      !_isSavingRotation;
+        CopyToMenuItem.IsEnabled = canCopyImage;
+        MoveToMenuItem.IsEnabled = canCopyImage;
         DeleteImageMenuItem.IsEnabled = _images.Count > 0 && !_navigationPending && !_isSavingRotation;
         DeleteImagePermanentlyMenuItem.IsEnabled = _images.Count > 0 && !_slideshowActive &&
                                                    !_navigationPending && !_isSavingRotation;
@@ -1397,6 +1420,8 @@ public partial class ViewerWindow : Window
 
         CopyImageContextMenuItem.IsEnabled = canUseFile;
         CopyFileContextMenuItem.IsEnabled = canUseFile;
+        CopyToContextMenuItem.IsEnabled = canUseFile;
+        MoveToContextMenuItem.IsEnabled = canUseFile;
         ZoomInContextMenuItem.IsEnabled = hasLoadedImage;
         ZoomOutContextMenuItem.IsEnabled = hasLoadedImage;
         FitContextMenuItem.IsEnabled = hasLoadedImage;
@@ -1640,6 +1665,120 @@ public partial class ViewerWindow : Window
                                            COMException or NotSupportedException)
         {
             ShowTransientStatus($"Could not copy file: {exception.Message}");
+        }
+    }
+
+    private async void CopyTo_Click(object sender, RoutedEventArgs e) =>
+        await TransferCurrentImageAsync(FileTransferMode.Copy);
+
+    private async void MoveTo_Click(object sender, RoutedEventArgs e) =>
+        await TransferCurrentImageAsync(FileTransferMode.Move);
+
+    private async Task TransferCurrentImageAsync(FileTransferMode mode)
+    {
+        if (_slideshowActive || _images.Count == 0 ||
+            _navigationPending || _isSavingRotation ||
+            string.IsNullOrEmpty(CurrentPath))
+        {
+            return;
+        }
+
+        if (mode == FileTransferMode.Move && !await ResolvePendingRotationAsync())
+        {
+            return;
+        }
+
+        var sourcePath = CurrentPath;
+        var recentFolders = new RecentFoldersService();
+        await recentFolders.LoadAsync();
+        var dialog = new CopyMoveDialog(mode, Path.GetFileName(sourcePath), recentFolders) { Owner = this };
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        _navigationPending = true;
+        UpdateSlideshowCommands();
+        try
+        {
+            var destination = dialog.DestinationFolder;
+            var transferService = new FileTransferService(_cache, _imageProperties);
+            var result = await transferService.TransferAsync(
+                [sourcePath],
+                destination,
+                mode,
+                dialog.ConflictResolution);
+            var errors = result.Errors.ToList();
+            if (result.TransferredCount > 0)
+            {
+                try
+                {
+                    await recentFolders.AddAsync(destination);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                                   ArgumentException or NotSupportedException)
+                {
+                    errors.Add($"The transfer completed, but recent folders could not be saved: {exception.Message}");
+                }
+            }
+
+            if (mode == FileTransferMode.Move &&
+                result.TransferredSourcePaths.Contains(sourcePath, StringComparer.OrdinalIgnoreCase))
+            {
+                var movedIndex = _index;
+                _loadGeneration++;
+                _loadCancellation?.Cancel();
+                _prefetchCancellation?.Cancel();
+                _images.RemoveAt(movedIndex);
+                if (_imageDeletedCallback is not null)
+                {
+                    await _imageDeletedCallback(sourcePath);
+                }
+
+                if (_images.Count == 0)
+                {
+                    _index = 0;
+                    _currentPath = null;
+                    ViewerImage.Source = null;
+                    ViewerMessage.Text = "No images to display";
+                    ClearImageStatus();
+                    UpdateRotationCommands(string.Empty);
+                    Title = "VibeSee Viewer";
+                }
+                else
+                {
+                    _index = Math.Min(movedIndex, _images.Count - 1);
+                    _currentPath = null;
+                    await LoadCurrentImageAsync();
+                }
+            }
+
+            if (result.TransferredCount > 0)
+            {
+                var action = mode == FileTransferMode.Copy ? "Copied" : "Moved";
+                ShowTransientStatus($"{action} {Path.GetFileName(sourcePath)} to {destination}");
+            }
+            else if (result.SkippedCount > 0)
+            {
+                ShowTransientStatus(mode == FileTransferMode.Move
+                    ? "No item moved; it is already in the destination or was skipped."
+                    : "No item copied; an existing destination item was skipped.");
+            }
+            else if (result.FailedCount > 0)
+            {
+                ShowTransientStatus("The transfer could not be completed.");
+            }
+
+            if (errors.Count > 0)
+            {
+                MessageBox.Show(this, string.Join(Environment.NewLine, errors), "The item could not be transferred",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+        finally
+        {
+            _navigationPending = false;
+            UpdateSlideshowCommands();
         }
     }
 

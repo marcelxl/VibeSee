@@ -39,6 +39,17 @@
                           InputGestureText="Ctrl+Shift+C"
                           Click="CopyFile_Click"
                           IsEnabled="False" />
+                <Separator />
+                <MenuItem x:Name="CopyToMenuItem"
+                          Header="Copy to Folder..."
+                          InputGestureText="Alt+C"
+                          Click="CopyTo_Click"
+                          IsEnabled="False" />
+                <MenuItem x:Name="MoveToMenuItem"
+                          Header="Move to Folder..."
+                          InputGestureText="Alt+M"
+                          Click="MoveTo_Click"
+                          IsEnabled="False" />
             </MenuItem>
             <MenuItem Header="_Image">
                 <MenuItem Header="_Delete Image..."
@@ -213,6 +224,16 @@
                               Header="Copy File"
                               InputGestureText="Ctrl+Shift+C"
                               Click="CopyFile_Click"
+                              IsEnabled="False" />
+                    <MenuItem x:Name="CopyToContextMenuItem"
+                              Header="Copy to Folder..."
+                              InputGestureText="Alt+C"
+                              Click="CopyTo_Click"
+                              IsEnabled="False" />
+                    <MenuItem x:Name="MoveToContextMenuItem"
+                              Header="Move to Folder..."
+                              InputGestureText="Alt+M"
+                              Click="MoveTo_Click"
                               IsEnabled="False" />
                     <Separator />
                     <MenuItem x:Name="RotateLeftContextMenuItem"

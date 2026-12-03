@@ -1356,9 +1356,11 @@ public partial class MainWindow : Window
 
     private async void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        var effectiveKey = e.Key == Key.System ? e.SystemKey : e.Key;
+
         try
         {
-            await HandleWindow_PreviewKeyDownAsync(sender, e);
+            await HandleWindow_PreviewKeyDownAsync(sender, e, effectiveKey);
         }
         catch (OperationCanceledException)
         {
@@ -1368,7 +1370,10 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task HandleWindow_PreviewKeyDownAsync(object sender, KeyEventArgs e)
+    private async Task HandleWindow_PreviewKeyDownAsync(
+        object sender,
+        KeyEventArgs e,
+        Key effectiveKey)
     {
         if (Keyboard.Modifiers == ModifierKeys.Alt &&
             (e.Key == Key.Enter || e.Key == Key.System && e.SystemKey is Key.Enter or Key.Return))
@@ -1396,7 +1401,21 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (Keyboard.FocusedElement is TextBox)
+        if (Keyboard.Modifiers == ModifierKeys.Alt &&
+            effectiveKey is Key.C or Key.M)
+        {
+            if (Keyboard.FocusedElement is TextBox { IsReadOnly: false })
+            {
+                return;
+            }
+
+            e.Handled = true;
+            await TransferSelectedAsync(
+                effectiveKey == Key.C ? FileTransferMode.Copy : FileTransferMode.Move);
+            return;
+        }
+
+        if (Keyboard.FocusedElement is TextBox { IsReadOnly: false })
         {
             return;
         }
@@ -2243,6 +2262,121 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void CopyTo_Click(object sender, RoutedEventArgs e) =>
+        await TransferSelectedAsync(FileTransferMode.Copy);
+
+    private async void MoveTo_Click(object sender, RoutedEventArgs e) =>
+        await TransferSelectedAsync(FileTransferMode.Move);
+
+    private async Task TransferSelectedAsync(FileTransferMode mode)
+    {
+        if (_isComputerView || _currentDirectory is null)
+        {
+            return;
+        }
+
+        var selected = GetSelectedEntries()
+            .Where(entry => !entry.IsParentDirectory && !entry.IsDrive)
+            .ToList();
+        if (selected.Count == 0)
+        {
+            return;
+        }
+
+        var firstIndex = GetNavigableEntryIndex(selected[0]);
+        var recentFolders = new RecentFoldersService();
+        await recentFolders.LoadAsync();
+        var subtitle = selected.Count == 1 ? selected[0].Name : $"{selected.Count} items selected";
+        var dialog = new CopyMoveDialog(mode, subtitle, recentFolders) { Owner = this };
+        if (dialog.ShowDialog() != true)
+        {
+            FocusFileList();
+            return;
+        }
+
+        var destination = dialog.DestinationFolder;
+        var transferService = new FileTransferService(_imageCache, _imageProperties);
+        var result = await transferService.TransferAsync(
+            selected.Select(entry => entry.FullPath).ToArray(),
+            destination,
+            mode,
+            dialog.ConflictResolution);
+        var errors = result.Errors.ToList();
+        if (result.TransferredCount > 0)
+        {
+            try
+            {
+                await recentFolders.AddAsync(destination);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                               ArgumentException or NotSupportedException)
+            {
+                errors.Add($"The transfer completed, but recent folders could not be saved: {exception.Message}");
+            }
+        }
+
+        if (result.TransferredCount > 0 || result.FailedCount > 0)
+        {
+            _folderRefreshDebounceTimer.Stop();
+            await RefreshFolderAsync(selectNextIfMissing: false);
+
+            var remainingSelection = selected.FirstOrDefault(entry =>
+                !result.TransferredSourcePaths.Contains(entry.FullPath, StringComparer.OrdinalIgnoreCase) &&
+                _browserEntries.Any(current =>
+                    current.FullPath.Equals(entry.FullPath, StringComparison.OrdinalIgnoreCase)));
+            var nextSelection = remainingSelection is null
+                ? null
+                : _browserEntries.First(entry =>
+                    entry.FullPath.Equals(remainingSelection.FullPath, StringComparison.OrdinalIgnoreCase));
+            if (nextSelection is null && mode == FileTransferMode.Move && GetNavigableEntryCount() > 0)
+            {
+                nextSelection = _browserView.Cast<BrowserEntry>()
+                    .Where(entry => !entry.IsParentDirectory)
+                    .ElementAtOrDefault(Math.Clamp(firstIndex, 0, GetNavigableEntryCount() - 1));
+            }
+
+            if (nextSelection is null)
+            {
+                nextSelection = _browserEntries.FirstOrDefault(entry =>
+                    selected.Any(item => item.FullPath.Equals(entry.FullPath, StringComparison.OrdinalIgnoreCase)));
+            }
+
+            SelectBrowserEntry(nextSelection);
+            if (selected.Any(entry => entry.IsDirectory))
+            {
+                await RefreshExpandedTreeChildrenAsync(_currentDirectory);
+            }
+        }
+
+        if (result.TransferredCount > 0)
+        {
+            var action = mode == FileTransferMode.Copy ? "Copied" : "Moved";
+            var itemText = result.TransferredCount == 1
+                ? selected.First(entry =>
+                    result.TransferredSourcePaths.Contains(entry.FullPath, StringComparer.OrdinalIgnoreCase)).Name
+                : $"{result.TransferredCount} items";
+            ShowTransientStatus($"{action} {itemText} to {destination}");
+        }
+        else if (result.SkippedCount > 0)
+        {
+            ShowTransientStatus(mode == FileTransferMode.Move
+                ? "No items moved; the selected items were already in the destination or skipped."
+                : "No items copied; existing destination items were skipped.");
+        }
+        else if (result.FailedCount > 0)
+        {
+            ShowTransientStatus("The transfer could not be completed.");
+        }
+
+        if (errors.Count > 0)
+        {
+            MessageBox.Show(this, string.Join(Environment.NewLine, errors), "Some items could not be transferred",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+
+        FocusFileList();
+    }
+
     private async void SetWallpaperFill_Click(object sender, RoutedEventArgs e) =>
         await SetWallpaperAsync(WallpaperStyle.Fill);
 
@@ -2899,6 +3033,12 @@ public partial class MainWindow : Window
         DeletePermanentlyMenuItem.IsEnabled = hasMutableSelection;
         DeleteButton.IsEnabled = hasMutableSelection;
         CopyMenuItem.IsEnabled = hasMutableSelection;
+        CopyToMenuItem.IsEnabled = hasMutableSelection;
+        MoveToMenuItem.IsEnabled = hasMutableSelection;
+        CopyToContextMenuItem.IsEnabled = hasMutableSelection;
+        MoveToContextMenuItem.IsEnabled = hasMutableSelection;
+        CopyToThumbnailContextMenuItem.IsEnabled = hasMutableSelection;
+        MoveToThumbnailContextMenuItem.IsEnabled = hasMutableSelection;
         CopyImageMenuItem.IsEnabled = canCopyImage;
         CopyImageButton.IsEnabled = canCopyImage;
         CopyImageContextMenuItem.IsEnabled = canCopyImage;

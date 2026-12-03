@@ -100,6 +100,7 @@ See [CHANGELOG.txt](CHANGELOG.txt) for the full release history.
 | `F2` / `Delete` | Rename the selected file / move it to the Recycle Bin |
 | `Ctrl + A` | Select all files |
 | `Ctrl + C` / `Ctrl + X` / `Ctrl + V` | Copy / cut / paste files |
+| `Alt + C` / `Alt + M` | Copy / move selected files or folders to a destination folder |
 | `Ctrl + F` | Open the full-screen Viewer |
 | `Alt + Enter` / `Ctrl + T` | Open Properties / open the Timestamps tab |
 | `F5` | Start a slideshow |
@@ -119,6 +120,7 @@ See [CHANGELOG.txt](CHANGELOG.txt) for the full release history.
 | `+` / `-` / `Ctrl + mouse wheel` | Zoom in / out |
 | `*` / `/` | Fit to Window / 1:1 native size |
 | `Ctrl + Shift + Left` / `Ctrl + Shift + Right` | Rotate a JPEG left / right |
+| `Alt + C` / `Alt + M` | Copy / move the current image file to a destination folder |
 | `Ctrl + F` / `F11` | Toggle full screen |
 | `Alt + Enter` / `Ctrl + T` | Open Properties / open the Timestamps tab |
 | `F1` | Open Keyboard Shortcuts |
@@ -134,6 +136,8 @@ See [CHANGELOG.txt](CHANGELOG.txt) for the full release history.
 | `Left` / `Right` | Switch tabs when a tab header has focus |
 | `Ctrl + Tab` / `Ctrl + Shift + Tab` | Switch to the next / previous tab |
 | `Tab` / `Shift + Tab` | Move between dialog controls |
+| `Down` from a destination path / `Delete` in recent folders | Move into recent destinations / remove the selected recent folder in Copy/Move |
+| `Alt + B` | Browse for a destination folder in Copy/Move |
 | `F1` | Close Keyboard Shortcuts |
 | `Esc` | Close or cancel a dialog that defines a cancel action |
 

@@ -1,6 +1,7 @@
 VibeSee - Changelog
 
 Version 1.2.0 (in development)
+- Added Copy to Folder (Alt+C) and Move to Folder (Alt+M) for single and multi-selection Browser items and the current Viewer image, with keyboard-first recent destination history and safe conflict handling.
 - Added a keyboard-first Keyboard Shortcuts dialog in the browser and viewer, available from F1 and Help, with content audited from the implemented handlers and controls.
 - Added consistent zero-click Up/Down, PageUp/PageDown, and Home/End keyboard scrolling across all Help and Properties scrollable content, without interfering with editable inputs or timestamp controls.
 - Added an EXIF & Metadata tab to Properties with camera, exposure, image/color, date, GPS coordinate and map-link, description, credits, and Copy All support.
