@@ -1,0 +1,313 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <SolidColorBrush x:Key="ToolbarBlue" Color="#0089D6" />
+    <SolidColorBrush x:Key="ToolbarGreen" Color="#28A745" />
+    <SolidColorBrush x:Key="ToolbarYellow" Color="#F4C542" />
+    <SolidColorBrush x:Key="ToolbarRed" Color="#D93025" />
+    <SolidColorBrush x:Key="ToolbarInk" Color="#30343B" />
+    <SolidColorBrush x:Key="ToolbarPaper" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ToolbarCanvasBrush" Color="#00FFFFFF" />
+
+    <Style x:Key="ToolbarIconImageStyle" TargetType="{x:Type Image}">
+        <Setter Property="Width" Value="16" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="Stretch" Value="Uniform" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+    </Style>
+
+    <!-- The bitmap atlas has recognizable toolbar symbols, but SPEC.md does not establish
+         resource-index-to-command mappings. These keys name the visible action semantics. -->
+    <DrawingImage x:Key="IconPrevious">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarInk}" Geometry="M2,2 H14 V14 H2 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarPaper}" Geometry="M3,3 H13 V13 H3 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarBlue}" Geometry="M9,4 L4,8 L9,12 V10 H12 V6 H9 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconNext">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarInk}" Geometry="M2,2 H14 V14 H2 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarPaper}" Geometry="M3,3 H13 V13 H3 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarBlue}" Geometry="M7,4 L12,8 L7,12 V10 H4 V6 H7 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconZoomIn">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarGreen}" Geometry="M7,1 A6,6 0 1 0 7,13 A6,6 0 1 0 7,1 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarPaper}" Geometry="M7,3 A4,4 0 1 0 7,11 A4,4 0 1 0 7,3 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarGreen}" Geometry="M11,10 L15,14 L14,15 L10,11 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarGreen}" Geometry="M6,5 H8 V6 H9 V8 H8 V9 H6 V8 H5 V6 H6 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconZoomOut">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarGreen}" Geometry="M7,1 A6,6 0 1 0 7,13 A6,6 0 1 0 7,1 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarPaper}" Geometry="M7,3 A4,4 0 1 0 7,11 A4,4 0 1 0 7,3 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarGreen}" Geometry="M11,10 L15,14 L14,15 L10,11 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarGreen}" Geometry="M5,6 H9 V8 H5 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconFitToWindow">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarBlue}" Geometry="M1,6 V1 H6 V3 H3 V6 Z M10,1 H15 V6 H13 V3 H10 Z M1,10 H3 V13 H6 V15 H1 Z M13,10 H15 V15 H10 V13 H13 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarGreen}" Geometry="M5,5 H11 V11 H5 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarYellow}" Geometry="M6,9 L8,6 L10,9 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconActualSize">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarInk}" Geometry="M2,4 L4,2 H6 V13 H4 V5 L2,7 Z M10,4 L12,2 H14 V13 H12 V5 L10,7 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarBlue}" Geometry="M7,5 H9 V7 H7 Z M7,9 H9 V11 H7 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconRotateLeft">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarGreen}" Geometry="M4,5 L1,5 L5,1 L9,5 L6,5 C9,4 12,6 12,9 C12,12 10,14 7,14 H5 V12 H7 C9,12 10,11 10,9 C10,7 8,6 6,7 L8,9 H3 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarBlue}" Geometry="M5,7 H8 V10 H5 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconRotateRight">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarGreen}" Geometry="M12,5 L15,5 L11,1 L7,5 L10,5 C7,4 4,6 4,9 C4,12 6,14 9,14 H11 V12 H9 C7,12 6,11 6,9 C6,7 8,6 10,7 L8,9 H13 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarBlue}" Geometry="M8,7 H11 V10 H8 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconDelete">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarInk}" Geometry="M4,4 H12 L11,14 H5 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarRed}" Geometry="M3,3 H13 V5 H3 Z M6,1 H10 L11,3 H5 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarPaper}" Geometry="M6,6 H7 V12 H6 Z M9,6 H10 V12 H9 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconFullscreen">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarBlue}" Geometry="M1,6 V1 H6 V3 H3 V6 Z M10,1 H15 V6 H13 V3 H10 Z M1,10 H3 V13 H6 V15 H1 Z M13,10 H15 V15 H10 V13 H13 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconOpenFolder">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarInk}" Geometry="M1,4 H7 L9,6 H15 V13 H1 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarYellow}" Geometry="M2,5 H7 L9,7 H14 L12,12 H2 Z" />
+                <GeometryDrawing Brush="#FFE277" Geometry="M2,5 H7 L8,6 H3 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconFavorites">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarInk}" Geometry="M1,5 H6 L8,7 H15 V13 H1 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarYellow}" Geometry="M2,6 H6 L8,8 H14 L12,12 H2 Z" />
+                <GeometryDrawing Brush="#FFF5C2" Geometry="M10,1 L11,4 H14 L12,6 L13,9 L10,7 L7,9 L8,6 L6,4 H9 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconPrint">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarInk}" Geometry="M4,1 H12 V5 H14 V12 H12 V15 H4 V12 H2 V5 H4 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarPaper}" Geometry="M5,2 H11 V5 H5 Z M5,10 H11 V14 H5 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarBlue}" Geometry="M4,7 H5 V8 H4 Z M7,11 H10 V12 H7 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconCopy">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarBlue}" Geometry="M2,1 H10 L14,5 V14 H2 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarPaper}" Geometry="M4,3 H9 V6 H12 V12 H4 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarInk}" Geometry="M5,8 H11 V9 H5 Z M5,10 H11 V11 H5 Z M8,1 V5 H12 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconCopyTo">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarBlue}" Geometry="M1,1 H9 L12,4 V12 H1 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarPaper}" Geometry="M3,3 H8 V5 H10 V10 H3 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarInk}" Geometry="M4,7 H9 V8 H4 Z M4,9 H8 V10 H4 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarGreen}" Geometry="M8,12 H12 V11 L15,13 L12,15 V14 H8 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconCut">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarInk}" Geometry="M3,2 H5 L13,10 V12 H11 L3,4 Z M12,2 H14 V4 L5,13 H3 V11 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarBlue}" Geometry="M3,11 A2,2 0 1 0 3,15 A2,2 0 1 0 3,11 Z M13,11 A2,2 0 1 0 13,15 A2,2 0 1 0 13,11 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarPaper}" Geometry="M3,12 A1,1 0 1 0 3,14 A1,1 0 1 0 3,12 Z M13,12 A1,1 0 1 0 13,14 A1,1 0 1 0 13,12 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconPaste">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarBlue}" Geometry="M4,3 H6 V1 H10 V3 H12 V15 H4 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarPaper}" Geometry="M6,4 H10 V5 H11 V13 H5 V5 H6 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarInk}" Geometry="M7,2 H9 V4 H7 Z M6,7 H10 V8 H6 Z M6,9 H10 V10 H6 Z M6,11 H9 V12 H6 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconMoveTo">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarInk}" Geometry="M1,4 H7 L9,6 H15 V14 H1 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarYellow}" Geometry="M2,5 H7 L9,7 H14 V12 H2 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarBlue}" Geometry="M4,9 H10 V8 L13,10 L10,12 V11 H4 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconRename">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarInk}" Geometry="M2,11 L10,3 L13,6 L5,14 L2,15 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarYellow}" Geometry="M3,11 L10,4 L12,6 L5,13 L3,14 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarBlue}" Geometry="M10,2 L12,0 L15,3 L13,5 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconSelectAll">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarBlue}" Geometry="M1,1 H5 V3 H3 V5 H1 Z M11,1 H15 V5 H13 V3 H11 Z M1,11 H3 V13 H5 V15 H1 Z M13,11 H15 V15 H11 V13 H13 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarInk}" Geometry="M5,6 H11 V7 H5 Z M5,9 H11 V10 H5 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconSearch">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarBlue}" Geometry="M6,1 A5,5 0 1 0 6,11 A5,5 0 1 0 6,1 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarPaper}" Geometry="M6,3 A3,3 0 1 0 6,9 A3,3 0 1 0 6,3 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarInk}" Geometry="M9,9 L15,15 L13,16 L8,11 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconDetails">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarBlue}" Geometry="M1,2 H4 V4 H1 Z M6,2 H15 V4 H6 Z M1,7 H4 V9 H1 Z M6,7 H15 V9 H6 Z M1,12 H4 V14 H1 Z M6,12 H15 V14 H6 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconThumbnails">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarInk}" Geometry="M1,1 H7 V7 H1 Z M9,1 H15 V7 H9 Z M1,9 H7 V15 H1 Z M9,9 H15 V15 H9 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarYellow}" Geometry="M2,2 H6 V4 L4,3 L2,5 Z M10,2 H14 V4 L12,3 L10,5 Z M2,10 H6 V12 L4,11 L2,13 Z M10,10 H14 V12 L12,11 L10,13 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconHelp">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarYellow}" Geometry="M8,1 A6,6 0 1 0 8,13 A6,6 0 1 0 8,1 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarInk}" Geometry="M6,5 C6,3 10,3 10,5 C10,7 8,7 8,9 H7 C7,6 9,6 9,5 C9,4 7,4 7,5 Z M7,10 H9 V12 H7 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconSave">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarBlue}" Geometry="M2,1 H12 L15,4 V15 H2 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarPaper}" Geometry="M4,2 H10 V6 H4 Z M5,9 H12 V14 H5 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarInk}" Geometry="M6,10 H11 V11 H6 Z M6,12 H11 V13 H6 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconReload">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarGreen}" Geometry="M12,4 V1 L16,5 L12,9 V6 C9,4 5,5 4,8 C3,10 4,12 6,13 L5,15 C2,14 1,11 1,8 C2,3 8,1 12,4 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarBlue}" Geometry="M7,6 H10 V9 H7 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+    <DrawingImage x:Key="IconPreview">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarBlue}" Geometry="M1,8 C3,4 6,2 8,2 C10,2 13,4 15,8 C13,12 10,14 8,14 C6,14 3,12 1,8 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarPaper}" Geometry="M3,8 C4,5 6,4 8,4 C10,4 12,5 13,8 C12,11 10,12 8,12 C6,12 4,11 3,8 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarGreen}" Geometry="M8,5 A3,3 0 1 0 8,11 A3,3 0 1 0 8,5 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarInk}" Geometry="M8,6 A2,2 0 1 0 8,10 A2,2 0 1 0 8,6 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+</ResourceDictionary>

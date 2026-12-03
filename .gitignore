@@ -1,0 +1,17 @@
+# Build results
+bin/
+obj/
+publish*/
+installer-output/
+
+# Signing certificates
+*.pfx
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# Operating system
+.DS_Store
+Thumbs.db

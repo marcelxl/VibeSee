@@ -1,0 +1,100 @@
+<Window x:Class="VibeSee.ViewerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="VibeSee Viewer"
+        Width="1000"
+        Height="700"
+        MinWidth="400"
+        MinHeight="300"
+        Background="Black"
+        Icon="pack://application:,,,/Assets/OriginalResources/group_icon_APPLICATIONICON_lang_0409.ico"
+        WindowStartupLocation="CenterScreen"
+        PreviewKeyDown="ViewerWindow_PreviewKeyDown"
+        Closed="ViewerWindow_Closed">
+    <Grid x:Name="RootGrid" Background="Black" ClipToBounds="True">
+        <Grid.RowDefinitions>
+            <RowDefinition x:Name="ToolbarRow" Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition x:Name="StatusRow" Height="Auto" />
+        </Grid.RowDefinitions>
+        <ToolBar Grid.Row="0" x:Name="ViewerToolbar">
+            <Button ToolTip="Previous image" Click="Previous_Click">
+                <Image Source="{StaticResource IconPrevious}" Style="{StaticResource ToolbarIconImageStyle}" />
+            </Button>
+            <Button ToolTip="Next image" Click="Next_Click">
+                <Image Source="{StaticResource IconNext}" Style="{StaticResource ToolbarIconImageStyle}" />
+            </Button>
+            <Separator />
+            <Button ToolTip="Zoom in" Click="ZoomIn_Click">
+                <Image Source="{StaticResource IconZoomIn}" Style="{StaticResource ToolbarIconImageStyle}" />
+            </Button>
+            <Button ToolTip="Zoom out" Click="ZoomOut_Click">
+                <Image Source="{StaticResource IconZoomOut}" Style="{StaticResource ToolbarIconImageStyle}" />
+            </Button>
+            <Button ToolTip="Fit to window" Click="Fit_Click">
+                <Image Source="{StaticResource IconFitToWindow}" Style="{StaticResource ToolbarIconImageStyle}" />
+            </Button>
+            <Button ToolTip="Actual size" Click="ActualSize_Click">
+                <Image Source="{StaticResource IconActualSize}" Style="{StaticResource ToolbarIconImageStyle}" />
+            </Button>
+            <Separator />
+            <Button ToolTip="Rotate left" Click="RotateLeft_Click">
+                <Image Source="{StaticResource IconRotateLeft}" Style="{StaticResource ToolbarIconImageStyle}" />
+            </Button>
+            <Button ToolTip="Rotate right" Click="RotateRight_Click">
+                <Image Source="{StaticResource IconRotateRight}" Style="{StaticResource ToolbarIconImageStyle}" />
+            </Button>
+            <Separator />
+            <Button ToolTip="Fullscreen" Click="Fullscreen_Click">
+                <Image Source="{StaticResource IconFullscreen}" Style="{StaticResource ToolbarIconImageStyle}" />
+            </Button>
+        </ToolBar>
+        <ScrollViewer x:Name="ImageScrollViewer"
+                      Grid.Row="1"
+                      HorizontalScrollBarVisibility="Hidden"
+                      VerticalScrollBarVisibility="Hidden"
+                      CanContentScroll="False"
+                      PreviewMouseWheel="ImageViewport_PreviewMouseWheel"
+                      SizeChanged="ImageScrollViewer_SizeChanged"
+                      Background="#FF000000">
+            <Grid x:Name="ImageViewport"
+                  Background="#FF000000"
+                  ClipToBounds="True"
+                  MouseLeftButtonDown="ImageViewport_MouseLeftButtonDown"
+                  MouseLeftButtonUp="ImageViewport_MouseLeftButtonUp"
+                  MouseMove="ImageViewport_MouseMove"
+                  MouseDown="ImageViewport_MouseDown">
+                <Image x:Name="ViewerImage"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       Stretch="Uniform"
+                       RenderTransformOrigin="0.5,0.5"
+                       RenderOptions.BitmapScalingMode="HighQuality">
+                    <Image.LayoutTransform>
+                        <RotateTransform x:Name="ImageRotation" />
+                    </Image.LayoutTransform>
+                    <Image.RenderTransform>
+                        <TranslateTransform x:Name="ImageTranslation" />
+                    </Image.RenderTransform>
+                </Image>
+                <TextBlock x:Name="ViewerMessage"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Foreground="White"
+                           TextWrapping="Wrap"
+                           Margin="24" />
+            </Grid>
+        </ScrollViewer>
+        <StatusBar Grid.Row="2" x:Name="ViewerStatusBar">
+            <StatusBarItem><TextBlock x:Name="ViewerFileName" /></StatusBarItem>
+            <Separator />
+            <StatusBarItem><TextBlock x:Name="ViewerPosition" /></StatusBarItem>
+            <Separator />
+            <StatusBarItem><TextBlock x:Name="ViewerResolution" /></StatusBarItem>
+            <Separator />
+            <StatusBarItem><TextBlock x:Name="ViewerDepth" /></StatusBarItem>
+            <Separator />
+            <StatusBarItem><TextBlock x:Name="ViewerZoom" /></StatusBarItem>
+        </StatusBar>
+    </Grid>
+</Window>
