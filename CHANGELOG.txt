@@ -1,6 +1,10 @@
 VibeSee - Changelog
 
 Version 1.2.0 (in development)
+- Added Copy Image to clipboard for full-resolution image pixels with browser and viewer integration.
+- Added classic ACDSee Option B shortcuts: Ctrl+Shift+C copies pixels in the browser, Ctrl+C copies pixels in the viewer, and Ctrl+Shift+C copies the current image file in the viewer.
+- Added Copy Image toolbar buttons and menu items with disabled states for unavailable selections and active slideshows.
+- Added brief status bar feedback for successful image and file copies and clean English clipboard error messages.
 - Added native Windows shell icons to the folder tree for Computer, drives, network shares, and folders.
 - Added confirmed permanent deletion with Shift+Delete in the browser and image viewer.
 - Added Alt+Enter in the file browser to toggle between Maximize and Restore.

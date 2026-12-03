@@ -193,6 +193,20 @@
         </DrawingImage.Drawing>
     </DrawingImage>
 
+    <DrawingImage x:Key="IconCopyImage">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarInk}" Geometry="M1,2 H13 V12 H1 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarPaper}" Geometry="M2,3 H12 V11 H2 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarBlue}" Geometry="M2,8 L5,5 L8,8 L10,6 L12,9 V11 H2 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarGreen}" Geometry="M9,4 A1.5,1.5 0 1 1 9,7 A1.5,1.5 0 1 1 9,4 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarInk}" Geometry="M5,11 H14 V14 H5 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarPaper}" Geometry="M6,12 H13 V13 H6 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
     <DrawingImage x:Key="IconCut">
         <DrawingImage.Drawing>
             <DrawingGroup>

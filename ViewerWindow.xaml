@@ -29,6 +29,16 @@
                           ToolTip="Rename the current image (F2)"
                           Click="RenameImage_Click"
                           IsEnabled="False" />
+                <MenuItem x:Name="CopyImageMenuItem"
+                          Header="Copy _Image"
+                          InputGestureText="Ctrl+C"
+                          Click="CopyImage_Click"
+                          IsEnabled="False" />
+                <MenuItem x:Name="CopyFileMenuItem"
+                          Header="Copy _File"
+                          InputGestureText="Ctrl+Shift+C"
+                          Click="CopyFile_Click"
+                          IsEnabled="False" />
             </MenuItem>
             <MenuItem Header="_Image">
                 <MenuItem Header="_Delete Image..."
@@ -86,6 +96,23 @@
                     IsEnabled="False">
                 <Image Source="{StaticResource IconSlideshow}" Style="{StaticResource ToolbarIconImageStyle}" />
             </Button>
+            <Button x:Name="CopyImageButton"
+                    ToolTip="Copy Image to Clipboard (Ctrl+C)"
+                    Click="CopyImage_Click"
+                    IsEnabled="False">
+                <Image Source="{StaticResource IconCopyImage}">
+                    <Image.Style>
+                        <Style TargetType="{x:Type Image}" BasedOn="{StaticResource ToolbarIconImageStyle}">
+                            <Setter Property="Opacity" Value="1.0" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsEnabled, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" Value="False">
+                                    <Setter Property="Opacity" Value="0.32" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Image.Style>
+                </Image>
+            </Button>
             <Separator />
             <Button x:Name="RotateLeftButton" ToolTip="Rotate left (Ctrl+Shift+Left)" Click="RotateLeft_Click">
                 <Image Source="{StaticResource IconRotateLeft}">
@@ -130,6 +157,15 @@
               MouseLeftButtonUp="ImageViewport_MouseLeftButtonUp"
               MouseMove="ImageViewport_MouseMove"
               MouseDown="ImageViewport_MouseDown">
+            <Grid.ContextMenu>
+                <ContextMenu>
+                    <MenuItem x:Name="CopyImageContextMenuItem"
+                              Header="Copy Image"
+                              InputGestureText="Ctrl+C"
+                              Click="CopyImage_Click"
+                              IsEnabled="False" />
+                </ContextMenu>
+            </Grid.ContextMenu>
             <Canvas x:Name="ImageCanvas"
                     Background="Transparent"
                     ClipToBounds="False">

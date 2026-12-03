@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -32,6 +33,7 @@ public partial class MainWindow : Window
     private readonly ListCollectionView _browserView;
     private readonly DispatcherTimer _folderRefreshDebounceTimer;
     private readonly DispatcherTimer _typeAheadResetTimer;
+    private readonly DispatcherTimer _statusResetTimer;
     private readonly string? _startPath;
     private readonly bool _startFullscreen;
     private FileSystemWatcher? _folderWatcher;
@@ -53,6 +55,7 @@ public partial class MainWindow : Window
     private bool _isClosing;
     private string _sortProperty = nameof(BrowserEntry.Name);
     private ListSortDirection _sortDirection = ListSortDirection.Ascending;
+    private string _statusBeforeTransient = "Ready";
 
     public MainWindow(string? startPath = null, bool startFullscreen = false)
     {
@@ -78,6 +81,11 @@ public partial class MainWindow : Window
             _typeAheadResetTimer.Stop();
             _typeAheadBuffer = string.Empty;
         };
+        _statusResetTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(2500)
+        };
+        _statusResetTimer.Tick += StatusResetTimer_Tick;
         DetailsList.ItemsSource = _browserView;
         ThumbnailList.ItemsSource = _browserView;
         FolderTree.ItemsSource = _folderTreeNodes;
@@ -1395,6 +1403,14 @@ public partial class MainWindow : Window
 
         if ((Keyboard.Modifiers & ModifierKeys.Control) != 0)
         {
+            if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) &&
+                e.Key == Key.C)
+            {
+                CopyImage_Click(sender, e);
+                e.Handled = true;
+                return;
+            }
+
             if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0 &&
                 e.Key is Key.Left or Key.Right &&
                 CanRotateSelectedImage())
@@ -2174,6 +2190,35 @@ public partial class MainWindow : Window
     private void Copy_Click(object sender, RoutedEventArgs e) =>
         PutSelectedFilesOnClipboard(DragDropEffects.Copy);
 
+    private async void CopyImage_Click(object sender, RoutedEventArgs e)
+    {
+        var selected = GetSelectedEntries();
+        if (_isComputerView || selected.Count != 1 ||
+            selected[0].Kind != BrowserEntryKind.Image)
+        {
+            return;
+        }
+
+        var entry = selected[0].Image;
+        if (entry is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var image = await _imageCache.GetImageAsync(entry, CancellationToken.None);
+            ImageClipboardService.CopyImage(image);
+            ShowTransientStatus("Image copied to clipboard");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or InvalidOperationException or
+                                           COMException or NotSupportedException)
+        {
+            ShowTransientStatus($"Could not copy image: {exception.Message}");
+        }
+    }
+
     private void Cut_Click(object sender, RoutedEventArgs e) =>
         PutSelectedFilesOnClipboard(DragDropEffects.Move);
 
@@ -2191,11 +2236,7 @@ public partial class MainWindow : Window
         }
 
         var files = selected.Select(entry => entry.FullPath).ToArray();
-        var dataObject = new DataObject();
-        dataObject.SetData(DataFormats.FileDrop, files);
-        dataObject.SetData("Preferred DropEffect",
-            new MemoryStream(BitConverter.GetBytes((int)preferredDropEffect)));
-        Clipboard.SetDataObject(dataObject, true);
+        ImageClipboardService.CopyFiles(files, preferredDropEffect);
         var cut = preferredDropEffect == DragDropEffects.Move;
         SetStatusMessage(cut ? $"{selected.Count} item(s) cut" : $"{selected.Count} item(s) copied");
     }
@@ -2543,12 +2584,20 @@ public partial class MainWindow : Window
         var selected = GetSelectedEntries();
         var hasMutableSelection = !_isComputerView &&
                                   selected.Any(entry => !entry.IsParentDirectory && !entry.IsDrive);
+        var canCopyImage = !_isComputerView &&
+                           selected.Count == 1 &&
+                           selected[0].Kind == BrowserEntryKind.Image &&
+                           selected[0].Image is not null;
         RenameMenuItem.IsEnabled = !_isComputerView && selected.Count == 1 &&
                                    !selected[0].IsParentDirectory && !selected[0].IsDrive;
         DeleteMenuItem.IsEnabled = hasMutableSelection;
         DeletePermanentlyMenuItem.IsEnabled = hasMutableSelection;
         DeleteButton.IsEnabled = hasMutableSelection;
         CopyMenuItem.IsEnabled = hasMutableSelection;
+        CopyImageMenuItem.IsEnabled = canCopyImage;
+        CopyImageButton.IsEnabled = canCopyImage;
+        CopyImageContextMenuItem.IsEnabled = canCopyImage;
+        CopyImageThumbnailContextMenuItem.IsEnabled = canCopyImage;
         CutMenuItem.IsEnabled = hasMutableSelection;
         PasteMenuItem.IsEnabled = !_isComputerView && _currentDirectory is not null;
         UpButton.IsEnabled = !_isComputerView && _currentDirectory is not null;
@@ -2733,7 +2782,29 @@ public partial class MainWindow : Window
         dialog.ShowDialog();
     }
 
-    private void SetStatusMessage(string message) => StatusMessage.Text = message;
+    private void SetStatusMessage(string message)
+    {
+        _statusResetTimer.Stop();
+        StatusMessage.Text = message;
+    }
+
+    private void ShowTransientStatus(string message)
+    {
+        if (!_statusResetTimer.IsEnabled)
+        {
+            _statusBeforeTransient = StatusMessage.Text;
+        }
+
+        _statusResetTimer.Stop();
+        StatusMessage.Text = message;
+        _statusResetTimer.Start();
+    }
+
+    private void StatusResetTimer_Tick(object? sender, EventArgs e)
+    {
+        _statusResetTimer.Stop();
+        StatusMessage.Text = _statusBeforeTransient;
+    }
 
     private void ShowError(string title, Exception exception) =>
         MessageBox.Show(this, exception.Message, title, MessageBoxButton.OK, MessageBoxImage.Error);
@@ -2745,6 +2816,7 @@ public partial class MainWindow : Window
         Interlocked.Increment(ref _folderTreeVersion);
         DisposeFolderWatcher();
         _typeAheadResetTimer.Stop();
+        _statusResetTimer.Stop();
         CancelThumbnailLoad();
         var folderLoadCancellation = _folderLoadCancellation;
         _folderLoadCancellation = null;

@@ -3,10 +3,12 @@ using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Security;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media.Animation;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.VisualBasic.FileIO;
@@ -25,6 +27,7 @@ public partial class ViewerWindow : Window
     private readonly DispatcherTimer _slideshowTimer;
     private readonly DispatcherTimer _cursorTimer;
     private readonly DispatcherTimer _overlayTimer;
+    private readonly DispatcherTimer _statusResetTimer;
     private readonly bool _startSlideshow;
     private readonly List<int> _slideshowOrder = [];
     private CancellationTokenSource? _loadCancellation;
@@ -55,6 +58,7 @@ public partial class ViewerWindow : Window
     private WindowStyle _windowStyleBeforeFullscreen;
     private WindowState _windowStateBeforeFullscreen;
     private bool _topmostBeforeFullscreen;
+    private string _statusBeforeTransient = "—";
 
     public ViewerWindow(
         IReadOnlyList<ImageEntry> images,
@@ -78,6 +82,8 @@ public partial class ViewerWindow : Window
         _cursorTimer.Tick += CursorTimer_Tick;
         _overlayTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1250) };
         _overlayTimer.Tick += OverlayTimer_Tick;
+        _statusResetTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2500) };
+        _statusResetTimer.Tick += StatusResetTimer_Tick;
         _cache.BackgroundDecodeFailed += Cache_BackgroundDecodeFailed;
         Loaded += ViewerWindow_Loaded;
         StateChanged += ViewerWindow_StateChanged;
@@ -102,6 +108,7 @@ public partial class ViewerWindow : Window
 
     private async Task LoadCurrentImageAsync()
     {
+        _statusResetTimer.Stop();
         if (_images.Count == 0)
         {
             ClearImageStatus();
@@ -504,6 +511,29 @@ public partial class ViewerWindow : Window
 
     private async void ViewerWindow_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (Keyboard.FocusedElement is TextBox)
+        {
+            return;
+        }
+
+        if ((Keyboard.Modifiers & ModifierKeys.Control) != 0)
+        {
+            if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) &&
+                e.Key == Key.C)
+            {
+                CopyFile_Click(sender, e);
+                e.Handled = true;
+                return;
+            }
+
+            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.C)
+            {
+                CopyImage_Click(sender, e);
+                e.Handled = true;
+                return;
+            }
+        }
+
         if (e.Key == Key.F2)
         {
             if (!_slideshowActive)
@@ -1273,11 +1303,41 @@ public partial class ViewerWindow : Window
         SlideshowStatusOverlay.BeginAnimation(UIElement.OpacityProperty, animation);
     }
 
+    private void ShowTransientStatus(string message)
+    {
+        if (!_statusResetTimer.IsEnabled)
+        {
+            _statusBeforeTransient = ViewerLoadTime.Text;
+        }
+
+        _statusResetTimer.Stop();
+        ViewerLoadTime.Text = message;
+        _statusResetTimer.Start();
+    }
+
+    private void StatusResetTimer_Tick(object? sender, EventArgs e)
+    {
+        _statusResetTimer.Stop();
+        ViewerLoadTime.Text = _statusBeforeTransient;
+    }
+
     private void UpdateSlideshowCommands()
     {
         var enabled = _images.Count >= 2;
         SlideshowButton.IsEnabled = enabled;
         SlideshowMenuItem.IsEnabled = enabled;
+        var canCopyImage = _images.Count > 0 &&
+                           !_slideshowActive &&
+                           !_navigationPending &&
+                           !_isSavingRotation &&
+                           !string.IsNullOrEmpty(CurrentPath);
+        CopyImageButton.IsEnabled = canCopyImage;
+        CopyImageMenuItem.IsEnabled = canCopyImage;
+        CopyImageContextMenuItem.IsEnabled = canCopyImage;
+        CopyFileMenuItem.IsEnabled = _images.Count > 0 &&
+                                     !string.IsNullOrEmpty(CurrentPath) &&
+                                     !_navigationPending &&
+                                     !_isSavingRotation;
         DeleteImageMenuItem.IsEnabled = _images.Count > 0 && !_navigationPending && !_isSavingRotation;
         DeleteImagePermanentlyMenuItem.IsEnabled = _images.Count > 0 && !_slideshowActive &&
                                                    !_navigationPending && !_isSavingRotation;
@@ -1287,6 +1347,63 @@ public partial class ViewerWindow : Window
 
     private async void RenameImage_Click(object sender, RoutedEventArgs e) =>
         await RenameCurrentImageAsync();
+
+    private async void CopyImage_Click(object sender, RoutedEventArgs e)
+    {
+        if (_slideshowActive || _images.Count == 0 ||
+            _navigationPending || _isSavingRotation ||
+            string.IsNullOrEmpty(CurrentPath))
+        {
+            return;
+        }
+
+        try
+        {
+            var entry = _images[_index];
+            var image = await _cache.GetImageAsync(entry, CancellationToken.None);
+            if (!entry.FullPath.Equals(CurrentPath, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            if (_rotation != 0)
+            {
+                var transformed = new TransformedBitmap(image, new RotateTransform(_rotation));
+                transformed.Freeze();
+                image = transformed;
+            }
+
+            ImageClipboardService.CopyImage(image);
+            ShowTransientStatus("Image copied to clipboard");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or InvalidOperationException or
+                                           COMException or NotSupportedException)
+        {
+            ShowTransientStatus($"Could not copy image: {exception.Message}");
+        }
+    }
+
+    private void CopyFile_Click(object sender, RoutedEventArgs e)
+    {
+        if (_images.Count == 0 || _navigationPending || _isSavingRotation ||
+            string.IsNullOrEmpty(CurrentPath))
+        {
+            return;
+        }
+
+        try
+        {
+            ImageClipboardService.CopyFiles([CurrentPath], DragDropEffects.Copy);
+            ShowTransientStatus("File copied to clipboard");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or InvalidOperationException or
+                                           COMException or NotSupportedException)
+        {
+            ShowTransientStatus($"Could not copy file: {exception.Message}");
+        }
+    }
 
     private void Slideshow_Click(object sender, RoutedEventArgs e)
     {
@@ -1352,6 +1469,7 @@ public partial class ViewerWindow : Window
         _slideshowTimer.Stop();
         _cursorTimer.Stop();
         _overlayTimer.Stop();
+        _statusResetTimer.Stop();
         RestoreCursor();
         _loadGeneration++;
         _loadCancellation?.Cancel();
