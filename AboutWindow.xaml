@@ -7,7 +7,7 @@
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
         SizeToContent="WidthAndHeight"
-        Icon="pack://application:,,,/Assets/OriginalResources/group_icon_APPLICATIONICON_lang_0409.ico">
+        Icon="pack://application:,,,/Assets/VibeSee.ico">
     <Grid Margin="24" MinWidth="300">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -19,7 +19,7 @@
                Width="64"
                Height="64"
                HorizontalAlignment="Left"
-               Source="pack://application:,,,/Assets/OriginalResources/group_icon_APPLICATIONICON_lang_0409.ico"
+               Source="pack://application:,,,/Assets/VibeSeeLogo.png"
                Stretch="Uniform"
                RenderOptions.BitmapScalingMode="HighQuality"
                SnapsToDevicePixels="True" />

@@ -6,7 +6,7 @@
         Height="780"
         MinWidth="760"
         MinHeight="480"
-        Icon="pack://application:,,,/Assets/OriginalResources/group_icon_APPLICATIONICON_lang_0409.ico"
+        Icon="pack://application:,,,/Assets/VibeSee.ico"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         Loaded="MainWindow_Loaded"
