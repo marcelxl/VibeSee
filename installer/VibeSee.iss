@@ -5,6 +5,7 @@ AppId={{A66D13B7-FB26-4D0A-B2B0-CB0C7BD614F4}
 AppName=VibeSee
 AppVersion={#AppVersion}
 AppPublisher=XL
+SetupIconFile=..\Assets\VibeSee.ico
 DefaultDirName={autopf}\VibeSee
 DefaultGroupName=VibeSee
 UninstallDisplayIcon={app}\VibeSee.exe

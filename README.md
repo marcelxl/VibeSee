@@ -1,100 +1,185 @@
-# 👁️ VibeSee
-
-> **Een liefdesbrief aan de gouden eeuw van razendsnelle 32-bit Windows-utilities — herbouwd vanaf de grond in native 64-bit .NET 10 WPF met behulp van Ghidra, MCP en AI-gedreven engineering.**
+<table>
+  <tr>
+    <td><img src="Assets/VibeSeeLogo.png" alt="VibeSee logo" width="96"></td>
+    <td>
+      <h1>VibeSee</h1>
+      <p><em>Fast, lightweight 64-bit image viewer for Windows 11</em></p>
+    </td>
+  </tr>
+</table>
 
 ![Platform](https://img.shields.io/badge/Platform-Windows%2011%20(x64)-0078D6?style=flat-square&logo=windows)
 ![Runtime](https://img.shields.io/badge/.NET-10.0%20WPF-512BD4?style=flat-square&logo=dotnet)
 ![Architecture](https://img.shields.io/badge/Database-Zero%20(Direct%20FS)-2EA44F?style=flat-square)
-![Version](https://img.shields.io/badge/Release-v1.0.0-orange?style=flat-square)
+![Version](https://img.shields.io/badge/Release-v1.1.0-orange?style=flat-square)
 
 ---
 
-## 📖 Het verhaal achter VibeSee
+## The story behind VibeSee
 
-Wie eind jaren '90 met digitale foto's, wallpapers of pixel-art werkte, herinnert zich waarschijnlijk **die ene legendarische 32-bit image viewer** uit het Windows 95/98-tijdperk. In een tijd waarin computers nog op enkele tientallen megabytes werkgeheugen draaiden, startte dat programma binnen een fractie van een seconde op, bladerde het zonder enige vertraging door honderden afbeeldingen en liet het je met één druk op de spatiebalk of een draai aan het muiswiel door complete mappen vliegen.
+Anyone who worked with digital photos, wallpapers, or pixel art in the late 1990s may remember a legendary 32-bit image viewer from the Windows 95/98 era. When computers had only a few dozen megabytes of memory, it started in a fraction of a second, browsed hundreds of images without delay, and moved through entire folders with a press of Space or a turn of the mouse wheel.
 
-Later werd die klassieke generatie viewers helaas steeds zwaarder: logge SQL-databases, verplichte cloud-koppelingen, trage indexeerders en een overdaad aan menu's namen de plaats in van pure snelheid en eenvoud.
+Over time, that generation of viewers grew heavier: cumbersome SQL databases, mandatory cloud connections, slow indexers, and crowded menus took the place of speed and simplicity.
 
-**VibeSee** brengt dat exacte gevoel terug naar **Windows 11 (x64)** — niet als een oppervlakkige kloon, maar als een technisch onderbouwde herrijzenis. Geen achtergrondservices, geen verborgen catalogusbestanden, geen telemetrie. Alleen jij, je bestandssysteem en pure snelheid.
-
----
-
-## 🔬 Van 32-bit Binary naar Moderne Architectuur: Het Proces
-
-VibeSee is niet gebouwd op basis van vage herinneringen, maar via een gestructureerd **reverse-engineering- en *vibe-coding*-traject** waarbij klassieke binair-analyse en moderne AI-agents samenkwamen.
-
-### Fase 1: Decompilatie & Gedragsanalyse met Ghidra
-Om te begrijpen *waarom* een laat-jaren-'90 image viewer zo direct en responsief aanvoelde, is een originele 32-bit Win32-executable uit die periode ontleed in **Ghidra**. In plaats van code klakkeloos over te nemen, lag de focus op het doorgronden van de onderliggende mechanica:
-* **De drie-panelen Browser-architectuur:** Hoe de mappenboom, de directe *Quick Preview* en de bestandslijst zonder blokkerende I/O met elkaar synchroniseren.
-* **De exacte keyboard- en muisflow:** Waarom toetsen zoals `Space`, `Backspace`, `Enter`, `Esc`, `+`, `-`, `*`, `/` en het muiswiel in de juiste volgorde aanvoelen als een verlengstuk van je hand.
-* **De schalingslogica (*Fit to Window*):** Een cruciaal detail uit die tijd: grote foto's worden netjes teruggeschaald naar het scherm, maar kleine iconen of pixel-art worden **nooit** onscherp opgeblazen boven 100% ware grootte.
-
-### Fase 2: GhidraMCP — De Brug tussen Disassembler en AI-Agent
-De echte versnelling kwam door **Ghidra** via het **Model Context Protocol (MCP)** rechtstreeks te koppelen aan een AI-agent in Visual Studio Code (`ghidra_mcp`).
-* De AI-agent kon zelfstandig functies, Win32-message loops, accelerator-tabellen en UI-command-ID's bevragen in de geopende Ghidra-sessie.
-* Alle inzichten werden eerst vastgelegd in een heldere, platformonafhankelijke functiespecificatie (`SPEC.md`). Pas toen het complete gedrag op papier stond, begon de bouw van de nieuwe codebase.
-
-### Fase 3: Extractie & Hertekening naar HiDPI-Vectoren
-Oude 16x16 toolbar-bitmaps en iconen uit 1998 zien er op moderne 4K-monitoren met 150% of 200% Windows-schaling al snel korrelig uit.
-* Met geautomatiseerde Python-scripts (`pefile` & `Pillow`) zijn de originele UI-iconen en toolbar-strips geanalyseerd om de visuele taal en kleurstelling nauwkeurig in kaart te brengen.
-* Vervolgens zijn alle werkbalkknoppen hertekend als haarscherpe **XAML-vectoriconen** (`DrawingImage` en `GeometryDrawing` in `Resources/ToolbarIcons.xaml`) met pixel-alignment, zodat elk icoon op zowel 100% als 200% DPI vlijmscherp rendert.
-
-### Fase 4: Moderne 64-bit .NET 10 WPF Engine
-Onder de klassieke motorkap draait een volledig moderne **64-bit .NET 10 WPF-engine** zonder legacy-ballast:
-* **Asynchrone WIC-decodering & Look-Ahead Cache:** Terwijl jij naar foto *N* kijkt, decodeert een thread-safe LRU-cache (`ImageCacheService`) op een achtergrond-thread alvast foto *N-1*, *N+1* en *N+2* met `BitmapCacheOption.OnLoad` en `.Freeze()`. Bladeren voelt daardoor instantaan.
-* **EXIF-oriëntatie & DPI-normalisatie:** Portretfoto's worden automatisch op basis van EXIF-metadata rechtgezet en afwijkende DPI-headers (zoals 72 of 300 DPI) worden genormaliseerd naar 96 DPI zodat foto's nooit onbedoeld verschuiven of worden afgesneden.
+**VibeSee** brings that responsive feel to **Windows 11 (x64)**—not as a superficial clone, but as a carefully engineered revival. No background services, hidden catalog files, or telemetry. Just you, your filesystem, and speed.
 
 ---
 
-## ✨ Belangrijkste Functies (v1.0.0)
+## From a 32-bit binary to a modern architecture
 
-* **Klassieke 3-Panelen Browser:** Mappenboom linksboven, directe *Quick Preview* linksonder en een razendsnelle bestandslijst / thumbnail-weergave rechts — zonder database of indexering.
-* **Borderless Fullscreen Viewer:** Schakel naadloos tussen Browser, Viewer en een diepzwarte (`#000000`) Fullscreen-modus.
-* **Zero-Latency Bladeren:** Razendsnel vooruit en achteruit dankzij multi-threaded look-ahead caching in RAM.
-* **Slimme Zoom & Rotatie:** *Fit to Window* zonder upscaling van kleine afbeeldingen, 1:1 ware grootte, traploos in-/uitzoomen en 90° rotatie links/rechts.
-* **Brede Formaatondersteuning:** Ondersteunt `.jpg`, `.jpeg`, `.png`, `.bmp`, `.gif`, `.tif`, `.tiff`, `.webp` en `.ico`.
-* **Standalone & Lichtgewicht:** Draait als zelfstandige 64-bit Windows-executable zonder externe afhankelijkheden.
+VibeSee was built through a structured **reverse-engineering and *vibe-coding* process**, combining classic binary analysis with modern AI agents.
+
+### Phase 1: Decompilation and behavior analysis with Ghidra
+
+To understand why a late-1990s image viewer felt so immediate and responsive, an original 32-bit Win32 executable from that era was analyzed in **Ghidra**. Rather than copying code, the work focused on understanding its underlying behavior:
+
+* **Three-panel Browser architecture:** How the folder tree, immediate *Quick Preview*, and file list stay in sync without blocking I/O.
+* **Keyboard and mouse behavior:** How keys such as `Space`, `Backspace`, `Enter`, `Esc`, `+`, `-`, `*`, `/`, and the mouse wheel make browsing feel natural.
+* **Fit-to-Window scaling:** Large photos are scaled down to fit, while small icons and pixel art are **never** blurred by being enlarged beyond their 100% native size.
+
+### Phase 2: GhidraMCP — connecting a disassembler to an AI agent
+
+The analysis accelerated when **Ghidra** was connected to an AI agent in Visual Studio Code (`ghidra_mcp`) through the **Model Context Protocol (MCP)**.
+
+* The agent could inspect functions, Win32 message loops, accelerator tables, and UI command IDs in the open Ghidra session.
+* Findings were first captured in a clear, platform-independent feature specification (`SPEC.md`). Implementation began only after the behavior had been documented.
+
+### Phase 3: Extracting and redrawing HiDPI vector assets
+
+Original 16×16 toolbar bitmaps and icons from 1998 can look pixelated on modern 4K monitors at 150% or 200% Windows scaling.
+
+* Automated Python scripts (`pefile` and `Pillow`) analyzed the original UI icons and toolbar strips to map their visual style and colors.
+* Toolbar buttons were then redrawn as crisp **XAML vector icons** (`DrawingImage` and `GeometryDrawing` in `Resources/ToolbarIcons.xaml`) with pixel alignment, so they render sharply at both 100% and 200% DPI.
+
+### Phase 4: A modern 64-bit .NET 10 WPF engine
+
+Under the classic exterior is a modern **64-bit .NET 10 WPF engine**, without legacy baggage:
+
+* **Asynchronous WIC decoding and look-ahead cache:** While you view image *N*, a thread-safe LRU cache (`ImageCacheService`) decodes images *N-1*, *N+1*, and *N+2* on a background thread, using `BitmapCacheOption.OnLoad` and `.Freeze()`. Browsing feels immediate.
+* **EXIF orientation and DPI normalization:** Portrait photos are automatically oriented using EXIF metadata. Unusual DPI headers, such as 72 or 300 DPI, are normalized to 96 DPI so images do not shift or get clipped unexpectedly.
 
 ---
 
-## ⌨️ Sneltoetsen & Bediening
+## Features
 
-| Toets / Muisactie | Actie |
+### Features in VibeSee 1.1.0
+
+* **Fullscreen slideshow:** Start with `F5` or `S`; configure the interval, loop, and shuffle options. Press `Space` to pause or resume. The cursor hides automatically during playback.
+* **Lossless JPEG EXIF rotation:** Save rotations while preserving metadata and file timestamps. Rotation is limited to JPEG files, and a save confirmation prompt lets you save or discard changes (`Esc` selects No).
+* **Smooth zoom and pan:** Canvas-based rendering prevents zoomed images from clipping at the viewport edges.
+* **Descriptive toolbar tooltips:** Hover over toolbar buttons to see their descriptions and keyboard shortcuts. Disabled rotation buttons are visibly muted.
+* **Automatic folder refresh:** A `FileSystemWatcher` refreshes the file list after cut or external move operations, so moved files disappear cleanly without preview errors.
+* **Correct copy and cut behavior:** Copy (`Ctrl+C`) leaves the original file in place; Cut (`Ctrl+X`) moves it.
+* **Reset rotation on navigation:** Moving to another image no longer carries over the previous image's rotation state.
+* **Updated branding and About dialog:** The stylized eye logo is used for the application, taskbar, installer, and About dialog. The redesigned About dialog shows runtime details and a clickable GitHub link.
+* **Version in the window title:** The main window displays the application version; the application and installer are versioned `1.1.0`.
+
+### Features in VibeSee 1.0.0
+
+* **Classic three-panel Browser:** Folder tree at the upper left, immediate *Quick Preview* at the lower left, and a fast file list or thumbnail view on the right, with no database or indexing.
+* **Borderless fullscreen Viewer:** Switch between the Browser, Viewer, and a deep-black (`#000000`) fullscreen mode.
+* **Look-ahead image cache:** Multithreaded caching of nearby images keeps browsing responsive.
+* **EXIF orientation and DPI normalization:** Automatically orient photos using EXIF metadata and normalize unusual DPI headers to 96 DPI.
+* **File operations:** Select, copy, cut, paste, rename, and move files to the Recycle Bin.
+* **Zoom and rotation:** Fit to Window without enlarging small images, view at 1:1 native size, zoom continuously, and rotate 90° left or right.
+* **Broad format support:** Supports `.jpg`, `.jpeg`, `.png`, `.bmp`, `.gif`, `.tif`, `.tiff`, `.webp`, and `.ico`.
+* **Standalone Windows application and installer:** A self-contained 64-bit Windows executable runs without an installed .NET runtime; the Windows installer supports optional file associations.
+
+See [CHANGELOG.txt](CHANGELOG.txt) for the full release history.
+
+---
+
+## Keyboard shortcuts and controls
+
+### Browser
+
+| Key or mouse action | Action |
 | :--- | :--- |
-| `Space` / `PageDown` / `Pijl rechts` / `Muiswiel omlaag` | Volgende afbeelding in de map |
-| `Backspace` / `PageUp` / `Pijl links` / `Muiswiel omhoog` | Vorige afbeelding in de map |
-| `Home` / `End` | Eerste / laatste afbeelding in de map |
-| `Enter` / `Dubbelklik` (in Browser) | Open geselecteerde afbeelding in de Viewer |
-| `Alt + Enter` / `Dubbelklik` (in Viewer) | Schakel tussen vensterweergave en borderless Fullscreen |
-| `Esc` / `Middelste muisknop` | Terug naar de Browser (of sluit Fullscreen) |
-| `+` / `-` / `Ctrl + Muiswiel` | In- en uitzoomen |
-| `*` / `/` | Wissel tussen *Fit to Window* en *1:1 Ware grootte* |
-| `F2` / `Delete` | Bestand hernoemen of verplaatsen naar de Prullenbak |
+| `Enter` / double-click | Open the selected image in the Viewer |
+| `Backspace` | Go up one folder |
+| `F2` / `Delete` | Rename the selected file / move it to the Recycle Bin |
+| `Ctrl + A` | Select all files |
+| `Ctrl + C` / `Ctrl + X` / `Ctrl + V` | Copy / cut / paste files |
+| `Ctrl + F` / `Alt + Enter` | Open the fullscreen Viewer |
+| `F5` / `S` | Start a slideshow |
+| `Ctrl + Shift + Left` / `Ctrl + Shift + Right` | Rotate the selected JPEG left / right |
+
+### Viewer
+
+| Key or mouse action | Action |
+| :--- | :--- |
+| `Space` / `PageDown` / `Right Arrow` / mouse wheel down | Next image |
+| `Backspace` / `PageUp` / `Left Arrow` / mouse wheel up | Previous image |
+| `Home` / `End` | First / last image |
+| `F5` / `S` | Start or stop the slideshow |
+| `Space` (during a slideshow) | Pause or resume |
+| `+` / `-` / `Ctrl + mouse wheel` | Zoom in / out |
+| `*` / `/` | Fit to Window / 1:1 native size |
+| `Ctrl + Shift + Left` / `Ctrl + Shift + Right` | Rotate a JPEG left / right |
+| `Ctrl + F` / `Alt + Enter` / `F11` | Toggle fullscreen |
+| `Esc` / middle mouse button | Return to the Browser or close fullscreen |
 
 ---
 
-## 🚀 Installatie & Gebruik
+## Installation and verification
 
-Je hebt geen .NET-runtime of extra software nodig om VibeSee te draaien:
+You do not need the .NET runtime or other additional software to run VibeSee:
 
-1. Ga naar de **[Releases](../../releases)** pagina van deze repository.
-2. Download **`VibeSee-Setup-1.0.0.exe`** (voor een volledige Windows-installatie inclusief optionele bestandsassociaties) of **`VibeSee-1.0.0-win-x64-portable.exe`** (direct starten zonder installatie).
-3. De releases zijn gesigneerd met een zelf-ondertekend certificaat. De SHA-256-controlegetallen staan op de [Releases-pagina](../../releases).
+1. Go to this repository's **[Releases](../../releases)** page.
+2. Download **`VibeSee-Setup-1.1.0.exe`** for a full Windows installation with optional file associations, or **`VibeSee-1.1.0-win-x64.zip`** for the portable version. Extract the ZIP and run `VibeSee.exe`.
+3. Download **`SHA256SUMS.txt`** from the same release to verify the artifact you selected.
+
+VibeSee is an independent open-source release without a commercially trusted code-signing certificate. Your browser may show a warning when downloading it, and Windows SmartScreen may show a warning the first time you run it. If you trust the release, select **More info** > **Run anyway**. If Windows blocks a downloaded file, right-click it in File Explorer, select **Properties**, then on the **General** tab select **Unblock** (if shown) and **Apply**. For a portable download, you can unblock the ZIP before extracting it.
+
+### SHA256 Checksum Verification
+
+Run this in PowerShell from the folder containing the downloaded ZIP and `SHA256SUMS.txt`:
+
+```powershell
+$artifact = '.\VibeSee-1.1.0-win-x64.zip'
+$artifactName = Split-Path -Leaf $artifact
+$checksumLine = Select-String -Path .\SHA256SUMS.txt -Pattern ([regex]::Escape($artifactName) + '$')
+if (-not $checksumLine) { throw 'Artifact not found in SHA256SUMS.txt.' }
+$expected = ($checksumLine.Line -split '\s+')[0]
+$actual = (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash
+if ($actual -ne $expected) { throw 'SHA-256 checksum mismatch.' }
+'Checksum verified.'
+```
+
+Change `$artifact` to the installer filename to verify the installer instead.
 
 ---
 
-## 🛠️ Zelf Bouwen & Release Pijplijn
+## Build and release
 
-Wil je zelf verder sleutelen aan VibeSee?
+To work on VibeSee, you will need:
 
-### Vereisten
 * Windows 11 (`x64`)
 * [.NET 10 SDK](https://dotnet.microsoft.com/)
-* [Inno Setup 6](https://jrsoftware.org/isinfo.php) *(alleen voor het genereren van de Windows-installer)*
+* [Inno Setup 6](https://jrsoftware.org/isinfo.php) (only to build the Windows installer)
 
-### Ontwikkelen & Runnen
+### Develop and run
+
 ```powershell
 git clone https://github.com/marcelxl/VibeSee.git
 cd VibeSee
 dotnet run
 ```
+
+### Package release artifacts
+
+Run the packaging script from the repository root. It creates a self-contained `win-x64` portable ZIP and `SHA256SUMS.txt` in `release/`. If Inno Setup 6 is installed, it also builds and includes the Windows installer.
+
+```powershell
+.\scripts\package-release.ps1
+```
+
+### Build a signed release
+
+Run the release script from PowerShell. It publishes the self-contained `win-x64` application, signs it, and builds and signs the installer:
+
+```powershell
+.\build-release.ps1
+```
+
+---

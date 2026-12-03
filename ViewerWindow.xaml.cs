@@ -1,7 +1,11 @@
+using System.ComponentModel;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using VibeSee.Models;
 using VibeSee.Services;
 
@@ -11,6 +15,11 @@ public partial class ViewerWindow : Window
 {
     private readonly IReadOnlyList<ImageEntry> _images;
     private readonly ImageCacheService _cache;
+    private readonly DispatcherTimer _slideshowTimer;
+    private readonly DispatcherTimer _cursorTimer;
+    private readonly DispatcherTimer _overlayTimer;
+    private readonly bool _startSlideshow;
+    private readonly List<int> _slideshowOrder = [];
     private CancellationTokenSource? _loadCancellation;
     private CancellationTokenSource? _prefetchCancellation;
     private int _index;
@@ -24,20 +33,45 @@ public partial class ViewerWindow : Window
     private Point _dragStart;
     private double _translationStartX;
     private double _translationStartY;
+    private string? _currentPath;
+    private bool _navigationPending;
+    private bool _closePromptActive;
+    private bool _allowClose;
+    private bool _isSavingRotation;
+    private bool _slideshowActive;
+    private bool _slideshowPaused;
+    private bool _slideshowEnteredFullscreen;
+    private bool _cursorHidden;
+    private bool _slideshowAdvancePending;
+    private int _slideshowOrderPosition;
+    private Cursor? _cursorBeforeSlideshow;
     private WindowStyle _windowStyleBeforeFullscreen;
     private WindowState _windowStateBeforeFullscreen;
     private bool _topmostBeforeFullscreen;
 
-    public ViewerWindow(IReadOnlyList<ImageEntry> images, int index, ImageCacheService cache, bool fullscreen)
+    public ViewerWindow(
+        IReadOnlyList<ImageEntry> images,
+        int index,
+        ImageCacheService cache,
+        bool fullscreen,
+        bool startSlideshow = false)
     {
         InitializeComponent();
         _images = images;
         _index = index;
         _cache = cache;
+        _startSlideshow = startSlideshow;
+        _slideshowTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(SlideshowOptions.Current.IntervalSeconds) };
+        _slideshowTimer.Tick += SlideshowTimer_Tick;
+        _cursorTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _cursorTimer.Tick += CursorTimer_Tick;
+        _overlayTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1250) };
+        _overlayTimer.Tick += OverlayTimer_Tick;
         _cache.BackgroundDecodeFailed += Cache_BackgroundDecodeFailed;
         Loaded += ViewerWindow_Loaded;
-        ImageViewport.SizeChanged += ImageViewport_SizeChanged;
         StateChanged += ViewerWindow_StateChanged;
+        UpdateRotationCommands(CurrentPath);
+        UpdateSlideshowCommands();
         if (fullscreen)
         {
             Loaded += (_, _) => SetFullscreen(true);
@@ -48,8 +82,11 @@ public partial class ViewerWindow : Window
 
     private async void ViewerWindow_Loaded(object sender, RoutedEventArgs e)
     {
-        UpdateImageViewportSize();
         await LoadCurrentImageAsync();
+        if (_startSlideshow)
+        {
+            StartSlideshow();
+        }
     }
 
     private async Task LoadCurrentImageAsync()
@@ -61,6 +98,16 @@ public partial class ViewerWindow : Window
         }
 
         var entry = _images[_index];
+        if (_currentPath is null || !_currentPath.Equals(entry.FullPath, StringComparison.OrdinalIgnoreCase))
+        {
+            _currentPath = entry.FullPath;
+            _rotation = 0;
+            ImageRotation.Angle = 0;
+            ImageTranslation.X = 0;
+            ImageTranslation.Y = 0;
+        }
+
+        UpdateRotationCommands(entry.FullPath);
         var generation = ++_loadGeneration;
         _loadCancellation?.Cancel();
         _loadCancellation?.Dispose();
@@ -89,9 +136,6 @@ public partial class ViewerWindow : Window
             ViewerMessage.Text = string.Empty;
             ImageTranslation.X = 0;
             ImageTranslation.Y = 0;
-            ImageScrollViewer.ScrollToHorizontalOffset(0);
-            ImageScrollViewer.ScrollToVerticalOffset(0);
-            UpdateImageViewportSize();
             if (_fitMode)
             {
                 ApplyFit();
@@ -123,33 +167,39 @@ public partial class ViewerWindow : Window
 
     private void ImageViewport_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (_fitMode && ViewerImage.Source is not null)
-        {
-            ApplyFit();
-        }
-    }
-
-    private void ImageScrollViewer_SizeChanged(object sender, SizeChangedEventArgs e) =>
-        UpdateImageViewportSize();
-
-    private void ViewerWindow_StateChanged(object? sender, EventArgs e) =>
-        Dispatcher.BeginInvoke(new Action(UpdateImageViewportSize));
-
-    private void UpdateImageViewportSize()
-    {
-        var width = ImageScrollViewer.ViewportWidth > 0
-            ? ImageScrollViewer.ViewportWidth
-            : ImageScrollViewer.ActualWidth;
-        var height = ImageScrollViewer.ViewportHeight > 0
-            ? ImageScrollViewer.ViewportHeight
-            : ImageScrollViewer.ActualHeight;
-        if (width <= 0 || height <= 0)
+        if (ViewerImage.Source is null)
         {
             return;
         }
 
-        ImageViewport.Width = width;
-        ImageViewport.Height = height;
+        if (_fitMode)
+        {
+            ApplyFit();
+        }
+        else
+        {
+            ApplyTransform();
+        }
+    }
+
+    private void ViewerWindow_StateChanged(object? sender, EventArgs e) =>
+        Dispatcher.BeginInvoke(new Action(UpdateImageViewportLayout));
+
+    private void UpdateImageViewportLayout()
+    {
+        if (ViewerImage.Source is null)
+        {
+            return;
+        }
+
+        if (_fitMode)
+        {
+            ApplyFit();
+        }
+        else
+        {
+            ApplyTransform();
+        }
     }
 
     public void FitToWindow()
@@ -175,11 +225,20 @@ public partial class ViewerWindow : Window
 
     public void Rotate(int degrees)
     {
+        if (!IsJpegPath(CurrentPath) || _isSavingRotation)
+        {
+            return;
+        }
+
         _rotation = (_rotation + degrees + 360) % 360;
         ImageRotation.Angle = _rotation;
         if (_fitMode)
         {
             ApplyFit();
+        }
+        else
+        {
+            ApplyTransform();
         }
     }
 
@@ -200,10 +259,10 @@ public partial class ViewerWindow : Window
             return;
         }
 
-        var quarterTurn = _rotation % 180 != 0;
-        var width = quarterTurn ? image.PixelHeight : image.PixelWidth;
-        var height = quarterTurn ? image.PixelWidth : image.PixelHeight;
-        _fitScale = Math.Min(1.0, Math.Min(ImageViewport.ActualWidth / width, ImageViewport.ActualHeight / height));
+        var rotatedBounds = GetRotatedImageBounds(image);
+        _fitScale = Math.Min(
+            1.0,
+            Math.Min(ImageViewport.ActualWidth / rotatedBounds.Width, ImageViewport.ActualHeight / rotatedBounds.Height));
         _scale = _fitScale;
         ImageTranslation.X = 0;
         ImageTranslation.Y = 0;
@@ -215,13 +274,23 @@ public partial class ViewerWindow : Window
     {
         if (ViewerImage.Source is BitmapSource image)
         {
-            ViewerImage.Width = image.PixelWidth * _scale;
-            ViewerImage.Height = image.PixelHeight * _scale;
+            ViewerImage.Width = image.PixelWidth;
+            ViewerImage.Height = image.PixelHeight;
+            ImageScale.ScaleX = _scale;
+            ImageScale.ScaleY = _scale;
+            Canvas.SetLeft(ViewerImage, (ImageViewport.ActualWidth - image.PixelWidth) / 2);
+            Canvas.SetTop(ViewerImage, (ImageViewport.ActualHeight - image.PixelHeight) / 2);
         }
 
         ImageRotation.Angle = _rotation;
+        ClampPan();
         ViewerZoom.Text = $"{_scale:P0}";
     }
+
+    private Size GetRotatedImageBounds(BitmapSource image) =>
+        _rotation % 180 != 0
+            ? new Size(image.PixelHeight, image.PixelWidth)
+            : new Size(image.PixelWidth, image.PixelHeight);
 
     private void ImageViewport_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
@@ -285,6 +354,47 @@ public partial class ViewerWindow : Window
         var point = e.GetPosition(ImageViewport);
         ImageTranslation.X = _translationStartX + point.X - _dragStart.X;
         ImageTranslation.Y = _translationStartY + point.Y - _dragStart.Y;
+        ClampPan();
+    }
+
+    private void ClampPan()
+    {
+        if (ViewerImage.Source is not BitmapSource image)
+        {
+            return;
+        }
+
+        var viewportWidth = ImageViewport.ActualWidth;
+        var viewportHeight = ImageViewport.ActualHeight;
+        if (viewportWidth <= 0 || viewportHeight <= 0)
+        {
+            return;
+        }
+
+        var rotatedBounds = GetRotatedImageBounds(image);
+        var imageWidth = rotatedBounds.Width * _scale;
+        var imageHeight = rotatedBounds.Height * _scale;
+        var maximumX = Math.Max(0, (imageWidth - viewportWidth) / 2);
+        var maximumY = Math.Max(0, (imageHeight - viewportHeight) / 2);
+        ImageTranslation.X = Math.Clamp(ImageTranslation.X, -maximumX, maximumX);
+        ImageTranslation.Y = Math.Clamp(ImageTranslation.Y, -maximumY, maximumY);
+    }
+
+    private void UpdateRotationCommands(string path)
+    {
+        var enabled = IsJpegPath(path);
+        var canRotate = enabled && !_isSavingRotation;
+        RotateLeftButton.IsEnabled = canRotate;
+        RotateRightButton.IsEnabled = canRotate;
+        RotateLeftMenuItem.IsEnabled = canRotate;
+        RotateRightMenuItem.IsEnabled = canRotate;
+    }
+
+    private static bool IsJpegPath(string path)
+    {
+        var extension = Path.GetExtension(path);
+        return extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
+               extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase);
     }
 
     private void ImageViewport_MouseDown(object sender, MouseButtonEventArgs e)
@@ -298,6 +408,19 @@ public partial class ViewerWindow : Window
 
     private async void ViewerWindow_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) ==
+            (ModifierKeys.Control | ModifierKeys.Shift) &&
+            e.Key is Key.Left or Key.Right)
+        {
+            if (IsJpegPath(CurrentPath))
+            {
+                Rotate(e.Key == Key.Left ? -90 : 90);
+            }
+
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.System && e.SystemKey == Key.Enter && Keyboard.Modifiers == ModifierKeys.Alt)
         {
             SetFullscreen(!_isFullscreen);
@@ -312,20 +435,64 @@ public partial class ViewerWindow : Window
             return;
         }
 
+        if (e.Key == Key.F5 || (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.None))
+        {
+            if (_slideshowActive)
+            {
+                StopSlideshow();
+            }
+            else
+            {
+                StartSlideshow();
+            }
+
+            e.Handled = true;
+            return;
+        }
+
         switch (e.Key)
         {
             case Key.Escape:
-                Close();
+                if (_slideshowActive)
+                {
+                    StopSlideshow();
+                }
+                else
+                {
+                    Close();
+                }
                 break;
             case Key.Space:
+                if (_slideshowActive)
+                {
+                    ToggleSlideshowPause();
+                    break;
+                }
+
+                Navigate(1);
+                break;
             case Key.Right:
             case Key.PageDown:
-                Navigate(1);
+                if (_slideshowActive && e.Key == Key.Right)
+                {
+                    await StepSlideshowAsync(1);
+                }
+                else
+                {
+                    Navigate(1);
+                }
                 break;
             case Key.Back:
             case Key.Left:
             case Key.PageUp:
-                Navigate(-1);
+                if (_slideshowActive && e.Key == Key.Left)
+                {
+                    await StepSlideshowAsync(-1);
+                }
+                else
+                {
+                    Navigate(-1);
+                }
                 break;
             case Key.Home:
                 await NavigateToAsync(0);
@@ -349,10 +516,6 @@ public partial class ViewerWindow : Window
             case Key.OemBackslash:
                 ActualSize();
                 break;
-            case Key.F5:
-                _cache.Invalidate(CurrentPath);
-                await LoadCurrentImageAsync();
-                break;
             case Key.F11:
                 SetFullscreen(!_isFullscreen);
                 break;
@@ -360,7 +523,7 @@ public partial class ViewerWindow : Window
 
         if (e.Key is Key.Escape or Key.Space or Key.Right or Key.PageDown or Key.Back or Key.Left or
             Key.PageUp or Key.Home or Key.End or Key.Add or Key.OemPlus or Key.Subtract or Key.OemMinus or
-            Key.Multiply or Key.Divide or Key.Oem2 or Key.OemBackslash or Key.F5 or Key.F11)
+            Key.Multiply or Key.Divide or Key.Oem2 or Key.OemBackslash or Key.F5 or Key.F11 or Key.S)
         {
             e.Handled = true;
         }
@@ -379,13 +542,150 @@ public partial class ViewerWindow : Window
 
     private async Task NavigateToAsync(int index)
     {
-        if (_images.Count == 0)
+        if (_images.Count == 0 || _navigationPending)
         {
             return;
         }
 
-        _index = Math.Clamp(index, 0, _images.Count - 1);
-        await LoadCurrentImageAsync();
+        var targetIndex = Math.Clamp(index, 0, _images.Count - 1);
+        if (targetIndex == _index)
+        {
+            return;
+        }
+
+        _navigationPending = true;
+        try
+        {
+            if (!await ResolvePendingRotationAsync())
+            {
+                return;
+            }
+
+            _index = targetIndex;
+            if (_slideshowActive && SlideshowOptions.Current.Shuffle)
+            {
+                var orderPosition = _slideshowOrder.IndexOf(targetIndex);
+                if (orderPosition >= 0)
+                {
+                    _slideshowOrderPosition = orderPosition;
+                }
+            }
+
+            await LoadCurrentImageAsync();
+        }
+        finally
+        {
+            _navigationPending = false;
+        }
+    }
+
+    private async Task<bool> ResolvePendingRotationAsync()
+    {
+        if (_rotation == 0 || !IsJpegPath(CurrentPath))
+        {
+            return true;
+        }
+
+        var result = ShowRotationSavePrompt();
+        if (result == MessageBoxResult.Cancel)
+        {
+            return false;
+        }
+
+        if (result == MessageBoxResult.No)
+        {
+            ResetRotation();
+            return true;
+        }
+
+        _isSavingRotation = true;
+        UpdateRotationCommands(CurrentPath);
+        try
+        {
+            var path = CurrentPath;
+            var degrees = _rotation;
+            await Task.Run(() => LosslessJpegOrientationService.SaveRotation(path, degrees));
+            _cache.Invalidate(path);
+            ResetRotation();
+            await LoadCurrentImageAsync();
+            return true;
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                this,
+                $"Could not save rotation changes: {exception.Message}",
+                "Save Rotation",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            return false;
+        }
+        finally
+        {
+            _isSavingRotation = false;
+            UpdateRotationCommands(CurrentPath);
+        }
+    }
+
+    private void ResetRotation()
+    {
+        _rotation = 0;
+        ImageRotation.Angle = 0;
+        if (_fitMode)
+        {
+            ApplyFit();
+        }
+        else
+        {
+            ApplyTransform();
+        }
+    }
+
+    private MessageBoxResult ShowRotationSavePrompt()
+    {
+        var dialog = new SaveRotationDialog(Path.GetFileName(CurrentPath)) { Owner = this };
+        dialog.ShowDialog();
+        return dialog.Choice;
+    }
+
+    private async void ViewerWindow_Closing(object? sender, CancelEventArgs e)
+    {
+        StopSlideshow();
+        if (_allowClose)
+        {
+            return;
+        }
+
+        if (_navigationPending || _isSavingRotation)
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        if (_rotation == 0 || !IsJpegPath(CurrentPath))
+        {
+            return;
+        }
+
+        e.Cancel = true;
+        if (_closePromptActive)
+        {
+            return;
+        }
+
+        _closePromptActive = true;
+        try
+        {
+            if (await ResolvePendingRotationAsync())
+            {
+                _allowClose = true;
+                Close();
+            }
+        }
+        finally
+        {
+            _closePromptActive = false;
+        }
     }
 
     private void SetFullscreen(bool fullscreen)
@@ -403,6 +703,7 @@ public partial class ViewerWindow : Window
             WindowStyle = WindowStyle.None;
             WindowState = WindowState.Maximized;
             Topmost = true;
+            ViewerMenu.Visibility = Visibility.Collapsed;
             ViewerToolbar.Visibility = Visibility.Collapsed;
             ViewerStatusBar.Visibility = Visibility.Collapsed;
         }
@@ -412,6 +713,7 @@ public partial class ViewerWindow : Window
             WindowStyle = _windowStyleBeforeFullscreen;
             WindowState = _windowStateBeforeFullscreen;
             Topmost = _topmostBeforeFullscreen;
+            ViewerMenu.Visibility = Visibility.Visible;
             ViewerToolbar.Visibility = Visibility.Visible;
             ViewerStatusBar.Visibility = Visibility.Visible;
         }
@@ -419,12 +721,254 @@ public partial class ViewerWindow : Window
         _isFullscreen = fullscreen;
         Dispatcher.BeginInvoke(new Action(() =>
         {
-            UpdateImageViewportSize();
-            if (_fitMode)
-            {
-                ApplyFit();
-            }
+            UpdateImageViewportLayout();
         }));
+    }
+
+    private void StartSlideshow()
+    {
+        if (_slideshowActive || _images.Count < 2)
+        {
+            return;
+        }
+
+        _slideshowActive = true;
+        _slideshowPaused = false;
+        _slideshowEnteredFullscreen = SlideshowOptions.Current.StartInFullscreen && !_isFullscreen;
+        if (_slideshowEnteredFullscreen)
+        {
+            SetFullscreen(true);
+        }
+
+        if (SlideshowOptions.Current.Shuffle)
+        {
+            BuildShuffledOrder();
+        }
+
+        _slideshowTimer.Interval = TimeSpan.FromSeconds(SlideshowOptions.Current.IntervalSeconds);
+        _slideshowTimer.Start();
+        _cursorBeforeSlideshow = Cursor;
+        _cursorTimer.Start();
+        ShowSlideshowStatus($"Slideshow started ({SlideshowOptions.Current.IntervalSeconds}s)");
+    }
+
+    private void StopSlideshow()
+    {
+        if (!_slideshowActive)
+        {
+            return;
+        }
+
+        _slideshowActive = false;
+        _slideshowPaused = false;
+        _slideshowTimer.Stop();
+        _cursorTimer.Stop();
+        RestoreCursor();
+        if (_slideshowEnteredFullscreen)
+        {
+            _slideshowEnteredFullscreen = false;
+            SetFullscreen(false);
+        }
+    }
+
+    private void ToggleSlideshowPause()
+    {
+        if (!_slideshowActive)
+        {
+            return;
+        }
+
+        _slideshowPaused = !_slideshowPaused;
+        if (_slideshowPaused)
+        {
+            _slideshowTimer.Stop();
+            ShowSlideshowStatus("Paused");
+        }
+        else
+        {
+            _slideshowTimer.Start();
+            ShowSlideshowStatus("Resumed");
+        }
+    }
+
+    private async void SlideshowTimer_Tick(object? sender, EventArgs e)
+    {
+        if (!_slideshowActive || _slideshowPaused || _slideshowAdvancePending)
+        {
+            return;
+        }
+
+        var nextIndex = GetNextSlideshowIndex();
+        if (nextIndex is null)
+        {
+            StopSlideshow();
+            return;
+        }
+
+        _slideshowAdvancePending = true;
+        try
+        {
+            await NavigateToAsync(nextIndex.Value);
+        }
+        finally
+        {
+            _slideshowAdvancePending = false;
+        }
+    }
+
+    private int? GetNextSlideshowIndex()
+    {
+        if (SlideshowOptions.Current.Shuffle)
+        {
+            if (_slideshowOrderPosition < _slideshowOrder.Count - 1)
+            {
+                return _slideshowOrder[_slideshowOrderPosition + 1];
+            }
+
+            if (!SlideshowOptions.Current.Loop)
+            {
+                return null;
+            }
+
+            BuildShuffledOrder();
+            return _slideshowOrder[1];
+        }
+
+        if (_index < _images.Count - 1)
+        {
+            return _index + 1;
+        }
+
+        return SlideshowOptions.Current.Loop ? 0 : null;
+    }
+
+    private void BuildShuffledOrder()
+    {
+        var remaining = Enumerable.Range(0, _images.Count).Where(index => index != _index).ToArray();
+        for (var index = remaining.Length - 1; index > 0; index--)
+        {
+            var other = Random.Shared.Next(index + 1);
+            (remaining[index], remaining[other]) = (remaining[other], remaining[index]);
+        }
+
+        _slideshowOrder.Clear();
+        _slideshowOrder.Add(_index);
+        _slideshowOrder.AddRange(remaining);
+        _slideshowOrderPosition = 0;
+    }
+
+    private async Task StepSlideshowAsync(int direction)
+    {
+        if (_images.Count < 2)
+        {
+            return;
+        }
+
+        ResetSlideshowInterval();
+        var nextIndex = (_index + direction + _images.Count) % _images.Count;
+        await NavigateToAsync(nextIndex);
+    }
+
+    private void ResetSlideshowInterval()
+    {
+        if (!_slideshowActive || _slideshowPaused)
+        {
+            return;
+        }
+
+        _slideshowTimer.Stop();
+        _slideshowTimer.Start();
+    }
+
+    private void ViewerWindow_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_slideshowActive)
+        {
+            return;
+        }
+
+        if (_cursorHidden)
+        {
+            RestoreCursor();
+        }
+
+        _cursorTimer.Stop();
+        _cursorTimer.Start();
+    }
+
+    private void CursorTimer_Tick(object? sender, EventArgs e)
+    {
+        _cursorTimer.Stop();
+        if (_slideshowActive)
+        {
+            Cursor = Cursors.None;
+            _cursorHidden = true;
+        }
+    }
+
+    private void RestoreCursor()
+    {
+        if (!_cursorHidden && !_slideshowActive)
+        {
+            Cursor = _cursorBeforeSlideshow;
+            return;
+        }
+
+        Cursor = _cursorBeforeSlideshow;
+        _cursorHidden = false;
+    }
+
+    private void ShowSlideshowStatus(string message)
+    {
+        _overlayTimer.Stop();
+        SlideshowStatusOverlay.BeginAnimation(UIElement.OpacityProperty, null);
+        SlideshowStatusText.Text = message;
+        SlideshowStatusOverlay.Opacity = 1;
+        SlideshowStatusOverlay.Visibility = Visibility.Visible;
+        _overlayTimer.Start();
+    }
+
+    private void OverlayTimer_Tick(object? sender, EventArgs e)
+    {
+        _overlayTimer.Stop();
+        var animation = new DoubleAnimation(0, TimeSpan.FromMilliseconds(250));
+        animation.Completed += (_, _) => SlideshowStatusOverlay.Visibility = Visibility.Collapsed;
+        SlideshowStatusOverlay.BeginAnimation(UIElement.OpacityProperty, animation);
+    }
+
+    private void UpdateSlideshowCommands()
+    {
+        var enabled = _images.Count >= 2;
+        SlideshowButton.IsEnabled = enabled;
+        SlideshowMenuItem.IsEnabled = enabled;
+    }
+
+    private void Slideshow_Click(object sender, RoutedEventArgs e)
+    {
+        if (_slideshowActive)
+        {
+            StopSlideshow();
+        }
+        else
+        {
+            StartSlideshow();
+        }
+    }
+
+    private void SlideshowSettings_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SlideshowSettingsDialog(SlideshowOptions.Current) { Owner = this };
+        if (dialog.ShowDialog() == true)
+        {
+            SlideshowOptions.Current = dialog.Options;
+            _slideshowTimer.Interval = TimeSpan.FromSeconds(dialog.Options.IntervalSeconds);
+            if (_slideshowActive && dialog.Options.Shuffle)
+            {
+                BuildShuffledOrder();
+            }
+
+            ResetSlideshowInterval();
+        }
     }
 
     private void Previous_Click(object sender, RoutedEventArgs e) => Navigate(-1);
@@ -450,6 +994,10 @@ public partial class ViewerWindow : Window
 
     private void ViewerWindow_Closed(object? sender, EventArgs e)
     {
+        _slideshowTimer.Stop();
+        _cursorTimer.Stop();
+        _overlayTimer.Stop();
+        RestoreCursor();
         _loadGeneration++;
         _loadCancellation?.Cancel();
         _loadCancellation?.Dispose();

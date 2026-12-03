@@ -1,0 +1,20 @@
+VibeSee - Changelog
+
+Version 1.1.0 (in development)
+- Added portable ZIP packaging, SHA256 checksum generation, and SmartScreen/verification notes in README.md.
+- Fixed Copy (Ctrl+C) and Cut (Ctrl+X) so Copy preserves the original file and only Cut moves it.
+- Added automatic file list refresh (via folder watcher) so cut or externally moved files disappear cleanly without preview errors.
+- Displayed the application version number in the main window title bar.
+- Added fullscreen Slideshow mode (F5 / S) with Space to pause/resume, configurable interval, loop, shuffle, and auto-hiding mouse cursor.
+- Added a new stylized eye icon for the application, Windows taskbar, installer, and About dialog.
+- Bumped application and installer version to 1.1.0.
+- Redesigned the About dialog with a modern dark header, runtime details, and clickable GitHub link.
+- Added keyboard shortcuts to toolbar button tooltips while preserving existing descriptions.
+- Fixed zoomed image panning clipping that caused black strips along the edges.
+- Fixed rotation state persisting when navigating to the next image.
+- Restricted rotation to JPEG files and added lossless EXIF orientation saving (preserving metadata and file timestamps) with a save prompt.
+- Reworked viewer image rendering and fit/pan transforms to prevent viewport clipping.
+- Made disabled rotation icons visibly muted and mapped Escape to discard in the Save Rotation dialog.
+
+Version 1.0.0
+- Initial 64-bit release featuring the 3-pane browser, borderless fullscreen viewer, look-ahead cache, EXIF orientation normalization, and Windows installer.

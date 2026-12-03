@@ -13,17 +13,22 @@ public sealed class ImageCacheService
     private readonly Dictionary<CacheKey, LinkedListNode<CacheEntry>> _entries = [];
     private readonly Dictionary<CacheKey, Task<BitmapSource>> _pending = [];
     private readonly LinkedList<CacheEntry> _lru = [];
+    private readonly Dictionary<string, long> _pathGenerations = new(StringComparer.OrdinalIgnoreCase);
     private long _cachedBytes;
 
     public event EventHandler<ImageDecodeFailedEventArgs>? BackgroundDecodeFailed;
+    public event EventHandler<ImageInvalidatedEventArgs>? ImageInvalidated;
 
     public async Task<BitmapSource> GetImageAsync(ImageEntry entry, CancellationToken cancellationToken)
     {
-        var key = CacheKey.Create(entry.FullPath);
+        CacheKey key;
         Task<BitmapSource> decodeTask;
 
         lock (_gate)
         {
+            var fullPath = Path.GetFullPath(entry.FullPath);
+            _pathGenerations.TryGetValue(fullPath, out var generation);
+            key = CacheKey.Create(fullPath, generation);
             if (_entries.TryGetValue(key, out var cached))
             {
                 _lru.Remove(cached);
@@ -86,6 +91,8 @@ public sealed class ImageCacheService
         var fullPath = Path.GetFullPath(path);
         lock (_gate)
         {
+            _pathGenerations.TryGetValue(fullPath, out var generation);
+            _pathGenerations[fullPath] = generation + 1;
             foreach (var pair in _entries.Where(pair =>
                          pair.Key.Path.Equals(fullPath, StringComparison.OrdinalIgnoreCase)).ToArray())
             {
@@ -94,6 +101,8 @@ public sealed class ImageCacheService
                 _entries.Remove(pair.Key);
             }
         }
+
+        ImageInvalidated?.Invoke(this, new ImageInvalidatedEventArgs(fullPath));
     }
 
     private async Task<BitmapSource> DecodeAndCacheAsync(CacheKey key)
@@ -106,7 +115,8 @@ public sealed class ImageCacheService
             lock (_gate)
             {
                 _pending.Remove(key);
-                if (bytes <= MaximumBytes)
+                _pathGenerations.TryGetValue(key.Path, out var generation);
+                if (generation == key.Generation && bytes <= MaximumBytes)
                 {
                     var entry = new CacheEntry(key, image, bytes);
                     var node = _lru.AddFirst(entry);
@@ -147,9 +157,9 @@ public sealed class ImageCacheService
 
     private sealed record CacheEntry(CacheKey Key, BitmapSource Image, long Bytes);
 
-    private readonly record struct CacheKey(string Path, long Length, long LastWriteTicks)
+    private readonly record struct CacheKey(string Path, long Length, long LastWriteTicks, long Generation)
     {
-        public static CacheKey Create(string path)
+        public static CacheKey Create(string path, long generation)
         {
             var fullPath = System.IO.Path.GetFullPath(path);
             var info = new FileInfo(fullPath);
@@ -158,7 +168,7 @@ public sealed class ImageCacheService
                 throw new FileNotFoundException("The selected image no longer exists.", fullPath);
             }
 
-            return new CacheKey(fullPath, info.Length, info.LastWriteTimeUtc.Ticks);
+            return new CacheKey(fullPath, info.Length, info.LastWriteTimeUtc.Ticks, generation);
         }
     }
 }
@@ -167,4 +177,9 @@ public sealed class ImageDecodeFailedEventArgs(ImageEntry entry, Exception excep
 {
     public ImageEntry Entry { get; } = entry;
     public Exception Exception { get; } = exception;
+}
+
+public sealed class ImageInvalidatedEventArgs(string path) : EventArgs
+{
+    public string Path { get; } = path;
 }
