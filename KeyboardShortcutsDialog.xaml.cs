@@ -1,0 +1,123 @@
+using System.Windows;
+using System.Windows.Controls;
+
+namespace VibeSee;
+
+public enum KeyboardShortcutContext
+{
+    Browser,
+    Viewer
+}
+
+public sealed record KeyboardShortcut(string Keys, string Action);
+
+public sealed record KeyboardShortcutGroup(
+    string Title,
+    IReadOnlyList<KeyboardShortcut> Shortcuts);
+
+public partial class KeyboardShortcutsDialog : Window
+{
+    public KeyboardShortcutsDialog(KeyboardShortcutContext context)
+    {
+        InitializeComponent();
+        DataContext = this;
+        ShortcutTabs.SelectedItem = context == KeyboardShortcutContext.Viewer
+            ? ViewerTab
+            : BrowserTab;
+        Loaded += (_, _) => ((TabItem)ShortcutTabs.SelectedItem).Focus();
+    }
+
+    public IReadOnlyList<KeyboardShortcutGroup> BrowserGroups { get; } =
+    [
+        new("Navigation", [
+            new("Enter", "Open the selected folder, image, or associated file; in the path box, navigate to the typed path."),
+            new("Up / Down", "Move the file-list selection one item."),
+            new("PageUp / PageDown", "Move the file-list selection by one visible page."),
+            new("Home / End", "Select the first or last file-list item."),
+            new("Backspace / Alt+Up", "Go to the parent folder, or from a drive root to Computer."),
+            new("Letter or digit", "Type ahead to the next matching file, folder, or drive letter.")
+        ]),
+        new("Selection and clipboard", [
+            new("Ctrl+A", "Select all entries in the current file list."),
+            new("Shift+navigation key", "Extend the selection with Up, Down, PageUp, PageDown, Home, or End."),
+            new("Ctrl+C", "Copy the selected file or files."),
+            new("Ctrl+Shift+C", "Copy the selected image pixels."),
+            new("Ctrl+X", "Cut the selected file or files."),
+            new("Ctrl+V", "Paste files into the current folder."),
+            new("Ctrl+Shift+V", "Open the selected image in the Viewer.")
+        ]),
+        new("Files and images", [
+            new("F2", "Rename the selected file or folder."),
+            new("Delete", "Move the selected items to the Recycle Bin."),
+            new("Shift+Delete", "Permanently delete the selected items after confirmation."),
+            new("Alt+Enter", "Open Properties for the selection."),
+            new("Ctrl+T", "Open Properties on the Timestamps tab."),
+            new("Ctrl+Shift+Left / Right", "Rotate the selected JPEG 90 degrees left or right.")
+        ]),
+        new("View and help", [
+            new("Ctrl+F", "Open the selected image in the full-screen Viewer."),
+            new("F5", "Start the slideshow."),
+            new("F11", "Maximize or restore the Browser window."),
+            new("F1", "Open Keyboard Shortcuts.")
+        ])
+    ];
+
+    public IReadOnlyList<KeyboardShortcutGroup> ViewerGroups { get; } =
+    [
+        new("Image navigation", [
+            new("Right / PageDown", "Show the next image."),
+            new("Space", "Show the next image, or pause/resume an active slideshow."),
+            new("Left / PageUp / Backspace", "Show the previous image."),
+            new("Home / End", "Show the first or last image.")
+        ]),
+        new("Zoom and rotation", [
+            new("+ / = / Num+", "Zoom in."),
+            new("- / Num-", "Zoom out."),
+            new("* / Num*", "Fit the image to the window without upscaling."),
+            new("/ / \\ / Num/", "Show the image at actual size (1:1)."),
+            new("Ctrl+Shift+Left / Right", "Rotate a JPEG 90 degrees left or right.")
+        ]),
+        new("Slideshow and window", [
+            new("F5 / S", "Start or stop the slideshow."),
+            new("Space", "Pause or resume an active slideshow."),
+            new("Left / Right", "Step backward or forward through an active slideshow."),
+            new("Ctrl+F", "Toggle full screen."),
+            new("F11", "Toggle full screen."),
+            new("Esc", "Stop the slideshow, leave full screen, or close the Viewer, in that order.")
+        ]),
+        new("Files and clipboard", [
+            new("Ctrl+C", "Copy the current image pixels."),
+            new("Ctrl+Shift+C", "Copy the current image file."),
+            new("F2", "Rename the current image."),
+            new("Delete", "Move the current image to the Recycle Bin."),
+            new("Shift+Delete", "Permanently delete the current image after confirmation."),
+            new("Alt+Enter", "Open Properties for the current image."),
+            new("Ctrl+T", "Open Properties on the Timestamps tab."),
+            new("F1", "Open Keyboard Shortcuts.")
+        ])
+    ];
+
+    public IReadOnlyList<KeyboardShortcutGroup> DialogGroups { get; } =
+    [
+        new("Properties tabs", [
+            new("Left / Right", "Switch to the previous or next Properties tab when a tab header has focus."),
+            new("Ctrl+Tab", "Switch to the next Properties tab."),
+            new("Ctrl+Shift+Tab", "Switch to the previous Properties tab.")
+        ]),
+        new("EXIF and metadata", [
+            new("Up / Down", "Scroll the EXIF & Metadata content up or down."),
+            new("PageUp / PageDown", "Scroll the EXIF & Metadata content by one page."),
+            new("Home / End", "Scroll to the start or end of EXIF & Metadata when a text box is not focused.")
+        ]),
+        new("Modal controls", [
+            new("Tab / Shift+Tab", "Move focus forward or backward between dialog controls."),
+            new("Enter", "Activate the dialog's default button."),
+            new("Esc", "Cancel or close a dialog that defines a cancel action.")
+        ])
+    ];
+
+    private void CloseButton_Click(object sender, RoutedEventArgs e)
+    {
+        Close();
+    }
+}

@@ -99,6 +99,10 @@
                           IsEnabled="False" />
             </MenuItem>
             <MenuItem Header="_Help">
+                <MenuItem Header="_Keyboard Shortcuts..."
+                          InputGestureText="F1"
+                          Click="KeyboardShortcuts_Click" />
+                <Separator />
                 <MenuItem Header="_About..." Click="About_Click" />
             </MenuItem>
         </Menu>

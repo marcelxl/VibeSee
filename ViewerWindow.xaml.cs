@@ -525,6 +525,13 @@ public partial class ViewerWindow : Window
 
     private async void ViewerWindow_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.F1 && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            ShowKeyboardShortcuts();
+            e.Handled = true;
+            return;
+        }
+
         if (Keyboard.FocusedElement is TextBox)
         {
             return;
@@ -1683,6 +1690,13 @@ public partial class ViewerWindow : Window
     private void RotateLeft_Click(object sender, RoutedEventArgs e) => Rotate(-90);
     private void RotateRight_Click(object sender, RoutedEventArgs e) => Rotate(90);
     private void Fullscreen_Click(object sender, RoutedEventArgs e) => SetFullscreen(!_isFullscreen);
+    private void KeyboardShortcuts_Click(object sender, RoutedEventArgs e) => ShowKeyboardShortcuts();
+
+    private void ShowKeyboardShortcuts()
+    {
+        var dialog = new KeyboardShortcutsDialog(KeyboardShortcutContext.Viewer) { Owner = this };
+        dialog.ShowDialog();
+    }
 
     private void Cache_BackgroundDecodeFailed(object? sender, ImageDecodeFailedEventArgs e)
     {

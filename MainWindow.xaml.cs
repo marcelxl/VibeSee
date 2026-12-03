@@ -1389,6 +1389,13 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (e.Key == Key.F1 && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            ShowKeyboardShortcuts();
+            e.Handled = true;
+            return;
+        }
+
         if (Keyboard.FocusedElement is TextBox)
         {
             return;
@@ -3079,6 +3086,14 @@ public partial class MainWindow : Window
     }
 
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void KeyboardShortcuts_Click(object sender, RoutedEventArgs e) => ShowKeyboardShortcuts();
+
+    private void ShowKeyboardShortcuts()
+    {
+        var dialog = new KeyboardShortcutsDialog(KeyboardShortcutContext.Browser) { Owner = this };
+        dialog.ShowDialog();
+    }
 
     private void About_Click(object sender, RoutedEventArgs e)
     {

@@ -97,6 +97,11 @@
                           Click="ChangeTimestamp_Click"
                           IsEnabled="False" />
             </MenuItem>
+            <MenuItem Header="_Help">
+                <MenuItem Header="_Keyboard Shortcuts..."
+                          InputGestureText="F1"
+                          Click="KeyboardShortcuts_Click" />
+            </MenuItem>
         </Menu>
         <ToolBar Grid.Row="1" x:Name="ViewerToolbar">
             <Button ToolTip="Previous image (Backspace / Left Arrow / Page Up)" Click="Previous_Click">
