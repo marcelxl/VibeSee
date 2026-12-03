@@ -21,6 +21,7 @@ public partial class ViewerWindow : Window
     private readonly List<ImageEntry> _images;
     private readonly ImageCacheService _cache;
     private readonly ImagePropertiesService _imageProperties;
+    private readonly Func<string, Task>? _imageDeletedCallback;
     private readonly DispatcherTimer _slideshowTimer;
     private readonly DispatcherTimer _cursorTimer;
     private readonly DispatcherTimer _overlayTimer;
@@ -61,13 +62,15 @@ public partial class ViewerWindow : Window
         ImageCacheService cache,
         ImagePropertiesService imageProperties,
         bool fullscreen,
-        bool startSlideshow = false)
+        bool startSlideshow = false,
+        Func<string, Task>? imageDeletedCallback = null)
     {
         InitializeComponent();
         _images = images.ToList();
         _index = index;
         _cache = cache;
         _imageProperties = imageProperties;
+        _imageDeletedCallback = imageDeletedCallback;
         _startSlideshow = startSlideshow;
         _slideshowTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(SlideshowOptions.Current.IntervalSeconds) };
         _slideshowTimer.Tick += SlideshowTimer_Tick;
@@ -333,7 +336,8 @@ public partial class ViewerWindow : Window
             return info.Exists ? FormatFileSize(info.Length) : "Unavailable";
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
-                                           ArgumentException or NotSupportedException or SecurityException)
+                                           ArgumentException or NotSupportedException or SecurityException or
+                                           System.ComponentModel.Win32Exception)
         {
             return "Unavailable";
         }
@@ -604,7 +608,18 @@ public partial class ViewerWindow : Window
                 await NavigateToAsync(_images.Count - 1);
                 break;
             case Key.Delete:
-                await DeleteCurrentImageAsync();
+                if (Keyboard.Modifiers == ModifierKeys.Shift)
+                {
+                    if (!_slideshowActive)
+                    {
+                        await DeleteCurrentImageAsync(permanently: true);
+                    }
+                }
+                else
+                {
+                    await DeleteCurrentImageAsync();
+                }
+
                 break;
             case Key.Add:
             case Key.OemPlus:
@@ -685,23 +700,35 @@ public partial class ViewerWindow : Window
         }
     }
 
-    private async Task DeleteCurrentImageAsync()
+    private async Task DeleteCurrentImageAsync(bool permanently = false)
     {
-        if (_images.Count == 0 || _navigationPending || _isSavingRotation)
+        if (_images.Count == 0 || _navigationPending || _isSavingRotation ||
+            permanently && _slideshowActive)
         {
             return;
         }
 
         var path = CurrentPath;
-        var result = MessageBox.Show(
-            this,
-            $"Move {Path.GetFileName(path)} to the Recycle Bin?",
-            "Delete Image",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-        if (result != MessageBoxResult.Yes)
+        if (permanently)
         {
-            return;
+            var dialog = new ConfirmPermanentDeleteDialog([Path.GetFileName(path)]) { Owner = this };
+            if (dialog.ShowDialog() != true)
+            {
+                return;
+            }
+        }
+        else
+        {
+            var result = MessageBox.Show(
+                this,
+                $"Move {Path.GetFileName(path)} to the Recycle Bin?",
+                "Delete Image",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (result != MessageBoxResult.Yes)
+            {
+                return;
+            }
         }
 
         _navigationPending = true;
@@ -714,10 +741,23 @@ public partial class ViewerWindow : Window
 
             var deletedIndex = _index;
             path = CurrentPath;
-            VisualBasicFileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+            if (permanently)
+            {
+                PermanentDeleteService.DeleteFile(path);
+            }
+            else
+            {
+                VisualBasicFileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+            }
+
             _cache.Invalidate(path);
             _imageProperties.Invalidate(path);
             _images.RemoveAt(deletedIndex);
+            if (_imageDeletedCallback is not null)
+            {
+                await _imageDeletedCallback(path);
+            }
+
             if (_images.Count < 2 && _slideshowActive)
             {
                 StopSlideshow();
@@ -749,8 +789,9 @@ public partial class ViewerWindow : Window
         {
             MessageBox.Show(
                 this,
-                $"Could not delete the image: {exception.Message}",
-                "Delete Image",
+                $"Could not {(permanently ? "permanently delete" : "delete")} \"{Path.GetFileName(path)}\". " +
+                "The item may be in use or you may not have permission.",
+                permanently ? "Delete Permanently" : "Delete Image",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
         }
@@ -1238,6 +1279,8 @@ public partial class ViewerWindow : Window
         SlideshowButton.IsEnabled = enabled;
         SlideshowMenuItem.IsEnabled = enabled;
         DeleteImageMenuItem.IsEnabled = _images.Count > 0 && !_navigationPending && !_isSavingRotation;
+        DeleteImagePermanentlyMenuItem.IsEnabled = _images.Count > 0 && !_slideshowActive &&
+                                                   !_navigationPending && !_isSavingRotation;
         RenameImageMenuItem.IsEnabled = _images.Count > 0 && !_slideshowActive &&
                                         !_navigationPending && !_isSavingRotation;
     }
@@ -1260,6 +1303,11 @@ public partial class ViewerWindow : Window
     private async void DeleteImage_Click(object sender, RoutedEventArgs e)
     {
         await DeleteCurrentImageAsync();
+    }
+
+    private async void DeleteImagePermanently_Click(object sender, RoutedEventArgs e)
+    {
+        await DeleteCurrentImageAsync(permanently: true);
     }
 
     private void SlideshowSettings_Click(object sender, RoutedEventArgs e)

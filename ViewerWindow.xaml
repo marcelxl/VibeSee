@@ -35,6 +35,11 @@
                           x:Name="DeleteImageMenuItem"
                           InputGestureText="Delete"
                           Click="DeleteImage_Click" />
+                <MenuItem Header="Delete Image _Permanently"
+                          x:Name="DeleteImagePermanentlyMenuItem"
+                          InputGestureText="Shift+Del"
+                          Click="DeleteImagePermanently_Click"
+                          IsEnabled="False" />
                 <Separator />
                 <MenuItem x:Name="RotateLeftMenuItem"
                           Header="Rotate _Left"

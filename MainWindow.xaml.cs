@@ -47,6 +47,7 @@ public partial class MainWindow : Window
     private bool _thumbnailMode;
     private bool _openingViewer;
     private bool _isComputerView;
+    private bool _isDeletingPermanently;
     private string _sortProperty = nameof(BrowserEntry.Name);
     private ListSortDirection _sortDirection = ListSortDirection.Ascending;
 
@@ -937,7 +938,9 @@ public partial class MainWindow : Window
         }
 
         _openingViewer = true;
-        var viewer = new ViewerWindow(_images.ToArray(), index, _imageCache, _imageProperties, fullscreen, startSlideshow);
+        var viewer = new ViewerWindow(
+            _images.ToArray(), index, _imageCache, _imageProperties, fullscreen, startSlideshow,
+            SyncAfterViewerImageDeletedAsync);
         viewer.Closed += (_, _) =>
         {
             Show();
@@ -954,6 +957,18 @@ public partial class MainWindow : Window
         viewer.Show();
     }
 
+    private async Task SyncAfterViewerImageDeletedAsync(string path)
+    {
+        if (_currentDirectory is null ||
+            !string.Equals(Path.GetDirectoryName(path), _currentDirectory, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        _folderRefreshDebounceTimer.Stop();
+        await RefreshFolderAsync();
+    }
+
     private async void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (Keyboard.Modifiers == ModifierKeys.Alt &&
@@ -967,6 +982,15 @@ public partial class MainWindow : Window
 
         if (Keyboard.FocusedElement is TextBox)
         {
+            return;
+        }
+
+        if (e.Key == Key.Delete &&
+            Keyboard.Modifiers == ModifierKeys.Shift &&
+            IsFileListFocused())
+        {
+            e.Handled = true;
+            await DeleteSelectedPermanentlyAsync();
             return;
         }
 
@@ -1066,7 +1090,11 @@ public partial class MainWindow : Window
 
                 break;
             case Key.Delete:
-                Delete_Click(sender, e);
+                if (Keyboard.Modifiers != ModifierKeys.Shift)
+                {
+                    Delete_Click(sender, e);
+                }
+
                 e.Handled = true;
                 break;
         }
@@ -1379,7 +1407,7 @@ public partial class MainWindow : Window
     {
         _ = Dispatcher.InvokeAsync(() =>
         {
-            if (!ReferenceEquals(sender, _folderWatcher))
+            if (_isDeletingPermanently || !ReferenceEquals(sender, _folderWatcher))
             {
                 return;
             }
@@ -1538,6 +1566,95 @@ public partial class MainWindow : Window
             MessageBox.Show(this, string.Join(Environment.NewLine, errors),
                 "Some items could not be deleted or refreshed",
                 MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async void DeletePermanently_Click(object sender, RoutedEventArgs e) =>
+        await DeleteSelectedPermanentlyAsync();
+
+    private async Task DeleteSelectedPermanentlyAsync()
+    {
+        if (_isComputerView || _currentDirectory is null || _isDeletingPermanently)
+        {
+            return;
+        }
+
+        var selected = GetSelectedEntries()
+            .Where(entry => !entry.IsParentDirectory && !entry.IsDrive)
+            .ToList();
+        if (selected.Count == 0)
+        {
+            return;
+        }
+
+        var dialog = new ConfirmPermanentDeleteDialog(selected.Select(entry => entry.Name).ToArray())
+        {
+            Owner = this
+        };
+        if (dialog.ShowDialog() != true)
+        {
+            FocusFileList();
+            return;
+        }
+
+        var nextSelectionIndex = GetNavigableEntryIndex(selected[0]);
+        _isDeletingPermanently = true;
+        var errors = new List<string>();
+        var deletedDirectory = false;
+        try
+        {
+            _folderRefreshDebounceTimer.Stop();
+            foreach (var entry in selected)
+            {
+                try
+                {
+                    if (entry.Kind == BrowserEntryKind.Directory)
+                    {
+                        PermanentDeleteService.DeleteDirectory(entry.FullPath);
+                        _imageCache.InvalidateDirectory(entry.FullPath);
+                        _imageProperties.InvalidateDirectory(entry.FullPath);
+                        deletedDirectory = true;
+                    }
+                    else
+                    {
+                        PermanentDeleteService.DeleteFile(entry.FullPath);
+                        _imageCache.Invalidate(entry.FullPath);
+                        _imageProperties.Invalidate(entry.FullPath);
+                    }
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                                   ArgumentException or NotSupportedException or
+                                                   System.Security.SecurityException or
+                                                   System.ComponentModel.Win32Exception)
+                {
+                    errors.Add(
+                        $"Could not permanently delete \"{entry.Name}\". It may be in use or you may not have permission.");
+                }
+            }
+
+            _folderRefreshDebounceTimer.Stop();
+            await RefreshFolderAsync(selectNextIfMissing: false);
+            var nextSelection = _browserView.Cast<BrowserEntry>()
+                .Where(entry => !entry.IsParentDirectory)
+                .ElementAtOrDefault(Math.Clamp(nextSelectionIndex, 0, Math.Max(0, GetNavigableEntryCount() - 1)));
+            SelectBrowserEntry(nextSelection);
+            if (deletedDirectory)
+            {
+                await RefreshExpandedTreeChildrenAsync(_currentDirectory);
+            }
+        }
+        finally
+        {
+            _isDeletingPermanently = false;
+            FocusFileList();
+        }
+
+        if (errors.Count > 0)
+        {
+            MessageBox.Show(this, string.Join(Environment.NewLine, errors),
+                "Some items could not be permanently deleted",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            FocusFileList();
         }
     }
 
@@ -1864,7 +1981,9 @@ public partial class MainWindow : Window
 
         var index = selected is null ? 0 : _images.IndexOf(selected);
         _openingViewer = true;
-        var viewer = new ViewerWindow(_images.ToArray(), index, _imageCache, _imageProperties, fullscreen: false);
+        var viewer = new ViewerWindow(
+            _images.ToArray(), index, _imageCache, _imageProperties, fullscreen: false,
+            imageDeletedCallback: SyncAfterViewerImageDeletedAsync);
         viewer.Closed += (_, _) =>
         {
             Show();
@@ -1914,6 +2033,7 @@ public partial class MainWindow : Window
         RenameMenuItem.IsEnabled = !_isComputerView && selected.Count == 1 &&
                                    !selected[0].IsParentDirectory && !selected[0].IsDrive;
         DeleteMenuItem.IsEnabled = hasMutableSelection;
+        DeletePermanentlyMenuItem.IsEnabled = hasMutableSelection;
         DeleteButton.IsEnabled = hasMutableSelection;
         CopyMenuItem.IsEnabled = hasMutableSelection;
         CutMenuItem.IsEnabled = hasMutableSelection;

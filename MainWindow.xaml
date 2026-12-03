@@ -36,6 +36,11 @@
                           Click="Rename_Click"
                           IsEnabled="False" />
                 <MenuItem x:Name="DeleteMenuItem" Header="_Delete" InputGestureText="Delete" Click="Delete_Click" IsEnabled="False" />
+                <MenuItem x:Name="DeletePermanentlyMenuItem"
+                          Header="Delete _Permanently"
+                          InputGestureText="Shift+Del"
+                          Click="DeletePermanently_Click"
+                          IsEnabled="False" />
                 <MenuItem x:Name="RotateLeftMenuItem"
                           Header="Rotate _Left"
                           InputGestureText="Ctrl+Shift+Left"
