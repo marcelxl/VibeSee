@@ -10,12 +10,13 @@
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
     <Copyright>Copyright 2026 XL</Copyright>
-    <ApplicationIcon>Assets\OriginalResources\group_icon_APPLICATIONICON_lang_0409.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\VibeSee.ico</ApplicationIcon>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
   <ItemGroup>
-    <Resource Include="Assets\OriginalResources\group_icon_APPLICATIONICON_lang_0409.ico" />
+    <Resource Include="Assets\VibeSee.ico" />
+    <Resource Include="Assets\VibeSeeLogo.png" />
   </ItemGroup>
 </Project>

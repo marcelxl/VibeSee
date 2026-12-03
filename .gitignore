@@ -12,6 +12,7 @@ installer-output/
 *.user
 *.suo
 .vscode/mcp.json
+Assets/OriginalResources/
 
 # Operating system
 .DS_Store
