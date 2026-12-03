@@ -1,11 +1,16 @@
+using System.Diagnostics;
 using System.ComponentModel;
+using System.Globalization;
 using System.IO;
+using System.Security;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Microsoft.VisualBasic.FileIO;
+using VisualBasicFileSystem = Microsoft.VisualBasic.FileIO.FileSystem;
 using VibeSee.Models;
 using VibeSee.Services;
 
@@ -13,8 +18,9 @@ namespace VibeSee;
 
 public partial class ViewerWindow : Window
 {
-    private readonly IReadOnlyList<ImageEntry> _images;
+    private readonly List<ImageEntry> _images;
     private readonly ImageCacheService _cache;
+    private readonly ImagePropertiesService _imageProperties;
     private readonly DispatcherTimer _slideshowTimer;
     private readonly DispatcherTimer _cursorTimer;
     private readonly DispatcherTimer _overlayTimer;
@@ -53,13 +59,15 @@ public partial class ViewerWindow : Window
         IReadOnlyList<ImageEntry> images,
         int index,
         ImageCacheService cache,
+        ImagePropertiesService imageProperties,
         bool fullscreen,
         bool startSlideshow = false)
     {
         InitializeComponent();
-        _images = images;
+        _images = images.ToList();
         _index = index;
         _cache = cache;
+        _imageProperties = imageProperties;
         _startSlideshow = startSlideshow;
         _slideshowTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(SlideshowOptions.Current.IntervalSeconds) };
         _slideshowTimer.Tick += SlideshowTimer_Tick;
@@ -93,6 +101,7 @@ public partial class ViewerWindow : Window
     {
         if (_images.Count == 0)
         {
+            ClearImageStatus();
             ViewerMessage.Text = "No images to display";
             return;
         }
@@ -113,15 +122,21 @@ public partial class ViewerWindow : Window
         _loadCancellation?.Dispose();
         _loadCancellation = new CancellationTokenSource();
         var token = _loadCancellation.Token;
+        var rotation = _rotation;
         ViewerFileName.Text = entry.Name;
+        ViewerFileIcon.Source = ShellIconService.GetFileIcon(Path.GetExtension(entry.FullPath));
+        ViewerFileSegment.ToolTip = entry.FullPath;
         ViewerPosition.Text = $"{_index + 1} / {_images.Count}";
-        ViewerResolution.Text = "Loading...";
-        ViewerDepth.Text = "Loading...";
+        ViewerFileSize.Text = GetFileSizeDisplay(entry.FullPath);
+        ViewerProperties.Text = "Loading...";
+        ViewerLoadTime.Text = "Loading...";
         ViewerMessage.Text = "Loading image...";
         Title = $"{entry.Name} - VibeSee Viewer";
+        var propertiesTask = Task.Run(() => _imageProperties.GetProperties(entry.FullPath, rotation));
 
         try
         {
+            var stopwatch = Stopwatch.StartNew();
             var image = await _cache.GetImageAsync(entry, token);
             if (generation != _loadGeneration || token.IsCancellationRequested)
             {
@@ -129,10 +144,10 @@ public partial class ViewerWindow : Window
             }
 
             ViewerImage.Source = image;
+            stopwatch.Stop();
+            ViewerLoadTime.Text = FormatLoadTime(stopwatch.Elapsed);
             ViewerImage.Width = image.PixelWidth;
             ViewerImage.Height = image.PixelHeight;
-            ViewerResolution.Text = $"{image.PixelWidth}x{image.PixelHeight}";
-            ViewerDepth.Text = $"{image.Format.BitsPerPixel}-bit";
             ViewerMessage.Text = string.Empty;
             ImageTranslation.X = 0;
             ImageTranslation.Y = 0;
@@ -143,6 +158,12 @@ public partial class ViewerWindow : Window
             else
             {
                 ApplyTransform();
+            }
+
+            var properties = await propertiesTask;
+            if (generation == _loadGeneration && _rotation == rotation)
+            {
+                ViewerProperties.Text = string.IsNullOrEmpty(properties) ? "Unavailable" : properties;
             }
 
             _prefetchCancellation?.Cancel();
@@ -159,8 +180,8 @@ public partial class ViewerWindow : Window
             {
                 ViewerImage.Source = null;
                 ViewerMessage.Text = $"Cannot decode {entry.Name}: {exception.Message}";
-                ViewerResolution.Text = "Unavailable";
-                ViewerDepth.Text = "—";
+                ViewerProperties.Text = "Unavailable";
+                ViewerLoadTime.Text = "Unavailable";
             }
         }
     }
@@ -240,6 +261,8 @@ public partial class ViewerWindow : Window
         {
             ApplyTransform();
         }
+
+        _ = UpdateImagePropertiesAsync(_images[_index], _loadGeneration, _rotation);
     }
 
     private void SetZoom(double scale)
@@ -247,7 +270,6 @@ public partial class ViewerWindow : Window
         _fitMode = false;
         _scale = Math.Clamp(scale, 0.1, 16);
         ApplyTransform();
-        ViewerZoom.Text = $"{_scale:P0}";
     }
 
     private void ApplyFit()
@@ -267,7 +289,6 @@ public partial class ViewerWindow : Window
         ImageTranslation.X = 0;
         ImageTranslation.Y = 0;
         ApplyTransform();
-        ViewerZoom.Text = "Fit";
     }
 
     private void ApplyTransform()
@@ -284,7 +305,78 @@ public partial class ViewerWindow : Window
 
         ImageRotation.Angle = _rotation;
         ClampPan();
-        ViewerZoom.Text = $"{_scale:P0}";
+        UpdateZoomStatus();
+    }
+
+    private void UpdateZoomStatus()
+    {
+        var percentage = Math.Round(_scale * 100, MidpointRounding.AwayFromZero);
+        ViewerZoom.Text = $"{percentage.ToString(CultureInfo.InvariantCulture)}%";
+    }
+
+    private async Task UpdateImagePropertiesAsync(ImageEntry entry, long generation, int rotation)
+    {
+        var properties = await Task.Run(() => _imageProperties.GetProperties(entry.FullPath, rotation));
+        if (generation == _loadGeneration && rotation == _rotation &&
+            entry.FullPath.Equals(CurrentPath, StringComparison.OrdinalIgnoreCase))
+        {
+            ViewerProperties.Text = string.IsNullOrEmpty(properties) ? "Unavailable" : properties;
+        }
+    }
+
+    private static string GetFileSizeDisplay(string path)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            info.Refresh();
+            return info.Exists ? FormatFileSize(info.Length) : "Unavailable";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or NotSupportedException or SecurityException)
+        {
+            return "Unavailable";
+        }
+    }
+
+    private static string FormatFileSize(long bytes)
+    {
+        string[] units = ["B", "KB", "MB", "GB", "TB"];
+        double value = bytes;
+        var unit = 0;
+        while (value >= 1024 && unit < units.Length - 1)
+        {
+            value /= 1024;
+            unit++;
+        }
+
+        return $"{value.ToString("0.#", CultureInfo.InvariantCulture)} {units[unit]}";
+    }
+
+    private static string FormatLoadTime(TimeSpan elapsed)
+    {
+        if (elapsed.TotalMilliseconds < 1)
+        {
+            return "Loaded in < 1 ms";
+        }
+
+        return elapsed.TotalMilliseconds >= 1000
+            ? $"Loaded in {elapsed.TotalSeconds.ToString("0.00", CultureInfo.InvariantCulture)} s"
+            : $"Loaded in {Math.Round(elapsed.TotalMilliseconds).ToString(CultureInfo.InvariantCulture)} ms";
+    }
+
+    private void ClearImageStatus()
+    {
+        ViewerFileName.Text = string.Empty;
+        ViewerFileIcon.Source = null;
+        ViewerFileSegment.ToolTip = null;
+        ViewerPosition.Text = "0 / 0";
+        ViewerFileSize.Text = "—";
+        ViewerProperties.Text = "—";
+        ViewerZoom.Text = "—";
+        ViewerLoadTime.Text = "—";
+        DeleteImageMenuItem.IsEnabled = false;
+        UpdateSlideshowCommands();
     }
 
     private Size GetRotatedImageBounds(BitmapSource image) =>
@@ -500,6 +592,9 @@ public partial class ViewerWindow : Window
             case Key.End:
                 await NavigateToAsync(_images.Count - 1);
                 break;
+            case Key.Delete:
+                await DeleteCurrentImageAsync();
+                break;
             case Key.Add:
             case Key.OemPlus:
                 ZoomIn();
@@ -522,7 +617,7 @@ public partial class ViewerWindow : Window
         }
 
         if (e.Key is Key.Escape or Key.Space or Key.Right or Key.PageDown or Key.Back or Key.Left or
-            Key.PageUp or Key.Home or Key.End or Key.Add or Key.OemPlus or Key.Subtract or Key.OemMinus or
+            Key.PageUp or Key.Home or Key.End or Key.Delete or Key.Add or Key.OemPlus or Key.Subtract or Key.OemMinus or
             Key.Multiply or Key.Divide or Key.Oem2 or Key.OemBackslash or Key.F5 or Key.F11 or Key.S)
         {
             e.Handled = true;
@@ -579,6 +674,81 @@ public partial class ViewerWindow : Window
         }
     }
 
+    private async Task DeleteCurrentImageAsync()
+    {
+        if (_images.Count == 0 || _navigationPending || _isSavingRotation)
+        {
+            return;
+        }
+
+        var path = CurrentPath;
+        var result = MessageBox.Show(
+            this,
+            $"Move {Path.GetFileName(path)} to the Recycle Bin?",
+            "Delete Image",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (result != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        _navigationPending = true;
+        try
+        {
+            if (!await ResolvePendingRotationAsync())
+            {
+                return;
+            }
+
+            var deletedIndex = _index;
+            path = CurrentPath;
+            VisualBasicFileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+            _cache.Invalidate(path);
+            _imageProperties.Invalidate(path);
+            _images.RemoveAt(deletedIndex);
+            if (_images.Count < 2 && _slideshowActive)
+            {
+                StopSlideshow();
+            }
+
+            if (_images.Count == 0)
+            {
+                _index = 0;
+                _currentPath = null;
+                ViewerImage.Source = null;
+                ViewerMessage.Text = "No images to display";
+                ClearImageStatus();
+                UpdateRotationCommands(string.Empty);
+                Title = "VibeSee Viewer";
+                return;
+            }
+
+            _index = Math.Min(deletedIndex, _images.Count - 1);
+            _currentPath = null;
+            if (_slideshowActive && SlideshowOptions.Current.Shuffle)
+            {
+                BuildShuffledOrder();
+            }
+
+            await LoadCurrentImageAsync();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or NotSupportedException or SecurityException)
+        {
+            MessageBox.Show(
+                this,
+                $"Could not delete the image: {exception.Message}",
+                "Delete Image",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+        finally
+        {
+            _navigationPending = false;
+        }
+    }
+
     private async Task<bool> ResolvePendingRotationAsync()
     {
         if (_rotation == 0 || !IsJpegPath(CurrentPath))
@@ -606,6 +776,7 @@ public partial class ViewerWindow : Window
             var degrees = _rotation;
             await Task.Run(() => LosslessJpegOrientationService.SaveRotation(path, degrees));
             _cache.Invalidate(path);
+            _imageProperties.Invalidate(path);
             ResetRotation();
             await LoadCurrentImageAsync();
             return true;
@@ -638,6 +809,11 @@ public partial class ViewerWindow : Window
         else
         {
             ApplyTransform();
+        }
+
+        if (_images.Count > 0)
+        {
+            _ = UpdateImagePropertiesAsync(_images[_index], _loadGeneration, _rotation);
         }
     }
 
@@ -941,6 +1117,7 @@ public partial class ViewerWindow : Window
         var enabled = _images.Count >= 2;
         SlideshowButton.IsEnabled = enabled;
         SlideshowMenuItem.IsEnabled = enabled;
+        DeleteImageMenuItem.IsEnabled = _images.Count > 0 && !_navigationPending && !_isSavingRotation;
     }
 
     private void Slideshow_Click(object sender, RoutedEventArgs e)
@@ -953,6 +1130,11 @@ public partial class ViewerWindow : Window
         {
             StartSlideshow();
         }
+    }
+
+    private async void DeleteImage_Click(object sender, RoutedEventArgs e)
+    {
+        await DeleteCurrentImageAsync();
     }
 
     private void SlideshowSettings_Click(object sender, RoutedEventArgs e)
@@ -987,7 +1169,7 @@ public partial class ViewerWindow : Window
         {
             if (!_isFullscreen)
             {
-                ViewerZoom.Text = $"Prefetch failed: {e.Entry.Name}";
+                ShowSlideshowStatus($"Prefetch failed: {e.Entry.Name}");
             }
         }));
     }

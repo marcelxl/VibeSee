@@ -14,6 +14,11 @@ public sealed class ImagePropertiesService
 
     public string GetProperties(string path)
     {
+        return GetProperties(path, 0);
+    }
+
+    public string GetProperties(string path, int additionalRotationDegrees)
+    {
         try
         {
             var fullPath = Path.GetFullPath(path);
@@ -31,7 +36,7 @@ public sealed class ImagePropertiesService
                 key = new CacheKey(fullPath, info.Length, info.LastWriteTimeUtc.Ticks, generation);
                 if (_cache.TryGetValue(key, out var cached))
                 {
-                    return cached;
+                    return ApplyRotation(cached, additionalRotationDegrees);
                 }
             }
 
@@ -80,7 +85,7 @@ public sealed class ImagePropertiesService
                 }
             }
 
-            return properties;
+            return ApplyRotation(properties, additionalRotationDegrees);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                            ArgumentException or NotSupportedException or InvalidOperationException or
@@ -88,6 +93,29 @@ public sealed class ImagePropertiesService
         {
             return string.Empty;
         }
+    }
+
+    private static string ApplyRotation(string properties, int additionalRotationDegrees)
+    {
+        if (additionalRotationDegrees % 180 == 0)
+        {
+            return properties;
+        }
+
+        var firstSeparator = properties.IndexOf('x');
+        var secondSeparator = firstSeparator < 0
+            ? -1
+            : properties.IndexOfAny(['x', ' '], firstSeparator + 1);
+        if (firstSeparator <= 0 || secondSeparator <= firstSeparator + 1)
+        {
+            return properties;
+        }
+
+        return string.Concat(
+            properties.AsSpan(firstSeparator + 1, secondSeparator - firstSeparator - 1),
+            "x",
+            properties.AsSpan(0, firstSeparator),
+            properties.AsSpan(secondSeparator));
     }
 
     public void Invalidate(string filePath)

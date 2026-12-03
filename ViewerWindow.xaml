@@ -23,6 +23,11 @@
         </Grid.RowDefinitions>
         <Menu Grid.Row="0" x:Name="ViewerMenu">
             <MenuItem Header="_Image">
+                <MenuItem Header="_Delete Image..."
+                          x:Name="DeleteImageMenuItem"
+                          InputGestureText="Delete"
+                          Click="DeleteImage_Click" />
+                <Separator />
                 <MenuItem x:Name="RotateLeftMenuItem"
                           Header="Rotate _Left"
                           InputGestureText="Ctrl+Shift+Left"
@@ -152,16 +157,64 @@
                        FontSize="13"
                        FontWeight="SemiBold" />
         </Border>
-        <StatusBar Grid.Row="3" x:Name="ViewerStatusBar">
-            <StatusBarItem><TextBlock x:Name="ViewerFileName" /></StatusBarItem>
-            <Separator />
-            <StatusBarItem><TextBlock x:Name="ViewerPosition" /></StatusBarItem>
-            <Separator />
-            <StatusBarItem><TextBlock x:Name="ViewerResolution" /></StatusBarItem>
-            <Separator />
-            <StatusBarItem><TextBlock x:Name="ViewerDepth" /></StatusBarItem>
-            <Separator />
-            <StatusBarItem><TextBlock x:Name="ViewerZoom" /></StatusBarItem>
-        </StatusBar>
+        <Border Grid.Row="3"
+                x:Name="ViewerStatusBar"
+                Background="#FF202020"
+                BorderBrush="#FF3A3A3A"
+                BorderThickness="0,1,0,0"
+                Padding="4,0">
+            <Grid Height="28">
+                <Grid.Resources>
+                    <Style TargetType="{x:Type TextBlock}">
+                        <Setter Property="Foreground" Value="#FFF1F1F1" />
+                        <Setter Property="FontSize" Value="12" />
+                    </Style>
+                </Grid.Resources>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Padding="6,0" BorderBrush="#FF3A3A3A" BorderThickness="0,0,1,0">
+                    <TextBlock x:Name="ViewerPosition" VerticalAlignment="Center" />
+                </Border>
+                <Border x:Name="ViewerFileSegment"
+                        Grid.Column="1"
+                        Padding="6,0"
+                        BorderBrush="#FF3A3A3A"
+                        BorderThickness="0,0,1,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Image x:Name="ViewerFileIcon"
+                               Width="16"
+                               Height="16"
+                               VerticalAlignment="Center" />
+                        <TextBlock x:Name="ViewerFileName"
+                                   Grid.Column="1"
+                                   Margin="6,0,0,0"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                </Border>
+                <Border Grid.Column="2" Padding="6,0" BorderBrush="#FF3A3A3A" BorderThickness="0,0,1,0">
+                    <TextBlock x:Name="ViewerFileSize" VerticalAlignment="Center" />
+                </Border>
+                <Border Grid.Column="3" Padding="6,0" BorderBrush="#FF3A3A3A" BorderThickness="0,0,1,0">
+                    <TextBlock x:Name="ViewerProperties" VerticalAlignment="Center" />
+                </Border>
+                <Border Grid.Column="4" Padding="6,0" BorderBrush="#FF3A3A3A" BorderThickness="0,0,1,0">
+                    <TextBlock x:Name="ViewerZoom" VerticalAlignment="Center" />
+                </Border>
+                <Border Grid.Column="5" Padding="6,0">
+                    <TextBlock x:Name="ViewerLoadTime" VerticalAlignment="Center" />
+                </Border>
+            </Grid>
+        </Border>
     </Grid>
 </Window>

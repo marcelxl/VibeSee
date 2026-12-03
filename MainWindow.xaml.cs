@@ -937,7 +937,7 @@ public partial class MainWindow : Window
         }
 
         _openingViewer = true;
-        var viewer = new ViewerWindow(_images.ToArray(), index, _imageCache, fullscreen, startSlideshow);
+        var viewer = new ViewerWindow(_images.ToArray(), index, _imageCache, _imageProperties, fullscreen, startSlideshow);
         viewer.Closed += (_, _) =>
         {
             Show();
@@ -1846,7 +1846,7 @@ public partial class MainWindow : Window
 
         var index = selected is null ? 0 : _images.IndexOf(selected);
         _openingViewer = true;
-        var viewer = new ViewerWindow(_images.ToArray(), index, _imageCache, fullscreen: false);
+        var viewer = new ViewerWindow(_images.ToArray(), index, _imageCache, _imageProperties, fullscreen: false);
         viewer.Closed += (_, _) =>
         {
             Show();
