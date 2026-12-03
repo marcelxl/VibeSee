@@ -7,6 +7,7 @@
         MinWidth="760"
         MinHeight="480"
         Icon="pack://application:,,,/Assets/VibeSee.ico"
+        ToolTipService.InitialShowDelay="400"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         Loaded="MainWindow_Loaded"
@@ -51,8 +52,8 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <DockPanel Grid.Row="0" LastChildFill="True">
-                <Button DockPanel.Dock="Left" Width="32" Margin="0,0,4,0" ToolTip="Up one level" Click="UpOneLevel_Click">↑</Button>
-                <Button DockPanel.Dock="Right" Margin="4,0,0,0" Padding="12,2" Click="GoToPath_Click">Go</Button>
+                <Button DockPanel.Dock="Left" Width="32" Margin="0,0,4,0" ToolTip="Up one level (Backspace)" Click="UpOneLevel_Click">↑</Button>
+                <Button DockPanel.Dock="Right" Margin="4,0,0,0" Padding="12,2" ToolTip="Go to path (Enter)" Click="GoToPath_Click">Go</Button>
                 <TextBox x:Name="PathBox" VerticalContentAlignment="Center" KeyDown="PathBox_KeyDown" />
             </DockPanel>
             <ToolBarTray Grid.Row="1" IsLocked="True">
@@ -84,10 +85,10 @@
                         <Image Source="{StaticResource IconRotateRight}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
                     <Separator />
-                    <Button ToolTip="Delete selected files" Click="Delete_Click">
+                    <Button ToolTip="Delete selected files (Delete)" Click="Delete_Click">
                         <Image Source="{StaticResource IconDelete}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
-                    <Button ToolTip="Fullscreen viewer" Click="FullscreenViewer_Click">
+                    <Button ToolTip="Fullscreen viewer (Ctrl+F, Alt+Enter)" Click="FullscreenViewer_Click">
                         <Image Source="{StaticResource IconFullscreen}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
                     <Separator />

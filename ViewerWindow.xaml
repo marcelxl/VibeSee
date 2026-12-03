@@ -8,6 +8,7 @@
         MinHeight="300"
         Background="Black"
         Icon="pack://application:,,,/Assets/VibeSee.ico"
+        ToolTipService.InitialShowDelay="400"
         WindowStartupLocation="CenterScreen"
         PreviewKeyDown="ViewerWindow_PreviewKeyDown"
         Closed="ViewerWindow_Closed">
@@ -18,23 +19,23 @@
             <RowDefinition x:Name="StatusRow" Height="Auto" />
         </Grid.RowDefinitions>
         <ToolBar Grid.Row="0" x:Name="ViewerToolbar">
-            <Button ToolTip="Previous image" Click="Previous_Click">
+            <Button ToolTip="Previous image (Backspace / Left Arrow / Page Up)" Click="Previous_Click">
                 <Image Source="{StaticResource IconPrevious}" Style="{StaticResource ToolbarIconImageStyle}" />
             </Button>
-            <Button ToolTip="Next image" Click="Next_Click">
+            <Button ToolTip="Next image (Space / Right Arrow / Page Down)" Click="Next_Click">
                 <Image Source="{StaticResource IconNext}" Style="{StaticResource ToolbarIconImageStyle}" />
             </Button>
             <Separator />
-            <Button ToolTip="Zoom in" Click="ZoomIn_Click">
+            <Button ToolTip="Zoom in (+)" Click="ZoomIn_Click">
                 <Image Source="{StaticResource IconZoomIn}" Style="{StaticResource ToolbarIconImageStyle}" />
             </Button>
-            <Button ToolTip="Zoom out" Click="ZoomOut_Click">
+            <Button ToolTip="Zoom out (-)" Click="ZoomOut_Click">
                 <Image Source="{StaticResource IconZoomOut}" Style="{StaticResource ToolbarIconImageStyle}" />
             </Button>
-            <Button ToolTip="Fit to window" Click="Fit_Click">
+            <Button ToolTip="Fit to window (*)" Click="Fit_Click">
                 <Image Source="{StaticResource IconFitToWindow}" Style="{StaticResource ToolbarIconImageStyle}" />
             </Button>
-            <Button ToolTip="Actual size" Click="ActualSize_Click">
+            <Button ToolTip="Actual size (/)" Click="ActualSize_Click">
                 <Image Source="{StaticResource IconActualSize}" Style="{StaticResource ToolbarIconImageStyle}" />
             </Button>
             <Separator />
@@ -45,7 +46,7 @@
                 <Image Source="{StaticResource IconRotateRight}" Style="{StaticResource ToolbarIconImageStyle}" />
             </Button>
             <Separator />
-            <Button ToolTip="Fullscreen" Click="Fullscreen_Click">
+            <Button ToolTip="Fullscreen (Ctrl+F / Alt+Enter / F11)" Click="Fullscreen_Click">
                 <Image Source="{StaticResource IconFullscreen}" Style="{StaticResource ToolbarIconImageStyle}" />
             </Button>
         </ToolBar>
