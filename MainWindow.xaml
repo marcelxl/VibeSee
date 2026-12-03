@@ -23,7 +23,7 @@
         <Menu Grid.Row="0">
             <MenuItem Header="_File">
                 <MenuItem Header="_Open image..." Click="OpenImage_Click" />
-                <MenuItem Header="_Refresh" InputGestureText="F5" Click="Refresh_Click" />
+                <MenuItem Header="_Refresh" Click="Refresh_Click" />
                 <Separator />
                 <MenuItem Header="E_xit" Click="Exit_Click" />
             </MenuItem>
@@ -50,6 +50,13 @@
                 <MenuItem Header="_Details" Click="DetailsView_Click" />
                 <MenuItem Header="_Thumbnails" Click="ThumbnailsView_Click" />
                 <MenuItem Header="_Fullscreen Viewer" InputGestureText="Ctrl+F" Click="FullscreenViewer_Click" />
+                <Separator />
+                <MenuItem x:Name="SlideshowMenuItem"
+                          Header="_Start Slideshow"
+                          InputGestureText="F5 / S"
+                          Click="Slideshow_Click"
+                          IsEnabled="False" />
+                <MenuItem Header="Slideshow _Settings..." Click="SlideshowSettings_Click" />
             </MenuItem>
             <MenuItem Header="_Help">
                 <MenuItem Header="_About..." Click="About_Click" />
@@ -86,6 +93,13 @@
                     </Button>
                     <Button ToolTip="Actual size" Click="ActualSize_Click">
                         <Image Source="{StaticResource IconActualSize}" Style="{StaticResource ToolbarIconImageStyle}" />
+                    </Button>
+                    <Separator />
+                    <Button x:Name="SlideshowButton"
+                            ToolTip="Start Slideshow (F5 / S)"
+                            Click="Slideshow_Click"
+                            IsEnabled="False">
+                        <Image Source="{StaticResource IconSlideshow}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
                     <Separator />
                     <Button x:Name="RotateLeftButton" ToolTip="Rotate left (Ctrl+Shift+Left)" Click="RotateLeft_Click" IsEnabled="False">

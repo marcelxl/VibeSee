@@ -3,7 +3,9 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using VibeSee.Models;
 using VibeSee.Services;
 
@@ -13,6 +15,11 @@ public partial class ViewerWindow : Window
 {
     private readonly IReadOnlyList<ImageEntry> _images;
     private readonly ImageCacheService _cache;
+    private readonly DispatcherTimer _slideshowTimer;
+    private readonly DispatcherTimer _cursorTimer;
+    private readonly DispatcherTimer _overlayTimer;
+    private readonly bool _startSlideshow;
+    private readonly List<int> _slideshowOrder = [];
     private CancellationTokenSource? _loadCancellation;
     private CancellationTokenSource? _prefetchCancellation;
     private int _index;
@@ -31,20 +38,40 @@ public partial class ViewerWindow : Window
     private bool _closePromptActive;
     private bool _allowClose;
     private bool _isSavingRotation;
+    private bool _slideshowActive;
+    private bool _slideshowPaused;
+    private bool _slideshowEnteredFullscreen;
+    private bool _cursorHidden;
+    private bool _slideshowAdvancePending;
+    private int _slideshowOrderPosition;
+    private Cursor? _cursorBeforeSlideshow;
     private WindowStyle _windowStyleBeforeFullscreen;
     private WindowState _windowStateBeforeFullscreen;
     private bool _topmostBeforeFullscreen;
 
-    public ViewerWindow(IReadOnlyList<ImageEntry> images, int index, ImageCacheService cache, bool fullscreen)
+    public ViewerWindow(
+        IReadOnlyList<ImageEntry> images,
+        int index,
+        ImageCacheService cache,
+        bool fullscreen,
+        bool startSlideshow = false)
     {
         InitializeComponent();
         _images = images;
         _index = index;
         _cache = cache;
+        _startSlideshow = startSlideshow;
+        _slideshowTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(SlideshowOptions.Current.IntervalSeconds) };
+        _slideshowTimer.Tick += SlideshowTimer_Tick;
+        _cursorTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _cursorTimer.Tick += CursorTimer_Tick;
+        _overlayTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1250) };
+        _overlayTimer.Tick += OverlayTimer_Tick;
         _cache.BackgroundDecodeFailed += Cache_BackgroundDecodeFailed;
         Loaded += ViewerWindow_Loaded;
         StateChanged += ViewerWindow_StateChanged;
         UpdateRotationCommands(CurrentPath);
+        UpdateSlideshowCommands();
         if (fullscreen)
         {
             Loaded += (_, _) => SetFullscreen(true);
@@ -56,6 +83,10 @@ public partial class ViewerWindow : Window
     private async void ViewerWindow_Loaded(object sender, RoutedEventArgs e)
     {
         await LoadCurrentImageAsync();
+        if (_startSlideshow)
+        {
+            StartSlideshow();
+        }
     }
 
     private async Task LoadCurrentImageAsync()
@@ -404,20 +435,64 @@ public partial class ViewerWindow : Window
             return;
         }
 
+        if (e.Key == Key.F5 || (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.None))
+        {
+            if (_slideshowActive)
+            {
+                StopSlideshow();
+            }
+            else
+            {
+                StartSlideshow();
+            }
+
+            e.Handled = true;
+            return;
+        }
+
         switch (e.Key)
         {
             case Key.Escape:
-                Close();
+                if (_slideshowActive)
+                {
+                    StopSlideshow();
+                }
+                else
+                {
+                    Close();
+                }
                 break;
             case Key.Space:
+                if (_slideshowActive)
+                {
+                    ToggleSlideshowPause();
+                    break;
+                }
+
+                Navigate(1);
+                break;
             case Key.Right:
             case Key.PageDown:
-                Navigate(1);
+                if (_slideshowActive && e.Key == Key.Right)
+                {
+                    await StepSlideshowAsync(1);
+                }
+                else
+                {
+                    Navigate(1);
+                }
                 break;
             case Key.Back:
             case Key.Left:
             case Key.PageUp:
-                Navigate(-1);
+                if (_slideshowActive && e.Key == Key.Left)
+                {
+                    await StepSlideshowAsync(-1);
+                }
+                else
+                {
+                    Navigate(-1);
+                }
                 break;
             case Key.Home:
                 await NavigateToAsync(0);
@@ -441,10 +516,6 @@ public partial class ViewerWindow : Window
             case Key.OemBackslash:
                 ActualSize();
                 break;
-            case Key.F5:
-                _cache.Invalidate(CurrentPath);
-                await LoadCurrentImageAsync();
-                break;
             case Key.F11:
                 SetFullscreen(!_isFullscreen);
                 break;
@@ -452,7 +523,7 @@ public partial class ViewerWindow : Window
 
         if (e.Key is Key.Escape or Key.Space or Key.Right or Key.PageDown or Key.Back or Key.Left or
             Key.PageUp or Key.Home or Key.End or Key.Add or Key.OemPlus or Key.Subtract or Key.OemMinus or
-            Key.Multiply or Key.Divide or Key.Oem2 or Key.OemBackslash or Key.F5 or Key.F11)
+            Key.Multiply or Key.Divide or Key.Oem2 or Key.OemBackslash or Key.F5 or Key.F11 or Key.S)
         {
             e.Handled = true;
         }
@@ -491,6 +562,15 @@ public partial class ViewerWindow : Window
             }
 
             _index = targetIndex;
+            if (_slideshowActive && SlideshowOptions.Current.Shuffle)
+            {
+                var orderPosition = _slideshowOrder.IndexOf(targetIndex);
+                if (orderPosition >= 0)
+                {
+                    _slideshowOrderPosition = orderPosition;
+                }
+            }
+
             await LoadCurrentImageAsync();
         }
         finally
@@ -570,6 +650,7 @@ public partial class ViewerWindow : Window
 
     private async void ViewerWindow_Closing(object? sender, CancelEventArgs e)
     {
+        StopSlideshow();
         if (_allowClose)
         {
             return;
@@ -644,6 +725,252 @@ public partial class ViewerWindow : Window
         }));
     }
 
+    private void StartSlideshow()
+    {
+        if (_slideshowActive || _images.Count < 2)
+        {
+            return;
+        }
+
+        _slideshowActive = true;
+        _slideshowPaused = false;
+        _slideshowEnteredFullscreen = SlideshowOptions.Current.StartInFullscreen && !_isFullscreen;
+        if (_slideshowEnteredFullscreen)
+        {
+            SetFullscreen(true);
+        }
+
+        if (SlideshowOptions.Current.Shuffle)
+        {
+            BuildShuffledOrder();
+        }
+
+        _slideshowTimer.Interval = TimeSpan.FromSeconds(SlideshowOptions.Current.IntervalSeconds);
+        _slideshowTimer.Start();
+        _cursorBeforeSlideshow = Cursor;
+        _cursorTimer.Start();
+        ShowSlideshowStatus($"Slideshow started ({SlideshowOptions.Current.IntervalSeconds}s)");
+    }
+
+    private void StopSlideshow()
+    {
+        if (!_slideshowActive)
+        {
+            return;
+        }
+
+        _slideshowActive = false;
+        _slideshowPaused = false;
+        _slideshowTimer.Stop();
+        _cursorTimer.Stop();
+        RestoreCursor();
+        if (_slideshowEnteredFullscreen)
+        {
+            _slideshowEnteredFullscreen = false;
+            SetFullscreen(false);
+        }
+    }
+
+    private void ToggleSlideshowPause()
+    {
+        if (!_slideshowActive)
+        {
+            return;
+        }
+
+        _slideshowPaused = !_slideshowPaused;
+        if (_slideshowPaused)
+        {
+            _slideshowTimer.Stop();
+            ShowSlideshowStatus("Paused");
+        }
+        else
+        {
+            _slideshowTimer.Start();
+            ShowSlideshowStatus("Resumed");
+        }
+    }
+
+    private async void SlideshowTimer_Tick(object? sender, EventArgs e)
+    {
+        if (!_slideshowActive || _slideshowPaused || _slideshowAdvancePending)
+        {
+            return;
+        }
+
+        var nextIndex = GetNextSlideshowIndex();
+        if (nextIndex is null)
+        {
+            StopSlideshow();
+            return;
+        }
+
+        _slideshowAdvancePending = true;
+        try
+        {
+            await NavigateToAsync(nextIndex.Value);
+        }
+        finally
+        {
+            _slideshowAdvancePending = false;
+        }
+    }
+
+    private int? GetNextSlideshowIndex()
+    {
+        if (SlideshowOptions.Current.Shuffle)
+        {
+            if (_slideshowOrderPosition < _slideshowOrder.Count - 1)
+            {
+                return _slideshowOrder[_slideshowOrderPosition + 1];
+            }
+
+            if (!SlideshowOptions.Current.Loop)
+            {
+                return null;
+            }
+
+            BuildShuffledOrder();
+            return _slideshowOrder[1];
+        }
+
+        if (_index < _images.Count - 1)
+        {
+            return _index + 1;
+        }
+
+        return SlideshowOptions.Current.Loop ? 0 : null;
+    }
+
+    private void BuildShuffledOrder()
+    {
+        var remaining = Enumerable.Range(0, _images.Count).Where(index => index != _index).ToArray();
+        for (var index = remaining.Length - 1; index > 0; index--)
+        {
+            var other = Random.Shared.Next(index + 1);
+            (remaining[index], remaining[other]) = (remaining[other], remaining[index]);
+        }
+
+        _slideshowOrder.Clear();
+        _slideshowOrder.Add(_index);
+        _slideshowOrder.AddRange(remaining);
+        _slideshowOrderPosition = 0;
+    }
+
+    private async Task StepSlideshowAsync(int direction)
+    {
+        if (_images.Count < 2)
+        {
+            return;
+        }
+
+        ResetSlideshowInterval();
+        var nextIndex = (_index + direction + _images.Count) % _images.Count;
+        await NavigateToAsync(nextIndex);
+    }
+
+    private void ResetSlideshowInterval()
+    {
+        if (!_slideshowActive || _slideshowPaused)
+        {
+            return;
+        }
+
+        _slideshowTimer.Stop();
+        _slideshowTimer.Start();
+    }
+
+    private void ViewerWindow_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_slideshowActive)
+        {
+            return;
+        }
+
+        if (_cursorHidden)
+        {
+            RestoreCursor();
+        }
+
+        _cursorTimer.Stop();
+        _cursorTimer.Start();
+    }
+
+    private void CursorTimer_Tick(object? sender, EventArgs e)
+    {
+        _cursorTimer.Stop();
+        if (_slideshowActive)
+        {
+            Cursor = Cursors.None;
+            _cursorHidden = true;
+        }
+    }
+
+    private void RestoreCursor()
+    {
+        if (!_cursorHidden && !_slideshowActive)
+        {
+            Cursor = _cursorBeforeSlideshow;
+            return;
+        }
+
+        Cursor = _cursorBeforeSlideshow;
+        _cursorHidden = false;
+    }
+
+    private void ShowSlideshowStatus(string message)
+    {
+        _overlayTimer.Stop();
+        SlideshowStatusOverlay.BeginAnimation(UIElement.OpacityProperty, null);
+        SlideshowStatusText.Text = message;
+        SlideshowStatusOverlay.Opacity = 1;
+        SlideshowStatusOverlay.Visibility = Visibility.Visible;
+        _overlayTimer.Start();
+    }
+
+    private void OverlayTimer_Tick(object? sender, EventArgs e)
+    {
+        _overlayTimer.Stop();
+        var animation = new DoubleAnimation(0, TimeSpan.FromMilliseconds(250));
+        animation.Completed += (_, _) => SlideshowStatusOverlay.Visibility = Visibility.Collapsed;
+        SlideshowStatusOverlay.BeginAnimation(UIElement.OpacityProperty, animation);
+    }
+
+    private void UpdateSlideshowCommands()
+    {
+        var enabled = _images.Count >= 2;
+        SlideshowButton.IsEnabled = enabled;
+        SlideshowMenuItem.IsEnabled = enabled;
+    }
+
+    private void Slideshow_Click(object sender, RoutedEventArgs e)
+    {
+        if (_slideshowActive)
+        {
+            StopSlideshow();
+        }
+        else
+        {
+            StartSlideshow();
+        }
+    }
+
+    private void SlideshowSettings_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SlideshowSettingsDialog(SlideshowOptions.Current) { Owner = this };
+        if (dialog.ShowDialog() == true)
+        {
+            SlideshowOptions.Current = dialog.Options;
+            _slideshowTimer.Interval = TimeSpan.FromSeconds(dialog.Options.IntervalSeconds);
+            if (_slideshowActive && dialog.Options.Shuffle)
+            {
+                BuildShuffledOrder();
+            }
+
+            ResetSlideshowInterval();
+        }
+    }
+
     private void Previous_Click(object sender, RoutedEventArgs e) => Navigate(-1);
     private void Next_Click(object sender, RoutedEventArgs e) => Navigate(1);
     private void ZoomIn_Click(object sender, RoutedEventArgs e) => ZoomIn();
@@ -667,6 +994,10 @@ public partial class ViewerWindow : Window
 
     private void ViewerWindow_Closed(object? sender, EventArgs e)
     {
+        _slideshowTimer.Stop();
+        _cursorTimer.Stop();
+        _overlayTimer.Stop();
+        RestoreCursor();
         _loadGeneration++;
         _loadCancellation?.Cancel();
         _loadCancellation?.Dispose();

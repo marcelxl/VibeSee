@@ -201,16 +201,18 @@ public partial class MainWindow : Window
         _previewGeneration++;
         PreviewImage.Source = null;
         PreviewMessage.Text = "Select an image to preview";
+        _images.Clear();
+        UpdateSlideshowCommands();
 
         try
         {
             var images = await _imageSource.GetImagesAsync(fullPath, CancellationToken.None);
-            _images.Clear();
             foreach (var image in images)
             {
                 _images.Add(image);
             }
 
+            UpdateSlideshowCommands();
             StatusPosition.Text = $"0 / {_images.Count}";
             if (_images.Count == 0)
             {
@@ -233,6 +235,7 @@ public partial class MainWindow : Window
                                            System.Security.SecurityException)
         {
             _images.Clear();
+            UpdateSlideshowCommands();
             ClearSelectionStatus();
             PreviewImage.Source = null;
             PreviewMessage.Text = "Folder could not be read";
@@ -441,7 +444,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OpenViewer(string? preferredPath = null, bool fullscreen = false)
+    private void OpenViewer(string? preferredPath = null, bool fullscreen = false, bool startSlideshow = false)
     {
         if (_openingViewer || _images.Count == 0)
         {
@@ -459,7 +462,7 @@ public partial class MainWindow : Window
         }
 
         _openingViewer = true;
-        var viewer = new ViewerWindow(_images.ToArray(), index, _imageCache, fullscreen);
+        var viewer = new ViewerWindow(_images.ToArray(), index, _imageCache, fullscreen, startSlideshow);
         viewer.Closed += (_, _) =>
         {
             Show();
@@ -541,6 +544,17 @@ public partial class MainWindow : Window
             }
         }
 
+        if (e.Key == Key.F5 || (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.None))
+        {
+            if (_images.Count >= 2)
+            {
+                StartSlideshow();
+            }
+
+            e.Handled = true;
+            return;
+        }
+
         switch (e.Key)
         {
             case Key.Enter:
@@ -557,10 +571,6 @@ public partial class MainWindow : Window
                 break;
             case Key.Delete:
                 Delete_Click(sender, e);
-                e.Handled = true;
-                break;
-            case Key.F5:
-                Refresh_Click(sender, e);
                 e.Handled = true;
                 break;
         }
@@ -813,6 +823,24 @@ public partial class MainWindow : Window
     }
 
     private void FullscreenViewer_Click(object sender, RoutedEventArgs e) => OpenViewer(fullscreen: true);
+    private void Slideshow_Click(object sender, RoutedEventArgs e) => StartSlideshow();
+
+    private void StartSlideshow()
+    {
+        if (_images.Count >= 2)
+        {
+            OpenViewer(startSlideshow: true);
+        }
+    }
+
+    private void SlideshowSettings_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SlideshowSettingsDialog(SlideshowOptions.Current) { Owner = this };
+        if (dialog.ShowDialog() == true)
+        {
+            SlideshowOptions.Current = dialog.Options;
+        }
+    }
 
     private void Previous_Click(object sender, RoutedEventArgs e) => OpenViewerFromSelection(-1);
     private void Next_Click(object sender, RoutedEventArgs e) => OpenViewerFromSelection(1);
@@ -882,6 +910,13 @@ public partial class MainWindow : Window
         RotateRightButton.IsEnabled = enabled;
         RotateLeftMenuItem.IsEnabled = enabled;
         RotateRightMenuItem.IsEnabled = enabled;
+    }
+
+    private void UpdateSlideshowCommands()
+    {
+        var enabled = _images.Count >= 2;
+        SlideshowButton.IsEnabled = enabled;
+        SlideshowMenuItem.IsEnabled = enabled;
     }
 
     private async void RefreshSavedImage(string path)

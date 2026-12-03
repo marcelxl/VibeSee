@@ -11,6 +11,7 @@
         ToolTipService.InitialShowDelay="400"
         WindowStartupLocation="CenterScreen"
         PreviewKeyDown="ViewerWindow_PreviewKeyDown"
+        PreviewMouseMove="ViewerWindow_PreviewMouseMove"
         Closing="ViewerWindow_Closing"
         Closed="ViewerWindow_Closed">
     <Grid x:Name="RootGrid" Background="Black" ClipToBounds="True">
@@ -30,6 +31,14 @@
                           Header="Rotate _Right"
                           InputGestureText="Ctrl+Shift+Right"
                           Click="RotateRight_Click" />
+            </MenuItem>
+            <MenuItem Header="_View">
+                <MenuItem x:Name="SlideshowMenuItem"
+                          Header="_Start Slideshow"
+                          InputGestureText="F5 / S"
+                          Click="Slideshow_Click"
+                          IsEnabled="False" />
+                <MenuItem Header="Slideshow _Settings..." Click="SlideshowSettings_Click" />
             </MenuItem>
         </Menu>
         <ToolBar Grid.Row="1" x:Name="ViewerToolbar">
@@ -51,6 +60,13 @@
             </Button>
             <Button ToolTip="Actual size (/)" Click="ActualSize_Click">
                 <Image Source="{StaticResource IconActualSize}" Style="{StaticResource ToolbarIconImageStyle}" />
+            </Button>
+            <Separator />
+            <Button x:Name="SlideshowButton"
+                    ToolTip="Start Slideshow (F5 / S)"
+                    Click="Slideshow_Click"
+                    IsEnabled="False">
+                <Image Source="{StaticResource IconSlideshow}" Style="{StaticResource ToolbarIconImageStyle}" />
             </Button>
             <Separator />
             <Button x:Name="RotateLeftButton" ToolTip="Rotate left (Ctrl+Shift+Left)" Click="RotateLeft_Click">
@@ -120,6 +136,22 @@
                        TextWrapping="Wrap"
                        Margin="24" />
         </Grid>
+        <Border x:Name="SlideshowStatusOverlay"
+                Grid.Row="2"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom"
+                Margin="0,0,0,28"
+                Padding="16,8"
+                Background="#D91A1A1A"
+                CornerRadius="18"
+                IsHitTestVisible="False"
+                Opacity="0"
+                Visibility="Collapsed">
+            <TextBlock x:Name="SlideshowStatusText"
+                       Foreground="White"
+                       FontSize="13"
+                       FontWeight="SemiBold" />
+        </Border>
         <StatusBar Grid.Row="3" x:Name="ViewerStatusBar">
             <StatusBarItem><TextBlock x:Name="ViewerFileName" /></StatusBarItem>
             <Separator />
