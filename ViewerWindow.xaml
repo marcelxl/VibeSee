@@ -22,6 +22,14 @@
             <RowDefinition x:Name="StatusRow" Height="Auto" />
         </Grid.RowDefinitions>
         <Menu Grid.Row="0" x:Name="ViewerMenu">
+            <MenuItem Header="_Edit">
+                <MenuItem x:Name="RenameImageMenuItem"
+                          Header="Rename (F2)"
+                          InputGestureText="F2"
+                          ToolTip="Rename the current image (F2)"
+                          Click="RenameImage_Click"
+                          IsEnabled="False" />
+            </MenuItem>
             <MenuItem Header="_Image">
                 <MenuItem Header="_Delete Image..."
                           x:Name="DeleteImageMenuItem"

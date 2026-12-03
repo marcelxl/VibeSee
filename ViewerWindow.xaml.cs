@@ -500,6 +500,17 @@ public partial class ViewerWindow : Window
 
     private async void ViewerWindow_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.F2)
+        {
+            if (!_slideshowActive)
+            {
+                await RenameCurrentImageAsync();
+            }
+
+            e.Handled = true;
+            return;
+        }
+
         if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) ==
             (ModifierKeys.Control | ModifierKeys.Shift) &&
             e.Key is Key.Left or Key.Right)
@@ -749,6 +760,113 @@ public partial class ViewerWindow : Window
         }
     }
 
+    private async Task RenameCurrentImageAsync()
+    {
+        if (_images.Count == 0 || _slideshowActive || _navigationPending || _isSavingRotation)
+        {
+            return;
+        }
+
+        _navigationPending = true;
+        UpdateSlideshowCommands();
+        try
+        {
+            if (!await ResolvePendingRotationAsync())
+            {
+                return;
+            }
+
+            var oldPath = CurrentPath;
+            var dialog = new RenameDialog(oldPath, isDirectory: false) { Owner = this };
+            if (dialog.ShowDialog() != true ||
+                dialog.NewName.Equals(Path.GetFileName(oldPath), StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            var newPath = FileRenameService.Rename(
+                oldPath, dialog.NewName, isDirectory: false, _cache, _imageProperties);
+            var oldEntry = _images[_index];
+            _loadGeneration++;
+            _loadCancellation?.Cancel();
+            _loadCancellation?.Dispose();
+            _loadCancellation = null;
+            _prefetchCancellation?.Cancel();
+            _prefetchCancellation?.Dispose();
+            _prefetchCancellation = null;
+
+            if (!new FileSystemImageSource().IsSupportedImage(newPath))
+            {
+                _images.RemoveAt(_index);
+                MessageBox.Show(
+                    this,
+                    $"\"{Path.GetFileName(newPath)}\" is no longer a supported image format and will be removed from the viewer.",
+                    "Rename Image",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                if (_images.Count == 0)
+                {
+                    _index = 0;
+                    _currentPath = null;
+                    ViewerImage.Source = null;
+                    ViewerMessage.Text = "No images to display";
+                    ClearImageStatus();
+                    UpdateRotationCommands(string.Empty);
+                    Title = "VibeSee Viewer";
+                    return;
+                }
+
+                _index = Math.Min(_index, _images.Count - 1);
+                _currentPath = null;
+                await LoadCurrentImageAsync();
+                return;
+            }
+
+            var renamedEntry = new ImageEntry(newPath, oldEntry.Length, oldEntry.LastWriteTimeUtc);
+            _images[_index] = renamedEntry;
+            _currentPath = newPath;
+            _prefetchCancellation = new CancellationTokenSource();
+
+            ViewerFileName.Text = renamedEntry.Name;
+            ViewerFileIcon.Source = ShellIconService.GetFileIcon(Path.GetExtension(newPath));
+            ViewerFileSegment.ToolTip = newPath;
+            ViewerFileSize.Text = GetFileSizeDisplay(newPath);
+            ViewerPosition.Text = $"{_index + 1} / {_images.Count}";
+            var displayedProperties = ViewerProperties.Text;
+            var propertySeparator = displayedProperties.LastIndexOf(' ');
+            var newFormat = Path.GetExtension(newPath).TrimStart('.').ToLowerInvariant();
+            ViewerProperties.Text = propertySeparator > 0 &&
+                                    displayedProperties is not ("Loading..." or "Unavailable" or "—")
+                ? $"{displayedProperties[..propertySeparator]} {newFormat}"
+                : "Loading...";
+            Title = $"{renamedEntry.Name} - VibeSee Viewer";
+            UpdateRotationCommands(newPath);
+            if (ViewerImage.Source is null)
+            {
+                await LoadCurrentImageAsync();
+                return;
+            }
+
+            _ = UpdateImagePropertiesAsync(renamedEntry, _loadGeneration, _rotation);
+            _ = _cache.PrefetchAroundAsync(_images, _index, _prefetchCancellation.Token);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or NotSupportedException or SecurityException)
+        {
+            MessageBox.Show(
+                this,
+                $"Could not rename the image: {exception.Message}",
+                "Rename Image",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+        finally
+        {
+            _navigationPending = false;
+            UpdateSlideshowCommands();
+        }
+    }
+
     private async Task<bool> ResolvePendingRotationAsync()
     {
         if (_rotation == 0 || !IsJpegPath(CurrentPath))
@@ -910,6 +1028,7 @@ public partial class ViewerWindow : Window
 
         _slideshowActive = true;
         _slideshowPaused = false;
+        UpdateSlideshowCommands();
         _slideshowEnteredFullscreen = SlideshowOptions.Current.StartInFullscreen && !_isFullscreen;
         if (_slideshowEnteredFullscreen)
         {
@@ -937,6 +1056,7 @@ public partial class ViewerWindow : Window
 
         _slideshowActive = false;
         _slideshowPaused = false;
+        UpdateSlideshowCommands();
         _slideshowTimer.Stop();
         _cursorTimer.Stop();
         RestoreCursor();
@@ -1118,7 +1238,12 @@ public partial class ViewerWindow : Window
         SlideshowButton.IsEnabled = enabled;
         SlideshowMenuItem.IsEnabled = enabled;
         DeleteImageMenuItem.IsEnabled = _images.Count > 0 && !_navigationPending && !_isSavingRotation;
+        RenameImageMenuItem.IsEnabled = _images.Count > 0 && !_slideshowActive &&
+                                        !_navigationPending && !_isSavingRotation;
     }
+
+    private async void RenameImage_Click(object sender, RoutedEventArgs e) =>
+        await RenameCurrentImageAsync();
 
     private void Slideshow_Click(object sender, RoutedEventArgs e)
     {

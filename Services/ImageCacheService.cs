@@ -105,6 +105,50 @@ public sealed class ImageCacheService
         ImageInvalidated?.Invoke(this, new ImageInvalidatedEventArgs(fullPath));
     }
 
+    public void InvalidateDirectory(string path)
+    {
+        var fullPath = NormalizeDirectoryPath(path);
+        string[] affectedPaths;
+        lock (_gate)
+        {
+            affectedPaths = _pathGenerations.Keys
+                .Concat(_entries.Keys.Select(key => key.Path))
+                .Concat(_pending.Keys.Select(key => key.Path))
+                .Where(candidate => IsWithinDirectory(candidate, fullPath))
+                .Append(fullPath)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        }
+
+        foreach (var affectedPath in affectedPaths)
+        {
+            Invalidate(affectedPath);
+        }
+    }
+
+    private static string NormalizeDirectoryPath(string path)
+    {
+        var fullPath = Path.GetFullPath(path);
+        var root = Path.GetPathRoot(fullPath);
+        return root is not null && fullPath.Length > root.Length
+            ? fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            : fullPath;
+    }
+
+    private static bool IsWithinDirectory(string candidate, string directory)
+    {
+        if (candidate.Equals(directory, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var prefix = directory.EndsWith(Path.DirectorySeparatorChar) ||
+                     directory.EndsWith(Path.AltDirectorySeparatorChar)
+            ? directory
+            : directory + Path.DirectorySeparatorChar;
+        return candidate.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+    }
+
     private async Task<BitmapSource> DecodeAndCacheAsync(CacheKey key)
     {
         try

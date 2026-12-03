@@ -29,7 +29,12 @@
             </MenuItem>
             <MenuItem Header="_Edit">
                 <MenuItem Header="Select _All" InputGestureText="Ctrl+A" Click="SelectAll_Click" />
-                <MenuItem x:Name="RenameMenuItem" Header="_Rename" InputGestureText="F2" Click="Rename_Click" IsEnabled="False" />
+                <MenuItem x:Name="RenameMenuItem"
+                          Header="_Rename"
+                          InputGestureText="F2"
+                          ToolTip="Rename the selected file or folder (F2)"
+                          Click="Rename_Click"
+                          IsEnabled="False" />
                 <MenuItem x:Name="DeleteMenuItem" Header="_Delete" InputGestureText="Delete" Click="Delete_Click" IsEnabled="False" />
                 <MenuItem x:Name="RotateLeftMenuItem"
                           Header="Rotate _Left"

@@ -1056,8 +1056,12 @@ public partial class MainWindow : Window
                 e.Handled = true;
                 break;
             case Key.F2:
-                Rename_Click(sender, e);
-                e.Handled = true;
+                if (IsFileListFocused())
+                {
+                    Rename_Click(sender, e);
+                    e.Handled = true;
+                }
+
                 break;
             case Key.Delete:
                 Delete_Click(sender, e);
@@ -1247,6 +1251,9 @@ public partial class MainWindow : Window
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshFolderAsync();
 
     private async Task RefreshFolderAsync(bool selectNextIfMissing = true)
+        => await RefreshFolderAsync(selectNextIfMissing, null);
+
+    private async Task RefreshFolderAsync(bool selectNextIfMissing, string? selectPathAfterRefresh)
     {
         if (_isComputerView)
         {
@@ -1262,7 +1269,7 @@ public partial class MainWindow : Window
 
         var selected = GetSelectedEntries().FirstOrDefault();
         var selectedIndex = selected is null ? -1 : GetNavigableEntryIndex(selected);
-        var selectedPath = selected?.FullPath;
+        var selectedPath = selectPathAfterRefresh ?? selected?.FullPath;
         await NavigateToFolderAsync(_currentDirectory, synchronizeTree: false);
 
         if (selectedPath is null)
@@ -1400,74 +1407,75 @@ public partial class MainWindow : Window
 
     private async void Rename_Click(object sender, RoutedEventArgs e)
     {
-        var selected = GetSelectedEntries().FirstOrDefault();
-        if (_isComputerView || _currentDirectory is null || selected is null || selected.IsParentDirectory)
+        var selectedEntries = GetSelectedEntries();
+        if (_isComputerView || _currentDirectory is null || selectedEntries.Count != 1 ||
+            selectedEntries[0].IsParentDirectory || selectedEntries[0].IsDrive)
         {
             return;
         }
 
-        var newName = ShowRenameDialog(selected.Name);
-        if (string.IsNullOrWhiteSpace(newName) || newName.Equals(selected.Name, StringComparison.Ordinal))
+        var selected = selectedEntries[0];
+        var dialog = new RenameDialog(selected.FullPath, selected.IsDirectory) { Owner = this };
+        if (dialog.ShowDialog() != true ||
+            dialog.NewName.Equals(selected.Name, StringComparison.Ordinal))
         {
             return;
         }
 
         try
         {
-            var target = Path.Combine(_currentDirectory!, newName);
-            if (selected.Kind == BrowserEntryKind.Directory)
+            var target = FileRenameService.Rename(
+                selected.FullPath, dialog.NewName, selected.IsDirectory, _imageCache, _imageProperties);
+            _folderRefreshDebounceTimer.Stop();
+            await RefreshFolderAsync(selectNextIfMissing: false, target);
+            if (selected.IsDirectory)
             {
-                Directory.Move(selected.FullPath, target);
+                await RefreshExpandedTreeChildrenAsync(_currentDirectory);
             }
-            else
-            {
-                File.Move(selected.FullPath, target);
-            }
-
-            if (selected.Image is not null)
-            {
-                _imageCache.Invalidate(selected.FullPath);
-                _imageProperties.Invalidate(selected.FullPath);
-                _imageProperties.Invalidate(target);
-            }
-
-            await RefreshFolderAsync();
-            SelectBrowserEntry(_browserEntries.FirstOrDefault(entry =>
-                entry.FullPath.Equals(target, StringComparison.OrdinalIgnoreCase)));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                            ArgumentException or NotSupportedException or
                                            System.Security.SecurityException)
         {
-            ShowError($"Could not rename {selected.Name}", exception);
+            ShowError("Could not rename the selected item", exception);
         }
     }
 
-    private string? ShowRenameDialog(string currentName)
+    private async Task RefreshExpandedTreeChildrenAsync(string? parentPath)
     {
-        var dialog = new Window
+        if (parentPath is null || FolderTree.Items.Count == 0 ||
+            FolderTree.Items[0] is not TreeViewItem root)
         {
-            Title = "Rename",
-            Owner = this,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            SizeToContent = SizeToContent.WidthAndHeight,
-            ResizeMode = ResizeMode.NoResize,
-            MinWidth = 340
-        };
-        var panel = new StackPanel { Margin = new Thickness(12) };
-        panel.Children.Add(new TextBlock { Text = "New file name:" });
-        var input = new TextBox { Text = currentName, Margin = new Thickness(0, 6, 0, 12), MinWidth = 300 };
-        panel.Children.Add(input);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        var ok = new Button { Content = "Rename", IsDefault = true, Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 6, 0) };
-        var cancel = new Button { Content = "Cancel", IsCancel = true, Padding = new Thickness(12, 4, 12, 4) };
-        ok.Click += (_, _) => dialog.DialogResult = true;
-        buttons.Children.Add(ok);
-        buttons.Children.Add(cancel);
-        panel.Children.Add(buttons);
-        dialog.Content = panel;
-        dialog.Loaded += (_, _) => { input.Focus(); input.SelectAll(); };
-        return dialog.ShowDialog() == true ? input.Text.Trim() : null;
+            return;
+        }
+
+        var parentItem = FindFolderTreeItem(root, parentPath);
+        if (parentItem is null || !parentItem.IsExpanded)
+        {
+            return;
+        }
+
+        _loadedFolders.Remove(parentItem);
+        parentItem.Items.Clear();
+        await LoadFolderChildrenAsync(parentItem);
+    }
+
+    private static TreeViewItem? FindFolderTreeItem(TreeViewItem item, string path)
+    {
+        if (item.Tag is string itemPath && itemPath.Equals(path, StringComparison.OrdinalIgnoreCase))
+        {
+            return item;
+        }
+
+        foreach (var child in item.Items.OfType<TreeViewItem>())
+        {
+            if (FindFolderTreeItem(child, path) is { } match)
+            {
+                return match;
+            }
+        }
+
+        return null;
     }
 
     private async void Delete_Click(object sender, RoutedEventArgs e)
@@ -1890,9 +1898,11 @@ public partial class MainWindow : Window
 
     private void UpdateBrowserCommands()
     {
+        var selected = GetSelectedEntries();
         var hasMutableSelection = !_isComputerView &&
-                                  GetSelectedEntries().Any(entry => !entry.IsParentDirectory);
-        RenameMenuItem.IsEnabled = hasMutableSelection;
+                                  selected.Any(entry => !entry.IsParentDirectory && !entry.IsDrive);
+        RenameMenuItem.IsEnabled = !_isComputerView && selected.Count == 1 &&
+                                   !selected[0].IsParentDirectory && !selected[0].IsDrive;
         DeleteMenuItem.IsEnabled = hasMutableSelection;
         DeleteButton.IsEnabled = hasMutableSelection;
         CopyMenuItem.IsEnabled = hasMutableSelection;

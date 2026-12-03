@@ -134,6 +134,37 @@ public sealed class ImagePropertiesService
         }
     }
 
+    public void InvalidateDirectory(string directoryPath)
+    {
+        var fullPath = Path.GetFullPath(directoryPath);
+        var root = Path.GetPathRoot(fullPath);
+        if (root is not null && fullPath.Length > root.Length)
+        {
+            fullPath = fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        }
+
+        string[] affectedPaths;
+        lock (_cacheGate)
+        {
+            var prefix = fullPath.EndsWith(Path.DirectorySeparatorChar) ||
+                         fullPath.EndsWith(Path.AltDirectorySeparatorChar)
+                ? fullPath
+                : fullPath + Path.DirectorySeparatorChar;
+            affectedPaths = _pathGenerations.Keys
+                .Concat(_cache.Keys.Select(key => key.Path))
+                .Where(candidate => candidate.Equals(fullPath, StringComparison.OrdinalIgnoreCase) ||
+                                    candidate.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                .Append(fullPath)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        }
+
+        foreach (var affectedPath in affectedPaths)
+        {
+            Invalidate(affectedPath);
+        }
+    }
+
     private static bool IsQuarterTurn(ushort? orientation) => orientation is 5 or 6 or 7 or 8;
 
     private static ushort? GetOrientation(System.Windows.Media.ImageMetadata? metadata)
