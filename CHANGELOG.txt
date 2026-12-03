@@ -1,0 +1,9 @@
+VibeSee - Changelog
+
+Version 1.1.0 (in development)
+- Added a new stylized eye icon for the application, Windows taskbar, installer, and About dialog.
+- Bumped application and installer version to 1.1.0.
+- Redesigned the About dialog with a modern dark header, runtime details, and clickable GitHub link.
+
+Version 1.0.0
+- Initial 64-bit release featuring the 3-pane browser, borderless fullscreen viewer, look-ahead cache, EXIF orientation normalization, and Windows installer.
