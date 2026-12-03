@@ -27,7 +27,7 @@ public sealed class BrowserEntry : INotifyPropertyChanged
         DateTime? lastWriteTimeUtc,
         ImageEntry? image,
         string? lengthDisplay,
-        ImageSource icon,
+        ImageSource? icon,
         bool isDriveReady = true)
     {
         Kind = kind;
@@ -60,7 +60,7 @@ public sealed class BrowserEntry : INotifyPropertyChanged
         ? (Path.GetPathRoot(FullPath) ?? FullPath).TrimEnd(
             Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
         : string.Empty;
-    public ImageSource Icon { get; }
+    public ImageSource? Icon { get; }
     public bool IsDriveReady { get; }
     public string ImageProperties => Image?.ImageProperties ?? string.Empty;
     public BitmapSource? Thumbnail => Image?.Thumbnail;

@@ -13,52 +13,96 @@ public static class ShellIconService
 {
     private const uint ShgfiIcon = 0x000000100;
     private const uint ShgfiSmallIcon = 0x000000001;
+    private const uint ShgfiOpenIcon = 0x000000002;
     private const uint ShgfiUseFileAttributes = 0x000000010;
+    private const uint ShgsiIcon = 0x000000100;
+    private const uint ShgsiSmallIcon = 0x000000001;
     private const uint FileAttributeDirectory = 0x00000010;
     private const uint FileAttributeNormal = 0x00000080;
+    private const int SiidDesktopPc = 16;
+    private const int SiidDriveRemove = 7;
+    private const int SiidDriveFixed = 8;
+    private const int SiidDriveNet = 9;
+    private const int SiidDriveCd = 11;
+    private const int SiidServerShare = 51;
 
-    private static readonly Lazy<ImageSource> FolderIcon = new(() =>
+    private static readonly Lazy<ImageSource?> FolderIcon = new(() =>
         LoadIcon("folder", FileAttributeDirectory, ShgfiUseFileAttributes));
-    private static readonly ConcurrentDictionary<string, Lazy<ImageSource>> FileIcons =
+    private static readonly Lazy<ImageSource?> OpenFolderIcon = new(() =>
+        LoadIcon("folder", FileAttributeDirectory, ShgfiUseFileAttributes | ShgfiOpenIcon));
+    private static readonly Lazy<ImageSource?> ComputerIcon = new(() => LoadStockIcon(SiidDesktopPc));
+    private static readonly Lazy<ImageSource?> NetworkShareIcon = new(() => LoadStockIcon(SiidServerShare));
+    private static readonly ConcurrentDictionary<string, Lazy<ImageSource?>> FileIcons =
         new(StringComparer.Ordinal);
-    private static readonly ConcurrentDictionary<string, Lazy<ImageSource>> DriveIcons =
+    private static readonly ConcurrentDictionary<string, Lazy<ImageSource?>> DriveIcons =
+        new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<DriveType, Lazy<ImageSource?>> DriveFallbackIcons = new();
+    private static readonly ConcurrentDictionary<string, Lazy<ImageSource?>> NetworkShareIcons =
         new(StringComparer.OrdinalIgnoreCase);
 
-    public static ImageSource GetFolderIcon() => FolderIcon.Value;
+    public static ImageSource? GetFolderIcon(bool isOpen = false) =>
+        isOpen ? OpenFolderIcon.Value : FolderIcon.Value;
 
-    public static ImageSource GetParentDirectoryIcon() => FolderIcon.Value;
+    public static ImageSource? GetParentDirectoryIcon() => FolderIcon.Value;
 
-    public static ImageSource GetFileIcon(string extension)
+    public static ImageSource? GetComputerIcon() => ComputerIcon.Value;
+
+    public static ImageSource? GetNetworkShareIcon(string path) =>
+        NetworkShareIcons.GetOrAdd(path, _ => new Lazy<ImageSource?>(() => NetworkShareIcon.Value)).Value;
+
+    public static ImageSource? GetDriveFallbackIcon(DriveType driveType) =>
+        DriveFallbackIcons.GetOrAdd(driveType, type => new Lazy<ImageSource?>(() =>
+            LoadStockIcon(type switch
+            {
+                DriveType.Network => SiidDriveNet,
+                DriveType.Removable => SiidDriveRemove,
+                DriveType.CDRom => SiidDriveCd,
+                _ => SiidDriveFixed
+            }))).Value;
+
+    public static ImageSource? GetFileIcon(string extension)
     {
         var key = extension.ToLowerInvariant();
-        return FileIcons.GetOrAdd(key, value => new Lazy<ImageSource>(() =>
+        return FileIcons.GetOrAdd(key, value => new Lazy<ImageSource?>(() =>
             LoadIcon("file" + value, FileAttributeNormal, ShgfiUseFileAttributes))).Value;
     }
 
-    public static ImageSource GetDriveIcon(string root, DriveType driveType)
+    public static ImageSource? GetDriveIcon(string root, DriveType driveType)
     {
         var driveRoot = Path.GetPathRoot(root) ?? root;
         var key = $"{driveType}|{driveRoot}";
-        return DriveIcons.GetOrAdd(key, _ => new Lazy<ImageSource>(() =>
-            LoadIcon(driveRoot, 0, 0))).Value;
-    }
-
-    private static ImageSource LoadIcon(string path, uint attributes, uint flags)
-    {
-        var result = SHGetFileInfo(path, attributes, out var fileInfo, (uint)Marshal.SizeOf<ShellFileInfo>(),
-            ShgfiIcon | ShgfiSmallIcon | flags);
-        try
+        return DriveIcons.GetOrAdd(key, _ => new Lazy<ImageSource?>(() =>
         {
-            if (result == IntPtr.Zero || fileInfo.Icon == IntPtr.Zero)
+            if (IsUncPath(driveRoot))
             {
-                throw new Win32Exception(Marshal.GetLastWin32Error(),
-                    $"Could not retrieve the shell icon for {path}.");
+                return NetworkShareIcon.Value;
             }
 
-            BitmapSource bitmap = Imaging.CreateBitmapSourceFromHIcon(
-                fileInfo.Icon, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
-            bitmap.Freeze();
-            return bitmap;
+            try
+            {
+                return LoadIcon(driveRoot, 0, 0) ?? GetDriveFallbackIcon(driveType);
+            }
+            catch (Exception exception) when (exception is Win32Exception or IOException or
+                                               UnauthorizedAccessException or ArgumentException)
+            {
+                return GetDriveFallbackIcon(driveType);
+            }
+        })).Value;
+    }
+
+    private static ImageSource? LoadIcon(string path, uint attributes, uint flags)
+    {
+        ShellFileInfo fileInfo = default;
+        try
+        {
+            var result = SHGetFileInfo(path, attributes, out fileInfo, (uint)Marshal.SizeOf<ShellFileInfo>(),
+                ShgfiIcon | ShgfiSmallIcon | flags);
+            if (result == IntPtr.Zero || fileInfo.Icon == IntPtr.Zero)
+            {
+                return null;
+            }
+
+            return CreateFrozenBitmap(fileInfo.Icon);
         }
         finally
         {
@@ -69,7 +113,56 @@ public static class ShellIconService
         }
     }
 
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+    private static ImageSource? LoadStockIcon(int iconId)
+    {
+        ShellStockIconInfo iconInfo = new()
+        {
+            Size = (uint)Marshal.SizeOf<ShellStockIconInfo>()
+        };
+        try
+        {
+            var result = SHGetStockIconInfo(iconId, ShgsiIcon | ShgsiSmallIcon, ref iconInfo);
+            if (result < 0 || iconInfo.Icon == IntPtr.Zero)
+            {
+                return null;
+            }
+
+            return CreateFrozenBitmap(iconInfo.Icon);
+        }
+        finally
+        {
+            if (iconInfo.Icon != IntPtr.Zero)
+            {
+                DestroyIcon(iconInfo.Icon);
+            }
+        }
+    }
+
+    private static BitmapSource? CreateFrozenBitmap(IntPtr icon)
+    {
+        if (icon == IntPtr.Zero)
+        {
+            return null;
+        }
+
+        try
+        {
+            var bitmap = Imaging.CreateBitmapSourceFromHIcon(
+                icon, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+            bitmap.Freeze();
+            return bitmap;
+        }
+        catch (Exception exception) when (exception is ArgumentException or
+                                           System.Runtime.InteropServices.ExternalException or
+                                           InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    private static bool IsUncPath(string path) => path.StartsWith(@"\\", StringComparison.Ordinal);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct ShellFileInfo
     {
         public IntPtr Icon;
@@ -81,6 +174,17 @@ public static class ShellIconService
         public string? TypeName;
     }
 
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct ShellStockIconInfo
+    {
+        public uint Size;
+        public IntPtr Icon;
+        public int SystemImageIndex;
+        public int IconIndex;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string? Path;
+    }
+
     [DllImport("shell32.dll", CharSet = CharSet.Auto, SetLastError = true)]
     private static extern IntPtr SHGetFileInfo(
         string path,
@@ -88,6 +192,12 @@ public static class ShellIconService
         out ShellFileInfo fileInfo,
         uint fileInfoSize,
         uint flags);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = true)]
+    private static extern int SHGetStockIconInfo(
+        int iconId,
+        uint flags,
+        ref ShellStockIconInfo iconInfo);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -28,8 +28,8 @@ public partial class MainWindow : Window
     private readonly ImagePropertiesService _imageProperties = new();
     private readonly ObservableCollection<ImageEntry> _images = [];
     private readonly ObservableCollection<BrowserEntry> _browserEntries = [];
+    private readonly ObservableCollection<FolderTreeNode> _folderTreeNodes = [];
     private readonly ListCollectionView _browserView;
-    private readonly HashSet<TreeViewItem> _loadedFolders = [];
     private readonly DispatcherTimer _folderRefreshDebounceTimer;
     private readonly DispatcherTimer _typeAheadResetTimer;
     private readonly string? _startPath;
@@ -41,6 +41,8 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _imagePropertiesCancellation;
     private string? _currentDirectory;
     private string _typeAheadBuffer = string.Empty;
+    private long _navigationVersion;
+    private long _folderTreeVersion;
     private long _previewGeneration;
     private bool _syncingSelection;
     private bool _syncingTree;
@@ -48,6 +50,7 @@ public partial class MainWindow : Window
     private bool _openingViewer;
     private bool _isComputerView;
     private bool _isDeletingPermanently;
+    private bool _isClosing;
     private string _sortProperty = nameof(BrowserEntry.Name);
     private ListSortDirection _sortDirection = ListSortDirection.Ascending;
 
@@ -77,119 +80,267 @@ public partial class MainWindow : Window
         };
         DetailsList.ItemsSource = _browserView;
         ThumbnailList.ItemsSource = _browserView;
+        FolderTree.ItemsSource = _folderTreeNodes;
         _imageCache.ImageInvalidated += ImageCache_ImageInvalidated;
         Closed += MainWindow_Closed;
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
-        PopulateDriveTree();
-        var initialPath = _startPath;
-        if (string.IsNullOrWhiteSpace(initialPath))
-        {
-            initialPath = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
-            if (!Directory.Exists(initialPath))
-            {
-                initialPath = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            }
-
-        }
-
-        await NavigateToPathAsync(initialPath);
-        if (_startFullscreen && _images.Count > 0)
-        {
-            OpenViewer(_startPath is not null && File.Exists(_startPath) ? _startPath : null, fullscreen: true);
-        }
-        else if (_startPath is not null && File.Exists(_startPath) && _imageSource.IsSupportedImage(_startPath))
-        {
-            OpenViewer(_startPath);
-        }
-    }
-
-    private void PopulateDriveTree()
-    {
-        FolderTree.Items.Clear();
-        var computer = new TreeViewItem { Header = "Computer", Tag = "computer-root", IsExpanded = true };
-        FolderTree.Items.Add(computer);
+        var startupNavigationVersion = Volatile.Read(ref _navigationVersion);
         try
         {
-            foreach (var drive in _imageSource.GetRoots())
+            await PopulateDriveTreeAsync();
+            if (!IsCurrentNavigation(startupNavigationVersion))
             {
-                computer.Items.Add(CreateFolderItem(drive));
+                return;
+            }
+
+            var initialPath = _startPath;
+            if (string.IsNullOrWhiteSpace(initialPath))
+            {
+                initialPath = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+                if (!Directory.Exists(initialPath))
+                {
+                    initialPath = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                }
+            }
+
+            var initialNavigation = NavigateToPathAsync(initialPath);
+            var navigationVersion = Volatile.Read(ref _navigationVersion);
+            await initialNavigation;
+            if (!IsCurrentNavigation(navigationVersion))
+            {
+                return;
+            }
+
+            if (_startFullscreen && _images.Count > 0)
+            {
+                OpenViewer(_startPath is not null && File.Exists(_startPath) ? _startPath : null, fullscreen: true);
+            }
+            else if (_startPath is not null && File.Exists(_startPath) &&
+                     _imageSource.IsSupportedImage(_startPath))
+            {
+                OpenViewer(_startPath);
             }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (OperationCanceledException) when (_isClosing)
         {
-            SetStatusMessage($"Could not enumerate drives: {exception.Message}");
+        }
+        catch (ObjectDisposedException) when (_isClosing)
+        {
         }
     }
 
-    private TreeViewItem CreateFolderItem(string path)
+    private async Task PopulateDriveTreeAsync()
     {
-        var item = new TreeViewItem
+        var treeVersion = Interlocked.Increment(ref _folderTreeVersion);
+        _folderTreeNodes.Clear();
+        var computer = new FolderTreeNode(
+            "Computer", null, ShellIconService.GetComputerIcon(), isComputer: true)
         {
-            Header = Path.GetPathRoot(path) == path
-                ? path
-                : Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar)),
-            Tag = path
+            IsExpanded = true,
+            ChildrenLoaded = true
         };
-        item.Items.Add(new TreeViewItem { Header = "Loading...", Tag = "load-placeholder" });
-        item.Expanded += FolderTreeItem_Expanded;
+        _folderTreeNodes.Add(computer);
+        try
+        {
+            var drives = await Task.Run(() => _imageSource.GetRoots()
+                .Select(path =>
+                {
+                    var driveType = new DriveInfo(path).DriveType;
+                    return (Path: path, DriveType: driveType, Icon: ShellIconService.GetDriveFallbackIcon(driveType));
+                })
+                .ToArray());
+            if (_isClosing || treeVersion != Volatile.Read(ref _folderTreeVersion))
+            {
+                return;
+            }
+
+            foreach (var drive in drives)
+            {
+                var item = CreateFolderItem(drive.Path, drive.Icon);
+                computer.Children.Add(item);
+                _ = UpdateDriveTreeIconAsync(item, drive.Path, drive.DriveType, treeVersion);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           System.Security.SecurityException or
+                                           System.ComponentModel.Win32Exception)
+        {
+            if (!_isClosing && treeVersion == Volatile.Read(ref _folderTreeVersion))
+            {
+                SetStatusMessage($"Could not enumerate drives: {exception.Message}");
+            }
+        }
+        catch (ObjectDisposedException) when (_isClosing || treeVersion != Volatile.Read(ref _folderTreeVersion))
+        {
+        }
+    }
+
+    private FolderTreeNode CreateFolderItem(string path, ImageSource? icon = null)
+    {
+        var displayName = IsPathRoot(path)
+            ? path
+            : Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        icon ??= IsUncShareRoot(path)
+            ? ShellIconService.GetNetworkShareIcon(path)
+            : ShellIconService.GetFolderIcon();
+        var item = new FolderTreeNode(displayName, path, icon);
+        item.Children.Add(CreateFolderPlaceholder());
         return item;
+    }
+
+    private async Task UpdateDriveTreeIconAsync(
+        FolderTreeNode item,
+        string path,
+        DriveType driveType,
+        long treeVersion)
+    {
+        try
+        {
+            var icon = await Task.Run(() => ShellIconService.GetDriveIcon(path, driveType));
+            if (!_isClosing && treeVersion == Volatile.Read(ref _folderTreeVersion) &&
+                _folderTreeNodes.ToList().FirstOrDefault(node => node.IsComputer) is { } computer &&
+                computer.Children.ToList().Contains(item))
+            {
+                item.Icon = icon;
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           System.Security.SecurityException or
+                                           System.ComponentModel.Win32Exception or ArgumentException)
+        {
+            if (!_isClosing && treeVersion == Volatile.Read(ref _folderTreeVersion))
+            {
+                SetStatusMessage($"Could not load the shell icon for {path}: {exception.Message}");
+            }
+        }
+        catch (ObjectDisposedException) when (_isClosing || treeVersion != Volatile.Read(ref _folderTreeVersion))
+        {
+        }
     }
 
     private async void FolderTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
-        if (_syncingTree || e.NewValue is not TreeViewItem { Tag: string path } ||
-            path == "load-placeholder")
+        try
         {
-            return;
-        }
+            if (_syncingTree || e.NewValue is not FolderTreeNode item || item.IsPlaceholder)
+            {
+                return;
+            }
 
-        if (path == "computer-root")
+            if (item.IsComputer)
+            {
+                await NavigateToComputerAsync();
+                return;
+            }
+
+            if (item.Path is { } path)
+            {
+                await NavigateToFolderAsync(path, synchronizeTree: false);
+            }
+        }
+        catch (OperationCanceledException)
         {
-            await NavigateToComputerAsync();
-            return;
         }
-
-        await NavigateToFolderAsync(path, synchronizeTree: false);
+        catch (ObjectDisposedException) when (_isClosing)
+        {
+        }
     }
 
     private async void FolderTreeItem_Expanded(object sender, RoutedEventArgs e)
     {
-        if (sender is TreeViewItem item)
+        try
         {
-            await LoadFolderChildrenAsync(item);
+            if (sender is TreeViewItem treeItem &&
+                ReferenceEquals(e.OriginalSource, treeItem) &&
+                treeItem.DataContext is FolderTreeNode item)
+            {
+                await LoadFolderChildrenAsync(item);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ObjectDisposedException) when (_isClosing)
+        {
         }
     }
 
-    private async Task LoadFolderChildrenAsync(TreeViewItem item)
+    private async Task LoadFolderChildrenAsync(FolderTreeNode item)
     {
-        if (item.Tag is not string path || path is "computer-root" or "load-placeholder" ||
-            _loadedFolders.Contains(item))
+        if (item.Path is not { } path || item.IsComputer || item.IsPlaceholder ||
+            item.ChildrenLoaded)
         {
             return;
         }
 
+        if (item.ChildrenLoadTask is { } existingLoad)
+        {
+            await existingLoad;
+            return;
+        }
+
+        var treeVersion = Volatile.Read(ref _folderTreeVersion);
+        var loadTask = LoadFolderChildrenCoreAsync(item, path, treeVersion);
+        item.ChildrenLoadTask = loadTask;
+        try
+        {
+            await loadTask;
+        }
+        finally
+        {
+            if (ReferenceEquals(item.ChildrenLoadTask, loadTask))
+            {
+                item.ChildrenLoadTask = null;
+            }
+        }
+    }
+
+    private async Task LoadFolderChildrenCoreAsync(FolderTreeNode item, string path, long treeVersion)
+    {
+        item.IsLoading = true;
         try
         {
             var directories = await _imageSource.GetSubdirectoriesAsync(path, CancellationToken.None);
-            item.Items.Clear();
-            foreach (var directory in directories)
+            if (_isClosing || treeVersion != Volatile.Read(ref _folderTreeVersion) ||
+                !ContainsFolderTreeNode(item))
             {
-                item.Items.Add(CreateFolderItem(directory));
+                return;
             }
 
-            _loadedFolders.Add(item);
+            item.Children.Clear();
+            foreach (var directory in directories)
+            {
+                item.Children.Add(CreateFolderItem(directory));
+            }
+
+            item.ChildrenLoaded = true;
         }
         catch (Exception exception) when (exception is UnauthorizedAccessException or IOException or
                                            System.Security.SecurityException or
                                            System.ComponentModel.Win32Exception)
         {
-            item.Items.Clear();
-            SetStatusMessage($"Cannot read folders in {path}: {exception.Message}");
+            if (!_isClosing && treeVersion == Volatile.Read(ref _folderTreeVersion) &&
+                ContainsFolderTreeNode(item))
+            {
+                item.Children.Clear();
+                item.Children.Add(CreateFolderPlaceholder());
+                SetStatusMessage($"Cannot read folders in {path}: {exception.Message}");
+            }
+        }
+        catch (ObjectDisposedException) when (_isClosing || treeVersion != Volatile.Read(ref _folderTreeVersion))
+        {
+        }
+        finally
+        {
+            item.IsLoading = false;
         }
     }
+
+    private FolderTreeNode CreateFolderPlaceholder() =>
+        new("Loading...", null, ShellIconService.GetFolderIcon(), isPlaceholder: true);
 
     private async Task NavigateToPathAsync(string? path)
     {
@@ -215,7 +366,15 @@ public partial class MainWindow : Window
                     return;
                 }
 
-                await NavigateToFolderAsync(Path.GetDirectoryName(fullPath)!, synchronizeTree: true);
+                var navigation = NavigateToFolderAsync(
+                    Path.GetDirectoryName(fullPath)!, synchronizeTree: true);
+                var navigationVersion = Volatile.Read(ref _navigationVersion);
+                await navigation;
+                if (!IsCurrentNavigation(navigationVersion))
+                {
+                    return;
+                }
+
                 var matching = _images.FirstOrDefault(image =>
                     image.FullPath.Equals(fullPath, StringComparison.OrdinalIgnoreCase));
                 if (matching is not null)
@@ -243,53 +402,48 @@ public partial class MainWindow : Window
 
     private async Task NavigateToFolderAsync(string path, bool synchronizeTree, string? selectPathAfterNavigation = null)
     {
+        var navigationVersion = Interlocked.Increment(ref _navigationVersion);
         CancelImagePropertiesScan();
+        CancelThumbnailLoad();
+        CancelPreviewLoad();
         var fullPath = Path.GetFullPath(path);
-        if (!string.Equals(_currentDirectory, fullPath, StringComparison.OrdinalIgnoreCase))
-        {
-            SetFolderWatcher(fullPath);
-        }
-
-        _currentDirectory = fullPath;
-        _isComputerView = false;
-        PathBox.Text = fullPath;
-        SetStatusMessage($"Loading {fullPath}...");
-
-        _thumbnailCancellation?.Cancel();
-        _thumbnailCancellation?.Dispose();
-        _thumbnailCancellation = new CancellationTokenSource();
-        _folderLoadCancellation?.Cancel();
-        _folderLoadCancellation?.Dispose();
-        _folderLoadCancellation = new CancellationTokenSource();
-        var folderLoadCancellation = _folderLoadCancellation;
-        _previewCancellation?.Cancel();
-        _previewGeneration++;
-        PreviewImage.Source = null;
-        PreviewMessage.Text = "Select an image to preview";
-        _browserEntries.Clear();
-        _images.Clear();
-        UpdateBrowserCommands();
-        UpdateImageCommands(null);
-        UpdateSlideshowCommands();
+        var folderLoadCancellation = ReplaceCancellationSource(ref _folderLoadCancellation);
+        var folderLoadToken = folderLoadCancellation.Token;
 
         try
         {
-            var contents = await _imageSource.GetFolderContentsAsync(fullPath, folderLoadCancellation.Token);
-            if (folderLoadCancellation.IsCancellationRequested ||
-                !string.Equals(_currentDirectory, fullPath, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(_currentDirectory, fullPath, StringComparison.OrdinalIgnoreCase))
+            {
+                SetFolderWatcher(fullPath);
+            }
+
+            _currentDirectory = fullPath;
+            _isComputerView = false;
+            PathBox.Text = fullPath;
+            SetStatusMessage($"Loading {fullPath}...");
+
+            PreviewImage.Source = null;
+            PreviewMessage.Text = "Select an image to preview";
+            _browserEntries.Clear();
+            _images.Clear();
+            UpdateBrowserCommands();
+            UpdateImageCommands(null);
+            UpdateSlideshowCommands();
+
+            var contents = await _imageSource.GetFolderContentsAsync(fullPath, folderLoadToken);
+            if (!IsCurrentFolderNavigation(fullPath, folderLoadToken, navigationVersion))
             {
                 return;
             }
 
             var parent = Directory.GetParent(fullPath)?.FullName;
-            if (parent is not null)
-            {
-                _browserEntries.Add(BrowserEntry.ParentDirectory(parent));
-            }
-            else if (Path.GetPathRoot(fullPath) is { } root &&
-                     fullPath.Equals(root, StringComparison.OrdinalIgnoreCase))
+            if (IsPathRoot(fullPath))
             {
                 _browserEntries.Add(BrowserEntry.ParentDirectory(ComputerPath));
+            }
+            else if (parent is not null)
+            {
+                _browserEntries.Add(BrowserEntry.ParentDirectory(parent));
             }
 
             foreach (var entry in contents.Entries)
@@ -313,13 +467,19 @@ public partial class MainWindow : Window
             else
             {
                 PreviewMessage.Text = string.Empty;
-                _ = LoadThumbnailsAsync(_thumbnailCancellation.Token);
-                StartImagePropertiesScan();
+                StartThumbnailLoad(_images.ToArray(), navigationVersion);
+                StartImagePropertiesScan(navigationVersion);
             }
 
             if (synchronizeTree)
             {
-                await SynchronizeTreeSelectionAsync(fullPath);
+                await SynchronizeTreeSelectionAsync(
+                    fullPath, folderLoadToken, navigationVersion);
+            }
+
+            if (!IsCurrentFolderNavigation(fullPath, folderLoadToken, navigationVersion))
+            {
+                return;
             }
 
             var selectedEntry = selectPathAfterNavigation is null
@@ -327,7 +487,7 @@ public partial class MainWindow : Window
                 : _browserEntries.FirstOrDefault(entry =>
                     entry.FullPath.Equals(selectPathAfterNavigation, StringComparison.OrdinalIgnoreCase));
             selectedEntry ??= _browserView.Cast<BrowserEntry>().FirstOrDefault();
-            SelectBrowserEntry(selectedEntry);
+            SelectBrowserEntry(selectedEntry, navigationVersion);
             UpdateBrowserCommands();
             SetStatusMessage(contents.Errors.Count == 0
                 ? $"{GetNavigableEntryCount()} item(s)"
@@ -337,7 +497,7 @@ public partial class MainWindow : Window
                                            System.Security.SecurityException or
                                            System.ComponentModel.Win32Exception)
         {
-            if (folderLoadCancellation.IsCancellationRequested)
+            if (folderLoadToken.IsCancellationRequested || !IsCurrentNavigation(navigationVersion))
             {
                 return;
             }
@@ -352,41 +512,46 @@ public partial class MainWindow : Window
             PreviewMessage.Text = "Folder could not be read";
             SetStatusMessage($"Cannot read {fullPath}: {exception.Message}");
         }
-        catch (OperationCanceledException) when (folderLoadCancellation.IsCancellationRequested)
+        catch (OperationCanceledException) when (folderLoadToken.IsCancellationRequested ||
+                                                 !IsCurrentNavigation(navigationVersion))
         {
+        }
+        catch (ObjectDisposedException) when (_isClosing || !IsCurrentNavigation(navigationVersion))
+        {
+        }
+        finally
+        {
+            CompleteCancellationSource(ref _folderLoadCancellation, folderLoadCancellation);
         }
     }
 
     private async Task NavigateToComputerAsync(string? selectDrivePath = null)
     {
+        var navigationVersion = Interlocked.Increment(ref _navigationVersion);
         CancelImagePropertiesScan();
+        CancelThumbnailLoad();
+        CancelPreviewLoad();
         DisposeFolderWatcher();
-        _isComputerView = true;
-        _currentDirectory = null;
-        PathBox.Text = ComputerPath;
-        SetStatusMessage("Loading drives...");
-
-        _thumbnailCancellation?.Cancel();
-        _thumbnailCancellation?.Dispose();
-        _thumbnailCancellation = new CancellationTokenSource();
-        _folderLoadCancellation?.Cancel();
-        _folderLoadCancellation?.Dispose();
-        _folderLoadCancellation = new CancellationTokenSource();
-        var folderLoadCancellation = _folderLoadCancellation;
-        _previewCancellation?.Cancel();
-        _previewGeneration++;
-        PreviewImage.Source = null;
-        PreviewMessage.Text = string.Empty;
-        _browserEntries.Clear();
-        _images.Clear();
-        UpdateBrowserCommands();
-        UpdateImageCommands(null);
-        UpdateSlideshowCommands();
-
+        var folderLoadCancellation = ReplaceCancellationSource(ref _folderLoadCancellation);
+        var folderLoadToken = folderLoadCancellation.Token;
         try
         {
-            var drives = await _imageSource.GetComputerEntriesAsync(folderLoadCancellation.Token);
-            if (folderLoadCancellation.IsCancellationRequested || !_isComputerView)
+            _isComputerView = true;
+            _currentDirectory = null;
+            PathBox.Text = ComputerPath;
+            SetStatusMessage("Loading drives...");
+
+            PreviewImage.Source = null;
+            PreviewMessage.Text = string.Empty;
+            _browserEntries.Clear();
+            _images.Clear();
+            UpdateBrowserCommands();
+            UpdateImageCommands(null);
+            UpdateSlideshowCommands();
+
+            var drives = await _imageSource.GetComputerEntriesAsync(folderLoadToken);
+            if (folderLoadToken.IsCancellationRequested || !IsCurrentNavigation(navigationVersion) ||
+                !_isComputerView)
             {
                 return;
             }
@@ -406,7 +571,8 @@ public partial class MainWindow : Window
                 ? null
                 : _browserEntries.FirstOrDefault(entry =>
                     entry.IsDrive && entry.FullPath.Equals(selectDrivePath, StringComparison.OrdinalIgnoreCase));
-            SelectBrowserEntry(selected ?? _browserView.Cast<BrowserEntry>().FirstOrDefault());
+            SelectBrowserEntry(
+                selected ?? _browserView.Cast<BrowserEntry>().FirstOrDefault(), navigationVersion);
             UpdateBrowserCommands();
             SetStatusMessage($"{drives.Count} drive{(drives.Count == 1 ? string.Empty : "s")}");
         }
@@ -414,7 +580,7 @@ public partial class MainWindow : Window
                                            System.Security.SecurityException or
                                            System.ComponentModel.Win32Exception)
         {
-            if (folderLoadCancellation.IsCancellationRequested)
+            if (folderLoadToken.IsCancellationRequested || !IsCurrentNavigation(navigationVersion))
             {
                 return;
             }
@@ -424,14 +590,28 @@ public partial class MainWindow : Window
             UpdateBrowserCommands();
             SetStatusMessage($"Could not enumerate drives: {exception.Message}");
         }
-        catch (OperationCanceledException) when (folderLoadCancellation.IsCancellationRequested)
+        catch (OperationCanceledException) when (folderLoadToken.IsCancellationRequested ||
+                                                 !IsCurrentNavigation(navigationVersion))
         {
+        }
+        catch (ObjectDisposedException) when (_isClosing || !IsCurrentNavigation(navigationVersion))
+        {
+        }
+        finally
+        {
+            CompleteCancellationSource(ref _folderLoadCancellation, folderLoadCancellation);
         }
     }
 
     private void SelectComputerTreeRoot()
     {
-        if (FolderTree.Items.Count == 0 || FolderTree.Items[0] is not TreeViewItem computer)
+        if (_syncingTree)
+        {
+            return;
+        }
+
+        var computer = _folderTreeNodes.ToList().FirstOrDefault(item => item.IsComputer);
+        if (computer is null)
         {
             return;
         }
@@ -447,18 +627,61 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task SynchronizeTreeSelectionAsync(string path)
+    private async Task SynchronizeTreeSelectionAsync(
+        string path,
+        CancellationToken cancellationToken,
+        long navigationVersion)
     {
-        var rootPath = Path.GetPathRoot(path);
-        if (string.IsNullOrEmpty(rootPath) || FolderTree.Items.Count == 0 ||
-            FolderTree.Items[0] is not TreeViewItem computer)
+        if (_syncingTree || !IsCurrentFolderNavigation(path, cancellationToken, navigationVersion))
         {
             return;
         }
 
-        var current = computer.Items.Cast<TreeViewItem>().FirstOrDefault(item =>
-            item.Tag is string itemPath && itemPath.Equals(rootPath, StringComparison.OrdinalIgnoreCase));
+        var rootPath = Path.GetPathRoot(path);
+        var computer = _folderTreeNodes.ToList().FirstOrDefault(item => item.IsComputer);
+        if (string.IsNullOrEmpty(rootPath) || computer is null)
+        {
+            return;
+        }
+
+        var current = computer.Children.ToList().FirstOrDefault(item =>
+            !item.IsPlaceholder && item.Path is { } itemPath && AreTreePathsEqual(itemPath, rootPath));
+        if (current is null && IsUncShareRoot(rootPath))
+        {
+            current = CreateFolderItem(rootPath);
+            computer.Children.Add(current);
+        }
+
         if (current is null)
+        {
+            return;
+        }
+
+        var relative = path[rootPath.Length..];
+        var parts = relative.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+            StringSplitOptions.RemoveEmptyEntries);
+        foreach (var part in parts)
+        {
+            await LoadFolderChildrenAsync(current);
+            if (!IsCurrentFolderNavigation(path, cancellationToken, navigationVersion))
+            {
+                return;
+            }
+
+            var next = current.Children.ToList().FirstOrDefault(item =>
+                !item.IsPlaceholder && item.Path is { } itemPath &&
+                Path.GetFileName(itemPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
+                    .Equals(part, StringComparison.OrdinalIgnoreCase));
+            if (next is null)
+            {
+                return;
+            }
+
+            current.IsExpanded = true;
+            current = next;
+        }
+
+        if (!IsCurrentFolderNavigation(path, cancellationToken, navigationVersion))
         {
             return;
         }
@@ -466,27 +689,7 @@ public partial class MainWindow : Window
         _syncingTree = true;
         try
         {
-            var relative = path[rootPath.Length..];
-            var parts = relative.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
-                StringSplitOptions.RemoveEmptyEntries);
-            foreach (var part in parts)
-            {
-                await LoadFolderChildrenAsync(current);
-                var next = current.Items.Cast<TreeViewItem>().FirstOrDefault(item =>
-                    item.Tag is string itemPath &&
-                    Path.GetFileName(itemPath.TrimEnd(Path.DirectorySeparatorChar))
-                        .Equals(part, StringComparison.OrdinalIgnoreCase));
-                if (next is null)
-                {
-                    break;
-                }
-
-                current.IsExpanded = true;
-                current = next;
-            }
-
             current.IsSelected = true;
-            current.BringIntoView();
         }
         finally
         {
@@ -494,42 +697,145 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task LoadThumbnailsAsync(CancellationToken cancellationToken)
-    {
-        using var concurrency = new SemaphoreSlim(4, 4);
-        var tasks = _images.Select(async entry =>
-        {
-            await concurrency.WaitAsync(cancellationToken);
-            try
-            {
-                var thumbnail = await Task.Run(
-                    () => ImageDecodeService.Decode(entry.FullPath, 120, cancellationToken),
-                    cancellationToken);
-                if (!cancellationToken.IsCancellationRequested)
-                {
-                    await Dispatcher.InvokeAsync(() => entry.Thumbnail = thumbnail);
-                }
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-            }
-            catch (Exception exception)
-            {
-                await Dispatcher.InvokeAsync(() =>
-                    SetStatusMessage($"Thumbnail failed for {entry.Name}: {exception.Message}"));
-            }
-            finally
-            {
-                concurrency.Release();
-            }
-        });
+    private bool IsCurrentNavigation(long navigationVersion) =>
+        !_isClosing && navigationVersion == Volatile.Read(ref _navigationVersion);
 
+    private bool IsCurrentFolderNavigation(
+        string path,
+        CancellationToken cancellationToken,
+        long navigationVersion) =>
+        IsCurrentNavigation(navigationVersion) &&
+        !cancellationToken.IsCancellationRequested &&
+        !_isComputerView &&
+        string.Equals(_currentDirectory, path, StringComparison.OrdinalIgnoreCase);
+
+    private static CancellationTokenSource ReplaceCancellationSource(
+        ref CancellationTokenSource? current)
+    {
+        var replacement = new CancellationTokenSource();
+        var previous = current;
+        current = replacement;
+        CancelWithoutDisposing(previous);
+        return replacement;
+    }
+
+    private static void CompleteCancellationSource(
+        ref CancellationTokenSource? current,
+        CancellationTokenSource completed)
+    {
+        if (ReferenceEquals(current, completed))
+        {
+            current = null;
+        }
+
+        completed.Dispose();
+    }
+
+    private static void CancelWithoutDisposing(CancellationTokenSource? cancellation)
+    {
         try
         {
+            cancellation?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    private void CancelThumbnailLoad()
+    {
+        var cancellation = _thumbnailCancellation;
+        _thumbnailCancellation = null;
+        CancelWithoutDisposing(cancellation);
+    }
+
+    private void CancelPreviewLoad()
+    {
+        var cancellation = _previewCancellation;
+        _previewCancellation = null;
+        CancelWithoutDisposing(cancellation);
+        _previewGeneration++;
+    }
+
+    private void StartThumbnailLoad(ImageEntry[] entries, long navigationVersion)
+    {
+        if (!IsCurrentNavigation(navigationVersion) || entries.Length == 0)
+        {
+            return;
+        }
+
+        var cancellation = new CancellationTokenSource();
+        _thumbnailCancellation = cancellation;
+        var token = cancellation.Token;
+        _ = LoadThumbnailsAsync(entries, cancellation, token, navigationVersion);
+    }
+
+    private async Task LoadThumbnailsAsync(
+        ImageEntry[] entries,
+        CancellationTokenSource cancellation,
+        CancellationToken cancellationToken,
+        long navigationVersion)
+    {
+        using var concurrency = new SemaphoreSlim(4, 4);
+        try
+        {
+            var tasks = entries.Select(async entry =>
+            {
+                await concurrency.WaitAsync(cancellationToken);
+                try
+                {
+                    var thumbnail = await Task.Run(
+                        () => ImageDecodeService.Decode(entry.FullPath, 120, cancellationToken),
+                        cancellationToken);
+                    if (!cancellationToken.IsCancellationRequested && IsCurrentNavigation(navigationVersion))
+                    {
+                        await Dispatcher.InvokeAsync(() =>
+                        {
+                            if (!cancellationToken.IsCancellationRequested &&
+                                IsCurrentNavigation(navigationVersion) &&
+                                _images.Contains(entry))
+                            {
+                                entry.Thumbnail = thumbnail;
+                            }
+                        });
+                    }
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                }
+                catch (ObjectDisposedException) when (_isClosing || !IsCurrentNavigation(navigationVersion))
+                {
+                }
+                catch (Exception exception)
+                {
+                    if (IsCurrentNavigation(navigationVersion) && !cancellationToken.IsCancellationRequested)
+                    {
+                        await Dispatcher.InvokeAsync(() =>
+                        {
+                            if (IsCurrentNavigation(navigationVersion))
+                            {
+                                SetStatusMessage($"Thumbnail failed for {entry.Name}: {exception.Message}");
+                            }
+                        });
+                    }
+                }
+                finally
+                {
+                    concurrency.Release();
+                }
+            }).ToArray();
+
             await Task.WhenAll(tasks);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+        }
+        catch (ObjectDisposedException) when (_isClosing || !IsCurrentNavigation(navigationVersion))
+        {
+        }
+        finally
+        {
+            CompleteCancellationSource(ref _thumbnailCancellation, cancellation);
         }
     }
 
@@ -580,20 +886,16 @@ public partial class MainWindow : Window
 
     private void ClearQuickPreview()
     {
-        _previewCancellation?.Cancel();
-        _previewCancellation?.Dispose();
-        _previewCancellation = null;
-        _previewGeneration++;
+        CancelPreviewLoad();
         PreviewImage.Source = null;
         PreviewMessage.Text = string.Empty;
     }
 
     private async Task LoadPreviewAsync(ImageEntry entry)
     {
-        _previewCancellation?.Cancel();
-        _previewCancellation?.Dispose();
-        _previewCancellation = new CancellationTokenSource();
-        var token = _previewCancellation.Token;
+        var navigationVersion = Volatile.Read(ref _navigationVersion);
+        var cancellation = ReplaceCancellationSource(ref _previewCancellation);
+        var token = cancellation.Token;
         var generation = ++_previewGeneration;
         PreviewMessage.Text = "Loading preview...";
 
@@ -602,7 +904,8 @@ public partial class MainWindow : Window
             var metadataTask = Task.Run(() => ImageDecodeService.ReadMetadata(entry.FullPath, token), token);
             var previewTask = Task.Run(() => ImageDecodeService.Decode(entry.FullPath, 320, token), token);
             await Task.WhenAll(metadataTask, previewTask);
-            if (generation != _previewGeneration || token.IsCancellationRequested)
+            if (generation != _previewGeneration || token.IsCancellationRequested ||
+                !IsCurrentNavigation(navigationVersion) || !_images.Contains(entry))
             {
                 return;
             }
@@ -615,9 +918,12 @@ public partial class MainWindow : Window
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
         }
+        catch (ObjectDisposedException) when (_isClosing || !IsCurrentNavigation(navigationVersion))
+        {
+        }
         catch (Exception exception)
         {
-            if (generation == _previewGeneration)
+            if (generation == _previewGeneration && IsCurrentNavigation(navigationVersion))
             {
                 PreviewImage.Source = null;
                 if (!File.Exists(entry.FullPath))
@@ -632,6 +938,10 @@ public partial class MainWindow : Window
                     SetStatusMessage($"Could not decode {entry.Name}: {exception.Message}");
                 }
             }
+        }
+        finally
+        {
+            CompleteCancellationSource(ref _previewCancellation, cancellation);
         }
     }
 
@@ -660,13 +970,14 @@ public partial class MainWindow : Window
     {
         var list = _thumbnailMode ? ThumbnailList : DetailsList;
         var browserEntry = _browserEntries.FirstOrDefault(item => ReferenceEquals(item.Image, entry));
-        if (browserEntry is not null)
+        if (browserEntry is not null && list.Items.Contains(browserEntry))
         {
             list.SelectedItems.Clear();
             list.SelectedItem = browserEntry;
-            list.ScrollIntoView(browserEntry);
-            FocusFileList();
+            ScrollItemIntoViewWhenReady(list, browserEntry, Volatile.Read(ref _navigationVersion));
         }
+
+        FocusFileList();
     }
 
     private List<ImageEntry> GetSelectedImages() =>
@@ -682,9 +993,18 @@ public partial class MainWindow : Window
 
     private async void ImageList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (GetSelectedEntries().FirstOrDefault() is { } entry)
+        try
         {
-            await OpenBrowserEntryAsync(entry);
+            if (GetSelectedEntries().FirstOrDefault() is { } entry)
+            {
+                await OpenBrowserEntryAsync(entry);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ObjectDisposedException) when (_isClosing)
+        {
         }
     }
 
@@ -693,19 +1013,19 @@ public partial class MainWindow : Window
         switch (entry.Kind)
         {
             case BrowserEntryKind.ParentDirectory:
-            {
-                var previousDirectory = _currentDirectory;
-                if (entry.FullPath.Equals(ComputerPath, StringComparison.OrdinalIgnoreCase))
                 {
-                    await NavigateToComputerAsync(previousDirectory);
-                }
-                else
-                {
-                    await NavigateToFolderAsync(entry.FullPath, synchronizeTree: true, previousDirectory);
-                }
+                    var previousDirectory = _currentDirectory;
+                    if (entry.FullPath.Equals(ComputerPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        await NavigateToComputerAsync(previousDirectory);
+                    }
+                    else
+                    {
+                        await NavigateToFolderAsync(entry.FullPath, synchronizeTree: true, previousDirectory);
+                    }
 
-                break;
-            }
+                    break;
+                }
             case BrowserEntryKind.Directory:
                 await NavigateToFolderAsync(entry.FullPath, synchronizeTree: true);
                 break;
@@ -762,33 +1082,81 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SelectBrowserEntry(BrowserEntry? entry)
+    private void SelectBrowserEntry(BrowserEntry? entry, long? navigationVersion = null)
     {
+        var version = navigationVersion ?? Volatile.Read(ref _navigationVersion);
         var list = _thumbnailMode ? ThumbnailList : DetailsList;
         list.SelectedItems.Clear();
-        if (entry is not null)
+        if (entry is not null && list.Items.Contains(entry))
         {
             list.SelectedItem = entry;
-            list.ScrollIntoView(entry);
+            ScrollItemIntoViewWhenReady(list, entry, version);
         }
 
-        FocusFileList();
+        FocusFileList(version);
     }
 
-    private void FocusFileList()
+    private void ScrollItemIntoViewWhenReady(ListBox list, object item, long navigationVersion)
     {
+        if (_isClosing || Dispatcher.HasShutdownStarted)
+        {
+            return;
+        }
+
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            if (!IsCurrentNavigation(navigationVersion) ||
+                !ReferenceEquals(list, _thumbnailMode ? ThumbnailList : DetailsList) ||
+                !list.Items.Contains(item))
+            {
+                return;
+            }
+
+            list.UpdateLayout();
+            if (!IsCurrentNavigation(navigationVersion) ||
+                list.Items.Count == 0 ||
+                list.ItemContainerGenerator.Status != GeneratorStatus.ContainersGenerated)
+            {
+                return;
+            }
+
+            var index = list.Items.IndexOf(item);
+            if (index < 0 || index >= list.Items.Count)
+            {
+                return;
+            }
+
+            try
+            {
+                list.ScrollIntoView(list.Items[index]);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+            }
+        }));
+    }
+
+    private void FocusFileList(long? navigationVersion = null)
+    {
+        var version = navigationVersion ?? Volatile.Read(ref _navigationVersion);
+        if (_isClosing || Dispatcher.HasShutdownStarted)
+        {
+            return;
+        }
+
         var list = _thumbnailMode ? ThumbnailList : DetailsList;
         var selected = list.SelectedItem;
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
         {
-            if (!ReferenceEquals(list, _thumbnailMode ? ThumbnailList : DetailsList))
+            if (!IsCurrentNavigation(version) ||
+                !ReferenceEquals(list, _thumbnailMode ? ThumbnailList : DetailsList))
             {
                 return;
             }
 
             list.Focus();
             Keyboard.Focus(list);
-            if (selected is null || !Equals(list.SelectedItem, selected))
+            if (selected is null || !list.Items.Contains(selected) || !Equals(list.SelectedItem, selected))
             {
                 return;
             }
@@ -804,6 +1172,13 @@ public partial class MainWindow : Window
             var containerGenerationHandled = false;
             statusChanged = (_, _) =>
             {
+                if (!IsCurrentNavigation(version) || !list.Items.Contains(selected))
+                {
+                    containerGenerationHandled = true;
+                    list.ItemContainerGenerator.StatusChanged -= statusChanged;
+                    return;
+                }
+
                 if (containerGenerationHandled ||
                     list.ItemContainerGenerator.Status != GeneratorStatus.ContainersGenerated)
                 {
@@ -814,7 +1189,9 @@ public partial class MainWindow : Window
                 list.ItemContainerGenerator.StatusChanged -= statusChanged;
                 Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
                 {
-                    if (Equals(list.SelectedItem, selected) &&
+                    if (IsCurrentNavigation(version) &&
+                        list.Items.Contains(selected) &&
+                        Equals(list.SelectedItem, selected) &&
                         list.ItemContainerGenerator.ContainerFromItem(selected) is Control generatedContainer)
                     {
                         list.Focus();
@@ -897,14 +1274,14 @@ public partial class MainWindow : Window
             var result = property == "Name" && left.IsDrive && right.IsDrive
                 ? StringComparer.OrdinalIgnoreCase.Compare(left.DriveLetter, right.DriveLetter)
                 : property switch
-            {
-                "Type" => StringComparer.OrdinalIgnoreCase.Compare(left.Extension, right.Extension),
-                "Size" => Nullable.Compare(left.Length, right.Length),
-                "Image Properties" => StringComparer.OrdinalIgnoreCase.Compare(
-                    left.ImageProperties, right.ImageProperties),
-                "Modified" => Nullable.Compare(left.LastWriteTimeUtc, right.LastWriteTimeUtc),
-                _ => StringComparer.OrdinalIgnoreCase.Compare(left.Name, right.Name)
-            };
+                {
+                    "Type" => StringComparer.OrdinalIgnoreCase.Compare(left.Extension, right.Extension),
+                    "Size" => Nullable.Compare(left.Length, right.Length),
+                    "Image Properties" => StringComparer.OrdinalIgnoreCase.Compare(
+                        left.ImageProperties, right.ImageProperties),
+                    "Modified" => Nullable.Compare(left.LastWriteTimeUtc, right.LastWriteTimeUtc),
+                    _ => StringComparer.OrdinalIgnoreCase.Compare(left.Name, right.Name)
+                };
             return direction == ListSortDirection.Ascending ? result : -result;
         }
     }
@@ -970,6 +1347,20 @@ public partial class MainWindow : Window
     }
 
     private async void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        try
+        {
+            await HandleWindow_PreviewKeyDownAsync(sender, e);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ObjectDisposedException) when (_isClosing)
+        {
+        }
+    }
+
+    private async Task HandleWindow_PreviewKeyDownAsync(object sender, KeyEventArgs e)
     {
         if (Keyboard.Modifiers == ModifierKeys.Alt &&
             (e.Key == Key.Enter || e.Key == Key.System && e.SystemKey is Key.Enter or Key.Return))
@@ -1110,7 +1501,11 @@ public partial class MainWindow : Window
         }
 
         var currentDirectory = _currentDirectory;
-        if (Directory.GetParent(currentDirectory) is { } parent)
+        if (IsPathRoot(currentDirectory))
+        {
+            await NavigateToComputerAsync(currentDirectory);
+        }
+        else if (Directory.GetParent(currentDirectory) is { } parent)
         {
             await NavigateToFolderAsync(parent.FullName, synchronizeTree: true, currentDirectory);
         }
@@ -1146,7 +1541,8 @@ public partial class MainWindow : Window
         }
 
         list.SelectedIndex = target;
-        list.ScrollIntoView(list.Items[target]);
+        ScrollItemIntoViewWhenReady(
+            list, list.Items[target], Volatile.Read(ref _navigationVersion));
         e.Handled = true;
     }
 
@@ -1208,7 +1604,8 @@ public partial class MainWindow : Window
                 }
 
                 list.SelectedItem = candidate;
-                list.ScrollIntoView(candidate);
+                ScrollItemIntoViewWhenReady(
+                    list, candidate, Volatile.Read(ref _navigationVersion));
                 FocusFileList();
                 break;
             }
@@ -1220,7 +1617,9 @@ public partial class MainWindow : Window
     private int GetVisiblePageSize(ListBox list)
     {
         var scrollViewer = FindVisualChild<ScrollViewer>(list);
-        var firstItem = list.ItemContainerGenerator.ContainerFromIndex(list.SelectedIndex) as FrameworkElement;
+        var firstItem = list.SelectedIndex >= 0 && list.SelectedIndex < list.Items.Count
+            ? list.ItemContainerGenerator.ContainerFromIndex(list.SelectedIndex) as FrameworkElement
+            : null;
         var itemHeight = firstItem?.ActualHeight ?? 0;
         var itemWidth = firstItem?.ActualWidth ?? 0;
         if (itemHeight <= 0)
@@ -1269,16 +1668,60 @@ public partial class MainWindow : Window
         if (e.Key == Key.Enter)
         {
             e.Handled = true;
-            await NavigateToPathAsync(PathBox.Text);
+            try
+            {
+                await NavigateToPathAsync(PathBox.Text);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (ObjectDisposedException) when (_isClosing)
+            {
+            }
         }
     }
 
-    private async void GoToPath_Click(object sender, RoutedEventArgs e) =>
-        await NavigateToPathAsync(PathBox.Text);
+    private async void GoToPath_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await NavigateToPathAsync(PathBox.Text);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ObjectDisposedException) when (_isClosing)
+        {
+        }
+    }
 
-    private async void UpOneLevel_Click(object sender, RoutedEventArgs e) => await NavigateUpAsync();
+    private async void UpOneLevel_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await NavigateUpAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ObjectDisposedException) when (_isClosing)
+        {
+        }
+    }
 
-    private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshFolderAsync();
+    private async void Refresh_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await RefreshFolderAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ObjectDisposedException) when (_isClosing)
+        {
+        }
+    }
 
     private async Task RefreshFolderAsync(bool selectNextIfMissing = true)
         => await RefreshFolderAsync(selectNextIfMissing, null);
@@ -1300,7 +1743,13 @@ public partial class MainWindow : Window
         var selected = GetSelectedEntries().FirstOrDefault();
         var selectedIndex = selected is null ? -1 : GetNavigableEntryIndex(selected);
         var selectedPath = selectPathAfterRefresh ?? selected?.FullPath;
-        await NavigateToFolderAsync(_currentDirectory, synchronizeTree: false);
+        var navigation = NavigateToFolderAsync(_currentDirectory, synchronizeTree: false);
+        var navigationVersion = Volatile.Read(ref _navigationVersion);
+        await navigation;
+        if (!IsCurrentNavigation(navigationVersion))
+        {
+            return;
+        }
 
         if (selectedPath is null)
         {
@@ -1317,7 +1766,7 @@ public partial class MainWindow : Window
 
         if (refreshedSelection is not null)
         {
-            SelectBrowserEntry(refreshedSelection);
+            SelectBrowserEntry(refreshedSelection, navigationVersion);
         }
     }
 
@@ -1391,9 +1840,15 @@ public partial class MainWindow : Window
 
     private void FolderWatcher_Error(object sender, ErrorEventArgs e)
     {
+        var navigationVersion = Volatile.Read(ref _navigationVersion);
+        if (Dispatcher.HasShutdownStarted)
+        {
+            return;
+        }
+
         _ = Dispatcher.InvokeAsync(() =>
         {
-            if (!ReferenceEquals(sender, _folderWatcher))
+            if (!IsCurrentNavigation(navigationVersion) || !ReferenceEquals(sender, _folderWatcher))
             {
                 return;
             }
@@ -1405,9 +1860,16 @@ public partial class MainWindow : Window
 
     private void QueueFolderRefresh(object sender)
     {
+        var navigationVersion = Volatile.Read(ref _navigationVersion);
+        if (Dispatcher.HasShutdownStarted)
+        {
+            return;
+        }
+
         _ = Dispatcher.InvokeAsync(() =>
         {
-            if (_isDeletingPermanently || !ReferenceEquals(sender, _folderWatcher))
+            if (!IsCurrentNavigation(navigationVersion) || _isDeletingPermanently ||
+                !ReferenceEquals(sender, _folderWatcher))
             {
                 return;
             }
@@ -1419,8 +1881,17 @@ public partial class MainWindow : Window
 
     private async void FolderRefreshDebounceTimer_Tick(object? sender, EventArgs e)
     {
-        _folderRefreshDebounceTimer.Stop();
-        await RefreshFolderAsync(selectNextIfMissing: false);
+        try
+        {
+            _folderRefreshDebounceTimer.Stop();
+            await RefreshFolderAsync(selectNextIfMissing: false);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ObjectDisposedException) when (_isClosing)
+        {
+        }
     }
 
     private void SelectAll_Click(object sender, RoutedEventArgs e)
@@ -1473,33 +1944,33 @@ public partial class MainWindow : Window
 
     private async Task RefreshExpandedTreeChildrenAsync(string? parentPath)
     {
-        if (parentPath is null || FolderTree.Items.Count == 0 ||
-            FolderTree.Items[0] is not TreeViewItem root)
+        var root = _folderTreeNodes.ToList().FirstOrDefault(item => item.IsComputer);
+        if (parentPath is null || root is null)
         {
             return;
         }
 
-        var parentItem = FindFolderTreeItem(root, parentPath);
+        var parentItem = FindFolderTreeNode(root, parentPath);
         if (parentItem is null || !parentItem.IsExpanded)
         {
             return;
         }
 
-        _loadedFolders.Remove(parentItem);
-        parentItem.Items.Clear();
+        parentItem.ChildrenLoaded = false;
+        parentItem.Children.Clear();
         await LoadFolderChildrenAsync(parentItem);
     }
 
-    private static TreeViewItem? FindFolderTreeItem(TreeViewItem item, string path)
+    private static FolderTreeNode? FindFolderTreeNode(FolderTreeNode item, string path)
     {
-        if (item.Tag is string itemPath && itemPath.Equals(path, StringComparison.OrdinalIgnoreCase))
+        if (item.Path is { } itemPath && AreTreePathsEqual(itemPath, path))
         {
             return item;
         }
 
-        foreach (var child in item.Items.OfType<TreeViewItem>())
+        foreach (var child in item.Children.ToList())
         {
-            if (FindFolderTreeItem(child, path) is { } match)
+            if (FindFolderTreeNode(child, path) is { } match)
             {
                 return match;
             }
@@ -1507,6 +1978,48 @@ public partial class MainWindow : Window
 
         return null;
     }
+
+    private bool ContainsFolderTreeNode(FolderTreeNode target)
+    {
+        var pending = new Stack<FolderTreeNode>(_folderTreeNodes.ToList());
+        while (pending.TryPop(out var item))
+        {
+            if (ReferenceEquals(item, target))
+            {
+                return true;
+            }
+
+            foreach (var child in item.Children.ToList())
+            {
+                pending.Push(child);
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsPathRoot(string path)
+    {
+        var root = Path.GetPathRoot(path);
+        return root is not null && AreTreePathsEqual(path, root);
+    }
+
+    private static bool IsUncShareRoot(string path)
+    {
+        if (!path.StartsWith(@"\\", StringComparison.Ordinal) ||
+            Path.GetPathRoot(path) is not { } root ||
+            !AreTreePathsEqual(path, root))
+        {
+            return false;
+        }
+
+        return path.Trim('\\').Split('\\', StringSplitOptions.RemoveEmptyEntries).Length >= 2;
+    }
+
+    private static bool AreTreePathsEqual(string left, string right) =>
+        left.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            .Equals(right.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                StringComparison.OrdinalIgnoreCase);
 
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
@@ -2050,6 +2563,7 @@ public partial class MainWindow : Window
 
     private async void RefreshSavedImage(string path)
     {
+        var navigationVersion = Volatile.Read(ref _navigationVersion);
         var entry = _images.FirstOrDefault(image =>
             image.FullPath.Equals(path, StringComparison.OrdinalIgnoreCase));
         if (entry is null)
@@ -2060,11 +2574,12 @@ public partial class MainWindow : Window
         try
         {
             var thumbnail = await Task.Run(() => ImageDecodeService.Decode(entry.FullPath, 120));
-            if (_images.Contains(entry))
+            if (!IsCurrentNavigation(navigationVersion) || !_images.Contains(entry))
             {
-                entry.Thumbnail = thumbnail;
+                return;
             }
 
+            entry.Thumbnail = thumbnail;
             var selected = GetSelectedImages().FirstOrDefault();
             if (selected is not null &&
                 selected.FullPath.Equals(path, StringComparison.OrdinalIgnoreCase))
@@ -2072,28 +2587,42 @@ public partial class MainWindow : Window
                 await LoadPreviewAsync(entry);
             }
         }
+        catch (OperationCanceledException) when (!IsCurrentNavigation(navigationVersion))
+        {
+        }
+        catch (ObjectDisposedException) when (_isClosing || !IsCurrentNavigation(navigationVersion))
+        {
+        }
         catch (Exception exception)
         {
-            SetStatusMessage($"Could not refresh {entry.Name}: {exception.Message}");
+            if (IsCurrentNavigation(navigationVersion))
+            {
+                SetStatusMessage($"Could not refresh {entry.Name}: {exception.Message}");
+            }
         }
     }
 
-    private void StartImagePropertiesScan()
+    private void StartImagePropertiesScan(long navigationVersion)
     {
         CancelImagePropertiesScan();
-        if (_images.Count == 0 || Dispatcher.HasShutdownStarted)
+        if (_images.Count == 0 || Dispatcher.HasShutdownStarted ||
+            !IsCurrentNavigation(navigationVersion))
         {
             return;
         }
 
         var cancellation = new CancellationTokenSource();
         _imagePropertiesCancellation = cancellation;
-        _ = LoadImagePropertiesAsync(_images.ToArray(), cancellation);
+        var token = cancellation.Token;
+        _ = LoadImagePropertiesAsync(_images.ToArray(), cancellation, token, navigationVersion);
     }
 
-    private async Task LoadImagePropertiesAsync(ImageEntry[] entries, CancellationTokenSource cancellation)
+    private async Task LoadImagePropertiesAsync(
+        ImageEntry[] entries,
+        CancellationTokenSource cancellation,
+        CancellationToken token,
+        long navigationVersion)
     {
-        var token = cancellation.Token;
         try
         {
             await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background, token);
@@ -2115,6 +2644,7 @@ public partial class MainWindow : Window
                         await Dispatcher.InvokeAsync(() =>
                         {
                             if (!token.IsCancellationRequested &&
+                                IsCurrentNavigation(navigationVersion) &&
                                 ReferenceEquals(_imagePropertiesCancellation, cancellation) &&
                                 _images.Contains(entry))
                             {
@@ -2127,41 +2657,71 @@ public partial class MainWindow : Window
 
             await Task.WhenAll(workers);
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        catch (OperationCanceledException) when (token.IsCancellationRequested ||
+                                                 !IsCurrentNavigation(navigationVersion))
+        {
+        }
+        catch (ObjectDisposedException) when (_isClosing || token.IsCancellationRequested ||
+                                              !IsCurrentNavigation(navigationVersion))
         {
         }
         catch (Exception exception)
         {
-            if (!Dispatcher.HasShutdownStarted && !token.IsCancellationRequested)
+            if (!Dispatcher.HasShutdownStarted && IsCurrentNavigation(navigationVersion) &&
+                !token.IsCancellationRequested)
             {
-                await Dispatcher.InvokeAsync(
-                    () => SetStatusMessage($"Could not load image properties: {exception.Message}"),
-                    DispatcherPriority.Background);
+                SetStatusMessage($"Could not load image properties: {exception.Message}");
             }
+        }
+        finally
+        {
+            CompleteCancellationSource(ref _imagePropertiesCancellation, cancellation);
         }
     }
 
     private void CancelImagePropertiesScan()
     {
-        _imagePropertiesCancellation?.Cancel();
-        _imagePropertiesCancellation?.Dispose();
+        var cancellation = _imagePropertiesCancellation;
         _imagePropertiesCancellation = null;
+        CancelWithoutDisposing(cancellation);
     }
 
     private void ImageCache_ImageInvalidated(object? sender, ImageInvalidatedEventArgs e)
     {
         _imageProperties.Invalidate(e.Path);
+        var navigationVersion = Volatile.Read(ref _navigationVersion);
+        if (!Dispatcher.CheckAccess())
+        {
+            if (!Dispatcher.HasShutdownStarted)
+            {
+                _ = Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+                    UpdateInvalidatedImageEntry(e.Path, navigationVersion)));
+            }
+
+            return;
+        }
+
+        UpdateInvalidatedImageEntry(e.Path, navigationVersion);
+    }
+
+    private void UpdateInvalidatedImageEntry(string path, long navigationVersion)
+    {
+        if (!IsCurrentNavigation(navigationVersion))
+        {
+            return;
+        }
+
         var entry = _images.FirstOrDefault(image =>
-            image.FullPath.Equals(e.Path, StringComparison.OrdinalIgnoreCase));
+            image.FullPath.Equals(path, StringComparison.OrdinalIgnoreCase));
         if (entry is not null)
         {
             entry.ImageProperties = string.Empty;
-            StartImagePropertiesScan();
+            StartImagePropertiesScan(navigationVersion);
         }
 
-        if (File.Exists(e.Path))
+        if (File.Exists(path))
         {
-            RefreshSavedImage(e.Path);
+            RefreshSavedImage(path);
         }
     }
 
@@ -2180,14 +2740,16 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
+        _isClosing = true;
+        Interlocked.Increment(ref _navigationVersion);
+        Interlocked.Increment(ref _folderTreeVersion);
         DisposeFolderWatcher();
         _typeAheadResetTimer.Stop();
-        _thumbnailCancellation?.Cancel();
-        _thumbnailCancellation?.Dispose();
-        _folderLoadCancellation?.Cancel();
-        _folderLoadCancellation?.Dispose();
-        _previewCancellation?.Cancel();
-        _previewCancellation?.Dispose();
+        CancelThumbnailLoad();
+        var folderLoadCancellation = _folderLoadCancellation;
+        _folderLoadCancellation = null;
+        CancelWithoutDisposing(folderLoadCancellation);
+        CancelPreviewLoad();
         CancelImagePropertiesScan();
     }
 }

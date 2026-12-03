@@ -1,6 +1,7 @@
 VibeSee - Changelog
 
 Version 1.2.0 (in development)
+- Added native Windows shell icons to the folder tree for Computer, drives, network shares, and folders.
 - Added confirmed permanent deletion with Shift+Delete in the browser and image viewer.
 - Added Alt+Enter in the file browser to toggle between Maximize and Restore.
 - Added direct file and folder renaming with F2 in the browser and image viewer.

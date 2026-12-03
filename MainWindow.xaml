@@ -1,6 +1,7 @@
 <Window x:Class="VibeSee.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:models="clr-namespace:VibeSee.Models"
         Title="VibeSee"
         Width="1200"
         Height="780"
@@ -178,7 +179,30 @@
                           Grid.Row="0"
                           SelectedItemChanged="FolderTree_SelectedItemChanged"
                           ToolTip="Folders">
-                    <TreeViewItem Header="Computer" IsExpanded="True" Tag="computer-root" />
+                    <TreeView.Resources>
+                        <HierarchicalDataTemplate DataType="{x:Type models:FolderTreeNode}"
+                                                  ItemsSource="{Binding Children}">
+                            <StackPanel Orientation="Horizontal"
+                                        SnapsToDevicePixels="True">
+                                <Image Source="{Binding Icon}"
+                                       Width="16"
+                                       Height="16"
+                                       Margin="0,0,7,0"
+                                       Stretch="Uniform"
+                                       RenderOptions.BitmapScalingMode="HighQuality"
+                                       SnapsToDevicePixels="True" />
+                                <TextBlock Text="{Binding DisplayName}"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </HierarchicalDataTemplate>
+                    </TreeView.Resources>
+                    <TreeView.ItemContainerStyle>
+                        <Style TargetType="{x:Type TreeViewItem}">
+                            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                            <EventSetter Event="Expanded" Handler="FolderTreeItem_Expanded" />
+                        </Style>
+                    </TreeView.ItemContainerStyle>
                 </TreeView>
                 <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
                 <GroupBox Grid.Row="2" Header="Quick Preview" Margin="0,2,0,0">
