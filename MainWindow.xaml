@@ -31,6 +31,16 @@
                 <MenuItem Header="Select _All" InputGestureText="Ctrl+A" Click="SelectAll_Click" />
                 <MenuItem Header="_Rename" InputGestureText="F2" Click="Rename_Click" />
                 <MenuItem Header="_Delete" InputGestureText="Delete" Click="Delete_Click" />
+                <MenuItem x:Name="RotateLeftMenuItem"
+                          Header="Rotate _Left"
+                          InputGestureText="Ctrl+Shift+Left"
+                          Click="RotateLeft_Click"
+                          IsEnabled="False" />
+                <MenuItem x:Name="RotateRightMenuItem"
+                          Header="Rotate _Right"
+                          InputGestureText="Ctrl+Shift+Right"
+                          Click="RotateRight_Click"
+                          IsEnabled="False" />
                 <Separator />
                 <MenuItem Header="_Copy" InputGestureText="Ctrl+C" Click="Copy_Click" />
                 <MenuItem Header="Cu_t" InputGestureText="Ctrl+X" Click="Cut_Click" />
@@ -78,11 +88,33 @@
                         <Image Source="{StaticResource IconActualSize}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
                     <Separator />
-                    <Button ToolTip="Rotate left" Click="RotateLeft_Click">
-                        <Image Source="{StaticResource IconRotateLeft}" Style="{StaticResource ToolbarIconImageStyle}" />
+                    <Button x:Name="RotateLeftButton" ToolTip="Rotate left (Ctrl+Shift+Left)" Click="RotateLeft_Click" IsEnabled="False">
+                        <Image Source="{StaticResource IconRotateLeft}">
+                            <Image.Style>
+                                <Style TargetType="{x:Type Image}" BasedOn="{StaticResource ToolbarIconImageStyle}">
+                                    <Setter Property="Opacity" Value="1.0" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsEnabled, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" Value="False">
+                                            <Setter Property="Opacity" Value="0.32" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Image.Style>
+                        </Image>
                     </Button>
-                    <Button ToolTip="Rotate right" Click="RotateRight_Click">
-                        <Image Source="{StaticResource IconRotateRight}" Style="{StaticResource ToolbarIconImageStyle}" />
+                    <Button x:Name="RotateRightButton" ToolTip="Rotate right (Ctrl+Shift+Right)" Click="RotateRight_Click" IsEnabled="False">
+                        <Image Source="{StaticResource IconRotateRight}">
+                            <Image.Style>
+                                <Style TargetType="{x:Type Image}" BasedOn="{StaticResource ToolbarIconImageStyle}">
+                                    <Setter Property="Opacity" Value="1.0" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsEnabled, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" Value="False">
+                                            <Setter Property="Opacity" Value="0.32" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Image.Style>
+                        </Image>
                     </Button>
                     <Separator />
                     <Button ToolTip="Delete selected files (Delete)" Click="Delete_Click">

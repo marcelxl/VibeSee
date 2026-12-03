@@ -1,5 +1,7 @@
+using System.ComponentModel;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using VibeSee.Models;
@@ -24,6 +26,11 @@ public partial class ViewerWindow : Window
     private Point _dragStart;
     private double _translationStartX;
     private double _translationStartY;
+    private string? _currentPath;
+    private bool _navigationPending;
+    private bool _closePromptActive;
+    private bool _allowClose;
+    private bool _isSavingRotation;
     private WindowStyle _windowStyleBeforeFullscreen;
     private WindowState _windowStateBeforeFullscreen;
     private bool _topmostBeforeFullscreen;
@@ -36,8 +43,8 @@ public partial class ViewerWindow : Window
         _cache = cache;
         _cache.BackgroundDecodeFailed += Cache_BackgroundDecodeFailed;
         Loaded += ViewerWindow_Loaded;
-        ImageViewport.SizeChanged += ImageViewport_SizeChanged;
         StateChanged += ViewerWindow_StateChanged;
+        UpdateRotationCommands(CurrentPath);
         if (fullscreen)
         {
             Loaded += (_, _) => SetFullscreen(true);
@@ -48,7 +55,6 @@ public partial class ViewerWindow : Window
 
     private async void ViewerWindow_Loaded(object sender, RoutedEventArgs e)
     {
-        UpdateImageViewportSize();
         await LoadCurrentImageAsync();
     }
 
@@ -61,6 +67,16 @@ public partial class ViewerWindow : Window
         }
 
         var entry = _images[_index];
+        if (_currentPath is null || !_currentPath.Equals(entry.FullPath, StringComparison.OrdinalIgnoreCase))
+        {
+            _currentPath = entry.FullPath;
+            _rotation = 0;
+            ImageRotation.Angle = 0;
+            ImageTranslation.X = 0;
+            ImageTranslation.Y = 0;
+        }
+
+        UpdateRotationCommands(entry.FullPath);
         var generation = ++_loadGeneration;
         _loadCancellation?.Cancel();
         _loadCancellation?.Dispose();
@@ -89,9 +105,6 @@ public partial class ViewerWindow : Window
             ViewerMessage.Text = string.Empty;
             ImageTranslation.X = 0;
             ImageTranslation.Y = 0;
-            ImageScrollViewer.ScrollToHorizontalOffset(0);
-            ImageScrollViewer.ScrollToVerticalOffset(0);
-            UpdateImageViewportSize();
             if (_fitMode)
             {
                 ApplyFit();
@@ -123,33 +136,39 @@ public partial class ViewerWindow : Window
 
     private void ImageViewport_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (_fitMode && ViewerImage.Source is not null)
-        {
-            ApplyFit();
-        }
-    }
-
-    private void ImageScrollViewer_SizeChanged(object sender, SizeChangedEventArgs e) =>
-        UpdateImageViewportSize();
-
-    private void ViewerWindow_StateChanged(object? sender, EventArgs e) =>
-        Dispatcher.BeginInvoke(new Action(UpdateImageViewportSize));
-
-    private void UpdateImageViewportSize()
-    {
-        var width = ImageScrollViewer.ViewportWidth > 0
-            ? ImageScrollViewer.ViewportWidth
-            : ImageScrollViewer.ActualWidth;
-        var height = ImageScrollViewer.ViewportHeight > 0
-            ? ImageScrollViewer.ViewportHeight
-            : ImageScrollViewer.ActualHeight;
-        if (width <= 0 || height <= 0)
+        if (ViewerImage.Source is null)
         {
             return;
         }
 
-        ImageViewport.Width = width;
-        ImageViewport.Height = height;
+        if (_fitMode)
+        {
+            ApplyFit();
+        }
+        else
+        {
+            ApplyTransform();
+        }
+    }
+
+    private void ViewerWindow_StateChanged(object? sender, EventArgs e) =>
+        Dispatcher.BeginInvoke(new Action(UpdateImageViewportLayout));
+
+    private void UpdateImageViewportLayout()
+    {
+        if (ViewerImage.Source is null)
+        {
+            return;
+        }
+
+        if (_fitMode)
+        {
+            ApplyFit();
+        }
+        else
+        {
+            ApplyTransform();
+        }
     }
 
     public void FitToWindow()
@@ -175,11 +194,20 @@ public partial class ViewerWindow : Window
 
     public void Rotate(int degrees)
     {
+        if (!IsJpegPath(CurrentPath) || _isSavingRotation)
+        {
+            return;
+        }
+
         _rotation = (_rotation + degrees + 360) % 360;
         ImageRotation.Angle = _rotation;
         if (_fitMode)
         {
             ApplyFit();
+        }
+        else
+        {
+            ApplyTransform();
         }
     }
 
@@ -200,10 +228,10 @@ public partial class ViewerWindow : Window
             return;
         }
 
-        var quarterTurn = _rotation % 180 != 0;
-        var width = quarterTurn ? image.PixelHeight : image.PixelWidth;
-        var height = quarterTurn ? image.PixelWidth : image.PixelHeight;
-        _fitScale = Math.Min(1.0, Math.Min(ImageViewport.ActualWidth / width, ImageViewport.ActualHeight / height));
+        var rotatedBounds = GetRotatedImageBounds(image);
+        _fitScale = Math.Min(
+            1.0,
+            Math.Min(ImageViewport.ActualWidth / rotatedBounds.Width, ImageViewport.ActualHeight / rotatedBounds.Height));
         _scale = _fitScale;
         ImageTranslation.X = 0;
         ImageTranslation.Y = 0;
@@ -215,13 +243,23 @@ public partial class ViewerWindow : Window
     {
         if (ViewerImage.Source is BitmapSource image)
         {
-            ViewerImage.Width = image.PixelWidth * _scale;
-            ViewerImage.Height = image.PixelHeight * _scale;
+            ViewerImage.Width = image.PixelWidth;
+            ViewerImage.Height = image.PixelHeight;
+            ImageScale.ScaleX = _scale;
+            ImageScale.ScaleY = _scale;
+            Canvas.SetLeft(ViewerImage, (ImageViewport.ActualWidth - image.PixelWidth) / 2);
+            Canvas.SetTop(ViewerImage, (ImageViewport.ActualHeight - image.PixelHeight) / 2);
         }
 
         ImageRotation.Angle = _rotation;
+        ClampPan();
         ViewerZoom.Text = $"{_scale:P0}";
     }
+
+    private Size GetRotatedImageBounds(BitmapSource image) =>
+        _rotation % 180 != 0
+            ? new Size(image.PixelHeight, image.PixelWidth)
+            : new Size(image.PixelWidth, image.PixelHeight);
 
     private void ImageViewport_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
@@ -285,6 +323,47 @@ public partial class ViewerWindow : Window
         var point = e.GetPosition(ImageViewport);
         ImageTranslation.X = _translationStartX + point.X - _dragStart.X;
         ImageTranslation.Y = _translationStartY + point.Y - _dragStart.Y;
+        ClampPan();
+    }
+
+    private void ClampPan()
+    {
+        if (ViewerImage.Source is not BitmapSource image)
+        {
+            return;
+        }
+
+        var viewportWidth = ImageViewport.ActualWidth;
+        var viewportHeight = ImageViewport.ActualHeight;
+        if (viewportWidth <= 0 || viewportHeight <= 0)
+        {
+            return;
+        }
+
+        var rotatedBounds = GetRotatedImageBounds(image);
+        var imageWidth = rotatedBounds.Width * _scale;
+        var imageHeight = rotatedBounds.Height * _scale;
+        var maximumX = Math.Max(0, (imageWidth - viewportWidth) / 2);
+        var maximumY = Math.Max(0, (imageHeight - viewportHeight) / 2);
+        ImageTranslation.X = Math.Clamp(ImageTranslation.X, -maximumX, maximumX);
+        ImageTranslation.Y = Math.Clamp(ImageTranslation.Y, -maximumY, maximumY);
+    }
+
+    private void UpdateRotationCommands(string path)
+    {
+        var enabled = IsJpegPath(path);
+        var canRotate = enabled && !_isSavingRotation;
+        RotateLeftButton.IsEnabled = canRotate;
+        RotateRightButton.IsEnabled = canRotate;
+        RotateLeftMenuItem.IsEnabled = canRotate;
+        RotateRightMenuItem.IsEnabled = canRotate;
+    }
+
+    private static bool IsJpegPath(string path)
+    {
+        var extension = Path.GetExtension(path);
+        return extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
+               extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase);
     }
 
     private void ImageViewport_MouseDown(object sender, MouseButtonEventArgs e)
@@ -298,6 +377,19 @@ public partial class ViewerWindow : Window
 
     private async void ViewerWindow_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) ==
+            (ModifierKeys.Control | ModifierKeys.Shift) &&
+            e.Key is Key.Left or Key.Right)
+        {
+            if (IsJpegPath(CurrentPath))
+            {
+                Rotate(e.Key == Key.Left ? -90 : 90);
+            }
+
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.System && e.SystemKey == Key.Enter && Keyboard.Modifiers == ModifierKeys.Alt)
         {
             SetFullscreen(!_isFullscreen);
@@ -379,13 +471,140 @@ public partial class ViewerWindow : Window
 
     private async Task NavigateToAsync(int index)
     {
-        if (_images.Count == 0)
+        if (_images.Count == 0 || _navigationPending)
         {
             return;
         }
 
-        _index = Math.Clamp(index, 0, _images.Count - 1);
-        await LoadCurrentImageAsync();
+        var targetIndex = Math.Clamp(index, 0, _images.Count - 1);
+        if (targetIndex == _index)
+        {
+            return;
+        }
+
+        _navigationPending = true;
+        try
+        {
+            if (!await ResolvePendingRotationAsync())
+            {
+                return;
+            }
+
+            _index = targetIndex;
+            await LoadCurrentImageAsync();
+        }
+        finally
+        {
+            _navigationPending = false;
+        }
+    }
+
+    private async Task<bool> ResolvePendingRotationAsync()
+    {
+        if (_rotation == 0 || !IsJpegPath(CurrentPath))
+        {
+            return true;
+        }
+
+        var result = ShowRotationSavePrompt();
+        if (result == MessageBoxResult.Cancel)
+        {
+            return false;
+        }
+
+        if (result == MessageBoxResult.No)
+        {
+            ResetRotation();
+            return true;
+        }
+
+        _isSavingRotation = true;
+        UpdateRotationCommands(CurrentPath);
+        try
+        {
+            var path = CurrentPath;
+            var degrees = _rotation;
+            await Task.Run(() => LosslessJpegOrientationService.SaveRotation(path, degrees));
+            _cache.Invalidate(path);
+            ResetRotation();
+            await LoadCurrentImageAsync();
+            return true;
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(
+                this,
+                $"Could not save rotation changes: {exception.Message}",
+                "Save Rotation",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            return false;
+        }
+        finally
+        {
+            _isSavingRotation = false;
+            UpdateRotationCommands(CurrentPath);
+        }
+    }
+
+    private void ResetRotation()
+    {
+        _rotation = 0;
+        ImageRotation.Angle = 0;
+        if (_fitMode)
+        {
+            ApplyFit();
+        }
+        else
+        {
+            ApplyTransform();
+        }
+    }
+
+    private MessageBoxResult ShowRotationSavePrompt()
+    {
+        var dialog = new SaveRotationDialog(Path.GetFileName(CurrentPath)) { Owner = this };
+        dialog.ShowDialog();
+        return dialog.Choice;
+    }
+
+    private async void ViewerWindow_Closing(object? sender, CancelEventArgs e)
+    {
+        if (_allowClose)
+        {
+            return;
+        }
+
+        if (_navigationPending || _isSavingRotation)
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        if (_rotation == 0 || !IsJpegPath(CurrentPath))
+        {
+            return;
+        }
+
+        e.Cancel = true;
+        if (_closePromptActive)
+        {
+            return;
+        }
+
+        _closePromptActive = true;
+        try
+        {
+            if (await ResolvePendingRotationAsync())
+            {
+                _allowClose = true;
+                Close();
+            }
+        }
+        finally
+        {
+            _closePromptActive = false;
+        }
     }
 
     private void SetFullscreen(bool fullscreen)
@@ -403,6 +622,7 @@ public partial class ViewerWindow : Window
             WindowStyle = WindowStyle.None;
             WindowState = WindowState.Maximized;
             Topmost = true;
+            ViewerMenu.Visibility = Visibility.Collapsed;
             ViewerToolbar.Visibility = Visibility.Collapsed;
             ViewerStatusBar.Visibility = Visibility.Collapsed;
         }
@@ -412,6 +632,7 @@ public partial class ViewerWindow : Window
             WindowStyle = _windowStyleBeforeFullscreen;
             WindowState = _windowStateBeforeFullscreen;
             Topmost = _topmostBeforeFullscreen;
+            ViewerMenu.Visibility = Visibility.Visible;
             ViewerToolbar.Visibility = Visibility.Visible;
             ViewerStatusBar.Visibility = Visibility.Visible;
         }
@@ -419,11 +640,7 @@ public partial class ViewerWindow : Window
         _isFullscreen = fullscreen;
         Dispatcher.BeginInvoke(new Action(() =>
         {
-            UpdateImageViewportSize();
-            if (_fitMode)
-            {
-                ApplyFit();
-            }
+            UpdateImageViewportLayout();
         }));
     }
 

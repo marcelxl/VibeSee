@@ -5,6 +5,11 @@ Version 1.1.0 (in development)
 - Bumped application and installer version to 1.1.0.
 - Redesigned the About dialog with a modern dark header, runtime details, and clickable GitHub link.
 - Added keyboard shortcuts to toolbar button tooltips while preserving existing descriptions.
+- Fixed zoomed image panning clipping that caused black strips along the edges.
+- Fixed rotation state persisting when navigating to the next image.
+- Restricted rotation to JPEG files and added lossless EXIF orientation saving (preserving metadata and file timestamps) with a save prompt.
+- Reworked viewer image rendering and fit/pan transforms to prevent viewport clipping.
+- Made disabled rotation icons visibly muted and mapped Escape to discard in the Save Rotation dialog.
 
 Version 1.0.0
 - Initial 64-bit release featuring the 3-pane browser, borderless fullscreen viewer, look-ahead cache, EXIF orientation normalization, and Windows installer.

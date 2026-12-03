@@ -37,6 +37,7 @@ public partial class MainWindow : Window
         _startFullscreen = startFullscreen;
         DetailsList.ItemsSource = _images;
         ThumbnailList.ItemsSource = _images;
+        _imageCache.ImageInvalidated += ImageCache_ImageInvalidated;
         Closed += MainWindow_Closed;
     }
 
@@ -348,6 +349,7 @@ public partial class MainWindow : Window
         }
 
         var selected = GetSelectedImages();
+        UpdateRotationCommands(selected.FirstOrDefault());
         if (selected.Count == 0)
         {
             ClearSelectionStatus();
@@ -490,6 +492,23 @@ public partial class MainWindow : Window
 
         if ((Keyboard.Modifiers & ModifierKeys.Control) != 0)
         {
+            if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0 &&
+                e.Key is Key.Left or Key.Right &&
+                CanRotateSelectedImage())
+            {
+                if (e.Key == Key.Left)
+                {
+                    RotateLeft_Click(sender, e);
+                }
+                else
+                {
+                    RotateRight_Click(sender, e);
+                }
+
+                e.Handled = true;
+                return;
+            }
+
             if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0 && e.Key == Key.V)
             {
                 OpenViewer();
@@ -801,8 +820,21 @@ public partial class MainWindow : Window
     private void ZoomOut_Click(object sender, RoutedEventArgs e) => OpenViewerAndApply(viewer => viewer.ZoomOut());
     private void Fit_Click(object sender, RoutedEventArgs e) => OpenViewerAndApply(viewer => viewer.FitToWindow());
     private void ActualSize_Click(object sender, RoutedEventArgs e) => OpenViewerAndApply(viewer => viewer.ActualSize());
-    private void RotateLeft_Click(object sender, RoutedEventArgs e) => OpenViewerAndApply(viewer => viewer.Rotate(-90));
-    private void RotateRight_Click(object sender, RoutedEventArgs e) => OpenViewerAndApply(viewer => viewer.Rotate(90));
+    private void RotateLeft_Click(object sender, RoutedEventArgs e)
+    {
+        if (CanRotateSelectedImage())
+        {
+            OpenViewerAndApply(viewer => viewer.Rotate(-90));
+        }
+    }
+
+    private void RotateRight_Click(object sender, RoutedEventArgs e)
+    {
+        if (CanRotateSelectedImage())
+        {
+            OpenViewerAndApply(viewer => viewer.Rotate(90));
+        }
+    }
 
     private void OpenViewerFromSelection(int direction)
     {
@@ -835,6 +867,55 @@ public partial class MainWindow : Window
         viewer.Show();
         action(viewer);
     }
+
+    private bool CanRotateSelectedImage() =>
+        GetSelectedImages().FirstOrDefault() is { } selected &&
+        (Path.GetExtension(selected.FullPath).Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
+         Path.GetExtension(selected.FullPath).Equals(".jpeg", StringComparison.OrdinalIgnoreCase));
+
+    private void UpdateRotationCommands(ImageEntry? selected)
+    {
+        var enabled = selected is not null &&
+                      (Path.GetExtension(selected.FullPath).Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                       Path.GetExtension(selected.FullPath).Equals(".jpeg", StringComparison.OrdinalIgnoreCase));
+        RotateLeftButton.IsEnabled = enabled;
+        RotateRightButton.IsEnabled = enabled;
+        RotateLeftMenuItem.IsEnabled = enabled;
+        RotateRightMenuItem.IsEnabled = enabled;
+    }
+
+    private async void RefreshSavedImage(string path)
+    {
+        var entry = _images.FirstOrDefault(image =>
+            image.FullPath.Equals(path, StringComparison.OrdinalIgnoreCase));
+        if (entry is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var thumbnail = await Task.Run(() => ImageDecodeService.Decode(entry.FullPath, 120));
+            if (_images.Contains(entry))
+            {
+                entry.Thumbnail = thumbnail;
+            }
+
+            var selected = GetSelectedImages().FirstOrDefault();
+            if (selected is not null &&
+                selected.FullPath.Equals(path, StringComparison.OrdinalIgnoreCase))
+            {
+                await LoadPreviewAsync(entry);
+            }
+        }
+        catch (Exception exception)
+        {
+            SetStatusMessage($"Could not refresh {entry.Name}: {exception.Message}");
+        }
+    }
+
+    private void ImageCache_ImageInvalidated(object? sender, ImageInvalidatedEventArgs e) =>
+        RefreshSavedImage(e.Path);
 
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();
 

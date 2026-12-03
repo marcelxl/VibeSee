@@ -11,14 +11,28 @@
         ToolTipService.InitialShowDelay="400"
         WindowStartupLocation="CenterScreen"
         PreviewKeyDown="ViewerWindow_PreviewKeyDown"
+        Closing="ViewerWindow_Closing"
         Closed="ViewerWindow_Closed">
     <Grid x:Name="RootGrid" Background="Black" ClipToBounds="True">
         <Grid.RowDefinitions>
+            <RowDefinition x:Name="MenuRow" Height="Auto" />
             <RowDefinition x:Name="ToolbarRow" Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition x:Name="StatusRow" Height="Auto" />
         </Grid.RowDefinitions>
-        <ToolBar Grid.Row="0" x:Name="ViewerToolbar">
+        <Menu Grid.Row="0" x:Name="ViewerMenu">
+            <MenuItem Header="_Image">
+                <MenuItem x:Name="RotateLeftMenuItem"
+                          Header="Rotate _Left"
+                          InputGestureText="Ctrl+Shift+Left"
+                          Click="RotateLeft_Click" />
+                <MenuItem x:Name="RotateRightMenuItem"
+                          Header="Rotate _Right"
+                          InputGestureText="Ctrl+Shift+Right"
+                          Click="RotateRight_Click" />
+            </MenuItem>
+        </Menu>
+        <ToolBar Grid.Row="1" x:Name="ViewerToolbar">
             <Button ToolTip="Previous image (Backspace / Left Arrow / Page Up)" Click="Previous_Click">
                 <Image Source="{StaticResource IconPrevious}" Style="{StaticResource ToolbarIconImageStyle}" />
             </Button>
@@ -39,54 +53,74 @@
                 <Image Source="{StaticResource IconActualSize}" Style="{StaticResource ToolbarIconImageStyle}" />
             </Button>
             <Separator />
-            <Button ToolTip="Rotate left" Click="RotateLeft_Click">
-                <Image Source="{StaticResource IconRotateLeft}" Style="{StaticResource ToolbarIconImageStyle}" />
+            <Button x:Name="RotateLeftButton" ToolTip="Rotate left (Ctrl+Shift+Left)" Click="RotateLeft_Click">
+                <Image Source="{StaticResource IconRotateLeft}">
+                    <Image.Style>
+                        <Style TargetType="{x:Type Image}" BasedOn="{StaticResource ToolbarIconImageStyle}">
+                            <Setter Property="Opacity" Value="1.0" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsEnabled, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" Value="False">
+                                    <Setter Property="Opacity" Value="0.32" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Image.Style>
+                </Image>
             </Button>
-            <Button ToolTip="Rotate right" Click="RotateRight_Click">
-                <Image Source="{StaticResource IconRotateRight}" Style="{StaticResource ToolbarIconImageStyle}" />
+            <Button x:Name="RotateRightButton" ToolTip="Rotate right (Ctrl+Shift+Right)" Click="RotateRight_Click">
+                <Image Source="{StaticResource IconRotateRight}">
+                    <Image.Style>
+                        <Style TargetType="{x:Type Image}" BasedOn="{StaticResource ToolbarIconImageStyle}">
+                            <Setter Property="Opacity" Value="1.0" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsEnabled, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" Value="False">
+                                    <Setter Property="Opacity" Value="0.32" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Image.Style>
+                </Image>
             </Button>
             <Separator />
             <Button ToolTip="Fullscreen (Ctrl+F / Alt+Enter / F11)" Click="Fullscreen_Click">
                 <Image Source="{StaticResource IconFullscreen}" Style="{StaticResource ToolbarIconImageStyle}" />
             </Button>
         </ToolBar>
-        <ScrollViewer x:Name="ImageScrollViewer"
-                      Grid.Row="1"
-                      HorizontalScrollBarVisibility="Hidden"
-                      VerticalScrollBarVisibility="Hidden"
-                      CanContentScroll="False"
-                      PreviewMouseWheel="ImageViewport_PreviewMouseWheel"
-                      SizeChanged="ImageScrollViewer_SizeChanged"
-                      Background="#FF000000">
-            <Grid x:Name="ImageViewport"
-                  Background="#FF000000"
-                  ClipToBounds="True"
-                  MouseLeftButtonDown="ImageViewport_MouseLeftButtonDown"
-                  MouseLeftButtonUp="ImageViewport_MouseLeftButtonUp"
-                  MouseMove="ImageViewport_MouseMove"
-                  MouseDown="ImageViewport_MouseDown">
+        <Grid x:Name="ImageViewport"
+              Grid.Row="2"
+              Background="#FF000000"
+              ClipToBounds="True"
+              PreviewMouseWheel="ImageViewport_PreviewMouseWheel"
+              SizeChanged="ImageViewport_SizeChanged"
+              MouseLeftButtonDown="ImageViewport_MouseLeftButtonDown"
+              MouseLeftButtonUp="ImageViewport_MouseLeftButtonUp"
+              MouseMove="ImageViewport_MouseMove"
+              MouseDown="ImageViewport_MouseDown">
+            <Canvas x:Name="ImageCanvas"
+                    Background="Transparent"
+                    ClipToBounds="False">
                 <Image x:Name="ViewerImage"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       Stretch="Uniform"
+                       Stretch="None"
+                       ClipToBounds="False"
                        RenderTransformOrigin="0.5,0.5"
                        RenderOptions.BitmapScalingMode="HighQuality">
-                    <Image.LayoutTransform>
-                        <RotateTransform x:Name="ImageRotation" />
-                    </Image.LayoutTransform>
                     <Image.RenderTransform>
-                        <TranslateTransform x:Name="ImageTranslation" />
+                        <TransformGroup>
+                            <RotateTransform x:Name="ImageRotation" />
+                            <ScaleTransform x:Name="ImageScale" />
+                            <TranslateTransform x:Name="ImageTranslation" />
+                        </TransformGroup>
                     </Image.RenderTransform>
                 </Image>
-                <TextBlock x:Name="ViewerMessage"
-                           HorizontalAlignment="Center"
-                           VerticalAlignment="Center"
-                           Foreground="White"
-                           TextWrapping="Wrap"
-                           Margin="24" />
-            </Grid>
-        </ScrollViewer>
-        <StatusBar Grid.Row="2" x:Name="ViewerStatusBar">
+            </Canvas>
+            <TextBlock x:Name="ViewerMessage"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       Foreground="White"
+                       TextWrapping="Wrap"
+                       Margin="24" />
+        </Grid>
+        <StatusBar Grid.Row="3" x:Name="ViewerStatusBar">
             <StatusBarItem><TextBlock x:Name="ViewerFileName" /></StatusBarItem>
             <Separator />
             <StatusBarItem><TextBlock x:Name="ViewerPosition" /></StatusBarItem>
