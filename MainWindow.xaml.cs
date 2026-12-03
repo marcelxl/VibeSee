@@ -10,6 +10,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -25,6 +26,7 @@ public partial class MainWindow : Window
 {
     private const string ComputerPath = "Computer";
     private readonly FileSystemImageSource _imageSource = new();
+    private readonly AppSettingsService _settingsService = AppSettingsService.Instance;
     private readonly ImageCacheService _imageCache = new();
     private readonly ImagePropertiesService _imageProperties = new();
     private readonly ObservableCollection<ImageEntry> _images = [];
@@ -53,6 +55,7 @@ public partial class MainWindow : Window
     private bool _isComputerView;
     private bool _isDeletingPermanently;
     private bool _isClosing;
+    private bool _settingsSaved;
     private string _sortProperty = nameof(BrowserEntry.Name);
     private ListSortDirection _sortDirection = ListSortDirection.Ascending;
     private string _statusBeforeTransient = "Ready";
@@ -90,6 +93,13 @@ public partial class MainWindow : Window
         ThumbnailList.ItemsSource = _browserView;
         FolderTree.ItemsSource = _folderTreeNodes;
         _imageCache.ImageInvalidated += ImageCache_ImageInvalidated;
+        _settingsService.SettingsChanged += SettingsService_SettingsChanged;
+        if (_settingsService.Current.RememberWindowBounds)
+        {
+            AppSettingsService.TryApplyWindowBounds(this, _settingsService.Current.MainWindowBounds);
+        }
+
+        Closing += MainWindow_Closing;
         Closed += MainWindow_Closed;
     }
 
@@ -107,8 +117,8 @@ public partial class MainWindow : Window
             var initialPath = _startPath;
             if (string.IsNullOrWhiteSpace(initialPath))
             {
-                initialPath = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
-                if (!Directory.Exists(initialPath))
+                initialPath = await ResolveStartupPathAsync();
+                if (string.IsNullOrWhiteSpace(initialPath))
                 {
                     initialPath = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
                 }
@@ -131,6 +141,11 @@ public partial class MainWindow : Window
             {
                 OpenViewer(_startPath);
             }
+
+            if (!string.IsNullOrWhiteSpace(_settingsService.LoadError) && !_isClosing)
+            {
+                ShowTransientStatus($"Could not load saved settings: {_settingsService.LoadError}");
+            }
         }
         catch (OperationCanceledException) when (_isClosing)
         {
@@ -138,6 +153,34 @@ public partial class MainWindow : Window
         catch (ObjectDisposedException) when (_isClosing)
         {
         }
+    }
+
+    private async Task<string?> ResolveStartupPathAsync()
+    {
+        var settings = _settingsService.Current;
+        if (settings.StartInLastFolder &&
+            !string.IsNullOrWhiteSpace(settings.LastVisitedFolder))
+        {
+            try
+            {
+                var availability = Task.Run(() =>
+                    Directory.Exists(settings.LastVisitedFolder) ? settings.LastVisitedFolder : null);
+                var savedFolder = await availability.WaitAsync(TimeSpan.FromSeconds(1.5));
+                if (!string.IsNullOrWhiteSpace(savedFolder))
+                {
+                    return savedFolder;
+                }
+            }
+            catch (TimeoutException)
+            {
+                SetStatusMessage("The last visited folder is taking too long to respond; using the Pictures folder.");
+            }
+        }
+
+        var pictures = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+        return await Task.Run(() => Directory.Exists(pictures)
+            ? pictures
+            : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
     }
 
     private async Task PopulateDriveTreeAsync()
@@ -1417,6 +1460,27 @@ public partial class MainWindow : Window
 
         if (Keyboard.FocusedElement is TextBox { IsReadOnly: false })
         {
+            return;
+        }
+
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.O)
+        {
+            ShowOptions();
+            e.Handled = true;
+            return;
+        }
+
+        if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.E)
+        {
+            ShowInExplorer();
+            e.Handled = true;
+            return;
+        }
+
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.E)
+        {
+            OpenSelectedInExternalEditor();
+            e.Handled = true;
             return;
         }
 
@@ -3052,6 +3116,28 @@ public partial class MainWindow : Window
         PropertiesMenuItem.IsEnabled = canChangeTimestamp;
         PropertiesContextMenuItem.IsEnabled = canChangeTimestamp;
         PropertiesThumbnailContextMenuItem.IsEnabled = canChangeTimestamp;
+        var hasSingleShellTarget = !_isComputerView &&
+                                   selected.Count == 1 &&
+                                   !selected[0].IsParentDirectory &&
+                                   !selected[0].IsDrive;
+        var canOpenInEditor = hasSingleShellTarget &&
+                              selected[0].Kind == BrowserEntryKind.Image &&
+                              selected[0].Image is not null;
+        ShellMenuItem.IsEnabled = hasSingleShellTarget;
+        ShellContextMenuItem.IsEnabled = hasSingleShellTarget;
+        ShellThumbnailContextMenuItem.IsEnabled = hasSingleShellTarget;
+        ShowInExplorerMenuItem.IsEnabled = hasSingleShellTarget;
+        ShowInExplorerContextMenuItem.IsEnabled = hasSingleShellTarget;
+        ShowInExplorerThumbnailContextMenuItem.IsEnabled = hasSingleShellTarget;
+        ExternalEditorMenuItem.IsEnabled = canOpenInEditor;
+        ExternalEditorContextMenuItem.IsEnabled = canOpenInEditor;
+        ExternalEditorThumbnailContextMenuItem.IsEnabled = canOpenInEditor;
+        OpenWithDefaultMenuItem.IsEnabled = hasSingleShellTarget;
+        OpenWithDefaultContextMenuItem.IsEnabled = hasSingleShellTarget;
+        OpenWithDefaultThumbnailContextMenuItem.IsEnabled = hasSingleShellTarget;
+        WindowsPropertiesMenuItem.IsEnabled = hasSingleShellTarget;
+        WindowsPropertiesContextMenuItem.IsEnabled = hasSingleShellTarget;
+        WindowsPropertiesThumbnailContextMenuItem.IsEnabled = hasSingleShellTarget;
     }
 
     private void UpdateSlideshowCommands()
@@ -3243,6 +3329,109 @@ public partial class MainWindow : Window
         FocusFileList();
     }
 
+    private void Options_Click(object sender, RoutedEventArgs e) => ShowOptions();
+
+    private void ShowOptions(OptionsTab initialTab = OptionsTab.General)
+    {
+        var dialog = new OptionsDialog(initialTab) { Owner = this };
+        dialog.ShowDialog();
+        FocusFileList();
+    }
+
+    private void ShowInExplorer_Click(object sender, RoutedEventArgs e) => ShowInExplorer();
+
+    private void ShowInExplorer()
+    {
+        if (GetSingleShellTarget() is { } path)
+        {
+            RunShellAction(() => ShellService.ShowInFileExplorer(path));
+        }
+    }
+
+    private void OpenInExternalEditor_Click(object sender, RoutedEventArgs e) =>
+        OpenSelectedInExternalEditor();
+
+    private void OpenSelectedInExternalEditor()
+    {
+        if (GetSingleShellTarget(requireImage: true) is not { } path)
+        {
+            return;
+        }
+
+        RunShellAction(() =>
+        {
+            var status = ShellService.OpenInExternalEditor(path, _settingsService.Current);
+            if (status == ShellOperationStatus.Started)
+            {
+                return;
+            }
+
+            var message = status == ShellOperationStatus.EditorNotConfigured
+                ? "No external editor is configured. Open Options to choose one?"
+                : "The configured external editor no longer exists. Open Options to choose another?";
+            if (MessageBox.Show(
+                    this,
+                    message,
+                    "External Editor",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question) == MessageBoxResult.Yes)
+            {
+                ShowOptions(OptionsTab.ExternalEditor);
+            }
+        });
+    }
+
+    private void OpenWithDefaultApp_Click(object sender, RoutedEventArgs e)
+    {
+        if (GetSingleShellTarget() is { } path)
+        {
+            RunShellAction(() => ShellService.OpenWithDefaultApp(path));
+        }
+    }
+
+    private void WindowsProperties_Click(object sender, RoutedEventArgs e)
+    {
+        if (GetSingleShellTarget() is { } path)
+        {
+            RunShellAction(() =>
+                ShellService.ShowWindowsProperties(path, new WindowInteropHelper(this).Handle));
+        }
+    }
+
+    private string? GetSingleShellTarget(bool requireImage = false)
+    {
+        var selected = GetSelectedEntries();
+        if (_isComputerView ||
+            selected.Count != 1 ||
+            selected[0].IsParentDirectory ||
+            selected[0].IsDrive ||
+            requireImage &&
+            (selected[0].Kind != BrowserEntryKind.Image || selected[0].Image is null))
+        {
+            return null;
+        }
+
+        return selected[0].FullPath;
+    }
+
+    private void RunShellAction(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
+        {
+            ShowTransientStatus(exception.Message);
+            FocusFileList();
+        }
+    }
+
+    private void SettingsService_SettingsChanged(object? sender, AppSettingsChangedEventArgs e)
+    {
+        UpdateBrowserCommands();
+    }
+
     private void SetStatusMessage(string message)
     {
         _statusResetTimer.Stop();
@@ -3270,6 +3459,41 @@ public partial class MainWindow : Window
     private void ShowError(string title, Exception exception) =>
         MessageBox.Show(this, exception.Message, title, MessageBoxButton.OK, MessageBoxImage.Error);
 
+    private void MainWindow_Closing(object? sender, CancelEventArgs e)
+    {
+        if (_settingsSaved)
+        {
+            return;
+        }
+
+        var settings = _settingsService.Current.Clone();
+        if (settings.RememberWindowBounds)
+        {
+            settings.MainWindowBounds = AppSettingsService.CaptureWindowBounds(this);
+        }
+
+        if (!_isComputerView && !string.IsNullOrWhiteSpace(_currentDirectory))
+        {
+            settings.LastVisitedFolder = _currentDirectory;
+        }
+
+        try
+        {
+            _settingsService.Save(settings);
+            _settingsSaved = true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           System.Security.SecurityException or InvalidOperationException)
+        {
+            MessageBox.Show(
+                this,
+                $"Could not save settings: {exception.Message}",
+                "Options",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+    }
+
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
         _isClosing = true;
@@ -3284,5 +3508,6 @@ public partial class MainWindow : Window
         CancelWithoutDisposing(folderLoadCancellation);
         CancelPreviewLoad();
         CancelImagePropertiesScan();
+        _settingsService.SettingsChanged -= SettingsService_SettingsChanged;
     }
 }

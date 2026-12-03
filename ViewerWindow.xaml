@@ -107,6 +107,32 @@
                           InputGestureText="Ctrl+T"
                           Click="ChangeTimestamp_Click"
                           IsEnabled="False" />
+                <Separator />
+                <MenuItem x:Name="ShellMenuItem" Header="_Shell" IsEnabled="False">
+                    <MenuItem x:Name="ShowInExplorerMenuItem"
+                              Header="Show in _File Explorer"
+                              InputGestureText="Ctrl+Shift+E"
+                              Click="ShowInExplorer_Click"
+                              IsEnabled="False" />
+                    <MenuItem x:Name="ExternalEditorMenuItem"
+                              Header="Open in External _Editor"
+                              InputGestureText="Ctrl+E"
+                              Click="OpenInExternalEditor_Click"
+                              IsEnabled="False" />
+                    <MenuItem x:Name="OpenWithDefaultMenuItem"
+                              Header="Open with _Default App"
+                              Click="OpenWithDefaultApp_Click"
+                              IsEnabled="False" />
+                    <MenuItem x:Name="WindowsPropertiesMenuItem"
+                              Header="Windows _Properties..."
+                              Click="WindowsProperties_Click"
+                              IsEnabled="False" />
+                </MenuItem>
+                <Separator />
+                <MenuItem x:Name="OptionsMenuItem"
+                          Header="_Options..."
+                          InputGestureText="Ctrl+O"
+                          Click="Options_Click" />
             </MenuItem>
             <MenuItem Header="_Help">
                 <MenuItem Header="_Keyboard Shortcuts..."
@@ -235,6 +261,27 @@
                               InputGestureText="Alt+M"
                               Click="MoveTo_Click"
                               IsEnabled="False" />
+                    <Separator />
+                    <MenuItem x:Name="ShellContextMenuItem" Header="_Shell" IsEnabled="False">
+                        <MenuItem x:Name="ShowInExplorerContextMenuItem"
+                                  Header="Show in File Explorer"
+                                  InputGestureText="Ctrl+Shift+E"
+                                  Click="ShowInExplorer_Click"
+                                  IsEnabled="False" />
+                        <MenuItem x:Name="ExternalEditorContextMenuItem"
+                                  Header="Open in External Editor"
+                                  InputGestureText="Ctrl+E"
+                                  Click="OpenInExternalEditor_Click"
+                                  IsEnabled="False" />
+                        <MenuItem x:Name="OpenWithDefaultContextMenuItem"
+                                  Header="Open with Default App"
+                                  Click="OpenWithDefaultApp_Click"
+                                  IsEnabled="False" />
+                        <MenuItem x:Name="WindowsPropertiesContextMenuItem"
+                                  Header="Windows Properties..."
+                                  Click="WindowsProperties_Click"
+                                  IsEnabled="False" />
+                    </MenuItem>
                     <Separator />
                     <MenuItem x:Name="RotateLeftContextMenuItem"
                               Header="Rotate Left"

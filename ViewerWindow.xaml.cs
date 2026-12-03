@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media.Animation;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -21,6 +22,7 @@ namespace VibeSee;
 public partial class ViewerWindow : Window
 {
     private readonly List<ImageEntry> _images;
+    private readonly AppSettingsService _settingsService = AppSettingsService.Instance;
     private readonly ImageCacheService _cache;
     private readonly ImagePropertiesService _imageProperties;
     private readonly Func<string, Task>? _imageDeletedCallback;
@@ -36,6 +38,7 @@ public partial class ViewerWindow : Window
     private long _loadGeneration;
     private double _scale = 1;
     private double _fitScale = 1;
+    private ViewerZoomMode _zoomMode = ViewerZoomMode.FitToWindow;
     private int _rotation;
     private bool _fitMode = true;
     private bool _isFullscreen;
@@ -44,9 +47,11 @@ public partial class ViewerWindow : Window
     private double _translationStartX;
     private double _translationStartY;
     private string? _currentPath;
+    private ViewerZoomMode? _configuredZoomMode;
     private bool _navigationPending;
     private bool _closePromptActive;
     private bool _allowClose;
+    private bool _settingsPersisted;
     private bool _isSavingRotation;
     private bool _slideshowActive;
     private bool _slideshowPaused;
@@ -76,6 +81,13 @@ public partial class ViewerWindow : Window
         _imageProperties = imageProperties;
         _imageDeletedCallback = imageDeletedCallback;
         _startSlideshow = startSlideshow;
+        ApplyViewerSettings(_settingsService.Current);
+        if (_settingsService.Current.RememberWindowBounds)
+        {
+            AppSettingsService.TryApplyWindowBounds(this, _settingsService.Current.ViewerWindowBounds);
+        }
+
+        _settingsService.SettingsChanged += SettingsService_SettingsChanged;
         _slideshowTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(SlideshowOptions.Current.IntervalSeconds) };
         _slideshowTimer.Tick += SlideshowTimer_Tick;
         _cursorTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
@@ -170,6 +182,7 @@ public partial class ViewerWindow : Window
                 ApplyTransform();
             }
 
+            UpdateSlideshowCommands();
             var properties = await propertiesTask;
             if (generation == _loadGeneration && _rotation == rotation)
             {
@@ -235,6 +248,7 @@ public partial class ViewerWindow : Window
 
     public void FitToWindow()
     {
+        _zoomMode = ViewerZoomMode.FitToWindow;
         _fitMode = true;
         if (ViewerImage.Source is not null)
         {
@@ -244,6 +258,7 @@ public partial class ViewerWindow : Window
 
     public void ActualSize()
     {
+        _zoomMode = ViewerZoomMode.ActualSize;
         _fitMode = false;
         _scale = 1;
         ImageTranslation.X = 0;
@@ -292,9 +307,14 @@ public partial class ViewerWindow : Window
         }
 
         var rotatedBounds = GetRotatedImageBounds(image);
-        _fitScale = Math.Min(
-            1.0,
-            Math.Min(ImageViewport.ActualWidth / rotatedBounds.Width, ImageViewport.ActualHeight / rotatedBounds.Height));
+        var widthScale = ImageViewport.ActualWidth / rotatedBounds.Width;
+        var heightScale = ImageViewport.ActualHeight / rotatedBounds.Height;
+        _fitScale = _zoomMode switch
+        {
+            ViewerZoomMode.FitWidth => Math.Min(1.0, widthScale),
+            ViewerZoomMode.FitHeight => Math.Min(1.0, heightScale),
+            _ => Math.Min(1.0, Math.Min(widthScale, heightScale))
+        };
         _scale = _fitScale;
         ImageTranslation.X = 0;
         ImageTranslation.Y = 0;
@@ -554,6 +574,39 @@ public partial class ViewerWindow : Window
 
         if (Keyboard.FocusedElement is TextBox { IsReadOnly: false })
         {
+            return;
+        }
+
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.O)
+        {
+            if (!_slideshowActive)
+            {
+                ShowOptions();
+            }
+
+            e.Handled = true;
+            return;
+        }
+
+        if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.E)
+        {
+            if (!_slideshowActive)
+            {
+                ShowInExplorer();
+            }
+
+            e.Handled = true;
+            return;
+        }
+
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.E)
+        {
+            if (!_slideshowActive)
+            {
+                OpenInExternalEditor();
+            }
+
+            e.Handled = true;
             return;
         }
 
@@ -1070,6 +1123,7 @@ public partial class ViewerWindow : Window
         StopSlideshow();
         if (_allowClose)
         {
+            PersistSettings();
             return;
         }
 
@@ -1081,6 +1135,7 @@ public partial class ViewerWindow : Window
 
         if (_rotation == 0 || !IsJpegPath(CurrentPath))
         {
+            PersistSettings();
             return;
         }
 
@@ -1096,6 +1151,7 @@ public partial class ViewerWindow : Window
             if (await ResolvePendingRotationAsync())
             {
                 _allowClose = true;
+                PersistSettings();
                 Close();
             }
         }
@@ -1406,6 +1462,7 @@ public partial class ViewerWindow : Window
                                              !string.IsNullOrEmpty(CurrentPath);
         ChangeTimestampMenuItem.IsEnabled = canUseProperties;
         PropertiesMenuItem.IsEnabled = canUseProperties;
+        OptionsMenuItem.IsEnabled = !_slideshowActive;
         UpdateContextMenuCommands();
     }
 
@@ -1438,6 +1495,16 @@ public partial class ViewerWindow : Window
         ClearWallpaperContextMenuItem.IsEnabled = true;
         ChangeTimestampContextMenuItem.IsEnabled = canUseFile;
         PropertiesContextMenuItem.IsEnabled = canUseFile;
+        ShellMenuItem.IsEnabled = canUseFile;
+        ShellContextMenuItem.IsEnabled = canUseFile;
+        ShowInExplorerMenuItem.IsEnabled = canUseFile;
+        ShowInExplorerContextMenuItem.IsEnabled = canUseFile;
+        ExternalEditorMenuItem.IsEnabled = canUseFile;
+        ExternalEditorContextMenuItem.IsEnabled = canUseFile;
+        OpenWithDefaultMenuItem.IsEnabled = canUseFile;
+        OpenWithDefaultContextMenuItem.IsEnabled = canUseFile;
+        WindowsPropertiesMenuItem.IsEnabled = canUseFile;
+        WindowsPropertiesContextMenuItem.IsEnabled = canUseFile;
     }
 
     private void UpdateWallpaperCommands()
@@ -1649,7 +1716,7 @@ public partial class ViewerWindow : Window
 
     private void CopyFile_Click(object sender, RoutedEventArgs e)
     {
-        if (_images.Count == 0 || _navigationPending || _isSavingRotation ||
+        if (_slideshowActive || _images.Count == 0 || _navigationPending || _isSavingRotation ||
             string.IsNullOrEmpty(CurrentPath))
         {
             return;
@@ -1673,6 +1740,104 @@ public partial class ViewerWindow : Window
 
     private async void MoveTo_Click(object sender, RoutedEventArgs e) =>
         await TransferCurrentImageAsync(FileTransferMode.Move);
+
+    private void Options_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_slideshowActive)
+        {
+            ShowOptions();
+        }
+    }
+
+    private void ShowOptions(OptionsTab initialTab = OptionsTab.General)
+    {
+        var dialog = new OptionsDialog(initialTab) { Owner = this };
+        dialog.ShowDialog();
+    }
+
+    private void ShowInExplorer_Click(object sender, RoutedEventArgs e) => ShowInExplorer();
+
+    private void ShowInExplorer()
+    {
+        if (GetShellTarget() is { } path)
+        {
+            RunShellAction(() => ShellService.ShowInFileExplorer(path));
+        }
+    }
+
+    private void OpenInExternalEditor_Click(object sender, RoutedEventArgs e) =>
+        OpenInExternalEditor();
+
+    private void OpenInExternalEditor()
+    {
+        if (GetShellTarget() is not { } path)
+        {
+            return;
+        }
+
+        RunShellAction(() =>
+        {
+            var status = ShellService.OpenInExternalEditor(path, _settingsService.Current);
+            if (status == ShellOperationStatus.Started)
+            {
+                return;
+            }
+
+            var message = status == ShellOperationStatus.EditorNotConfigured
+                ? "No external editor is configured. Open Options to choose one?"
+                : "The configured external editor no longer exists. Open Options to choose another?";
+            if (MessageBox.Show(
+                    this,
+                    message,
+                    "External Editor",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question) == MessageBoxResult.Yes)
+            {
+                ShowOptions(OptionsTab.ExternalEditor);
+            }
+        });
+    }
+
+    private void OpenWithDefaultApp_Click(object sender, RoutedEventArgs e)
+    {
+        if (GetShellTarget() is { } path)
+        {
+            RunShellAction(() => ShellService.OpenWithDefaultApp(path));
+        }
+    }
+
+    private void WindowsProperties_Click(object sender, RoutedEventArgs e)
+    {
+        if (GetShellTarget() is { } path)
+        {
+            RunShellAction(() =>
+                ShellService.ShowWindowsProperties(path, new WindowInteropHelper(this).Handle));
+        }
+    }
+
+    private string? GetShellTarget()
+    {
+        return !_slideshowActive &&
+               _images.Count > 0 &&
+               !_navigationPending &&
+               !_isSavingRotation &&
+               !string.IsNullOrEmpty(CurrentPath)
+            ? CurrentPath
+            : null;
+    }
+
+    private void RunShellAction(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or
+                                           System.ComponentModel.Win32Exception)
+        {
+            ShowTransientStatus(exception.Message);
+        }
+    }
 
     private async Task TransferCurrentImageAsync(FileTransferMode mode)
     {
@@ -1861,5 +2026,78 @@ public partial class ViewerWindow : Window
         _prefetchCancellation?.Cancel();
         _prefetchCancellation?.Dispose();
         _cache.BackgroundDecodeFailed -= Cache_BackgroundDecodeFailed;
+        _settingsService.SettingsChanged -= SettingsService_SettingsChanged;
+    }
+
+    private void SettingsService_SettingsChanged(object? sender, AppSettingsChangedEventArgs e)
+    {
+        ApplyViewerSettings(e.Settings);
+        UpdateSlideshowCommands();
+    }
+
+    private void ApplyViewerSettings(AppSettings settings)
+    {
+        if (AppSettingsService.IsValidColor(settings.ViewerBackgroundColor))
+        {
+            var background = (Brush)new BrushConverter().ConvertFromString(settings.ViewerBackgroundColor)!;
+            background.Freeze();
+            Background = background;
+            RootGrid.Background = background;
+            ImageViewport.Background = background;
+        }
+
+        if (_configuredZoomMode != settings.DefaultViewerZoomMode)
+        {
+            _configuredZoomMode = settings.DefaultViewerZoomMode;
+            _zoomMode = settings.DefaultViewerZoomMode;
+            _fitMode = _zoomMode != ViewerZoomMode.ActualSize;
+            if (ViewerImage.Source is not null)
+            {
+                if (_fitMode)
+                {
+                    ApplyFit();
+                }
+                else
+                {
+                    ActualSize();
+                }
+            }
+        }
+    }
+
+    private void PersistSettings()
+    {
+        if (_settingsPersisted)
+        {
+            return;
+        }
+
+        var settings = _settingsService.Current.Clone();
+        if (settings.RememberWindowBounds)
+        {
+            var bounds = AppSettingsService.CaptureWindowBounds(this);
+            if (_isFullscreen)
+            {
+                bounds.IsMaximized = _windowStateBeforeFullscreen == WindowState.Maximized;
+            }
+
+            settings.ViewerWindowBounds = bounds;
+        }
+
+        try
+        {
+            _settingsService.Save(settings);
+            _settingsPersisted = true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           System.Security.SecurityException or InvalidOperationException)
+        {
+            MessageBox.Show(
+                this,
+                $"Could not save settings: {exception.Message}",
+                "Options",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
     }
 }

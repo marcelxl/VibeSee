@@ -55,7 +55,10 @@ public partial class KeyboardShortcutsDialog : Window
             new("Shift+Delete", "Permanently delete the selected items after confirmation."),
             new("Alt+Enter", "Open Properties for the selection."),
             new("Ctrl+T", "Open Properties on the Timestamps tab."),
-            new("Ctrl+Shift+Left / Right", "Rotate the selected JPEG 90 degrees left or right.")
+            new("Ctrl+Shift+Left / Right", "Rotate the selected JPEG 90 degrees left or right."),
+            new("Ctrl+Shift+E", "Show the single selected real file or folder in File Explorer."),
+            new("Ctrl+E", "Open the single selected image in the configured external editor."),
+            new("Ctrl+O", "Open Options.")
         ]),
         new("View and help", [
             new("Ctrl+F", "Open the selected image in the full-screen Viewer."),
@@ -98,6 +101,9 @@ public partial class KeyboardShortcutsDialog : Window
             new("Shift+Delete", "Permanently delete the current image after confirmation."),
             new("Alt+Enter", "Open Properties for the current image."),
             new("Ctrl+T", "Open Properties on the Timestamps tab."),
+            new("Ctrl+Shift+E", "Show the current image in File Explorer."),
+            new("Ctrl+E", "Open the current image in the configured external editor."),
+            new("Ctrl+O", "Open Options when the slideshow is not active."),
             new("F1", "Open Keyboard Shortcuts.")
         ])
     ];
@@ -108,6 +114,10 @@ public partial class KeyboardShortcutsDialog : Window
             new("Left / Right", "Switch to the previous or next Properties tab when a tab header has focus."),
             new("Ctrl+Tab", "Switch to the next Properties tab."),
             new("Ctrl+Shift+Tab", "Switch to the previous Properties tab.")
+        ]),
+        new("Options tabs", [
+            new("Ctrl+Tab", "Switch to the next Options tab."),
+            new("Ctrl+Shift+Tab", "Switch to the previous Options tab.")
         ]),
         new("Scrollable dialogs", [
             new("Up / Down", "Scroll the active Help or Properties content up or down."),
