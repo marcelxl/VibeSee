@@ -61,10 +61,10 @@
             <MenuItem Header="_View">
                 <MenuItem Header="_Details" Click="DetailsView_Click" />
                 <MenuItem Header="_Thumbnails" Click="ThumbnailsView_Click" />
-                <MenuItem x:Name="FullscreenBrowserMenuItem"
-                          Header="_Full Screen"
+                <MenuItem x:Name="MaximizeBrowserMenuItem"
+                          Header="Maximize / Restore"
                           InputGestureText="F11"
-                          Click="ToggleMainFullscreen_Click" />
+                          Click="ToggleWindowState_Click" />
                 <MenuItem x:Name="FullscreenViewerMenuItem" Header="Full_screen Viewer" InputGestureText="Ctrl+F" Click="FullscreenViewer_Click" IsEnabled="False" />
                 <Separator />
                 <MenuItem x:Name="SlideshowMenuItem"
@@ -191,7 +191,7 @@
                             </Image.Style>
                         </Image>
                     </Button>
-                    <Button x:Name="FullscreenBrowserButton" ToolTip="Toggle Full Screen (F11)" Click="ToggleMainFullscreen_Click">
+                    <Button x:Name="MaximizeBrowserButton" ToolTip="Maximize / Restore Window (F11)" Click="ToggleWindowState_Click">
                         <Image Source="{StaticResource IconFullscreen}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
                     <Separator />

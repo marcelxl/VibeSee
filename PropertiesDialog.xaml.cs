@@ -1,7 +1,11 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using VibeSee.Services;
 
@@ -10,6 +14,7 @@ namespace VibeSee;
 public enum PropertiesTab
 {
     General,
+    ExifMetadata,
     Timestamps
 }
 
@@ -18,12 +23,16 @@ public partial class PropertiesDialog : Window
     private readonly IReadOnlyList<string> _targets;
     private readonly Func<TimestampApplyResult, Task>? _updatedCallback;
     private readonly ImagePropertiesService _imageProperties = new();
+    private readonly ExifMetadataService _exifMetadata = new();
     private readonly HashSet<string> _supportedImageExtensions =
     [
         ".jpg", ".jpeg", ".png", ".bmp", ".gif", ".tif", ".tiff", ".webp", ".ico"
     ];
     private bool _isInitialized;
     private DateTime? _singleExifDateTaken;
+    private CancellationTokenSource? _metadataCancellation;
+    private ExifMetadataResult? _metadataResult;
+    private bool _metadataLoaded;
 
     public PropertiesDialog(
         IReadOnlyList<string> targets,
@@ -36,12 +45,70 @@ public partial class PropertiesDialog : Window
 
         RefreshGeneralTab();
         InitializeTimestampTab();
+        ConfigureMetadataTab();
 
-        PropertiesTabs.SelectedItem = initialTab == PropertiesTab.Timestamps
-            ? TimestampsTab
-            : GeneralTab;
+        PropertiesTabs.SelectedItem = initialTab switch
+        {
+            PropertiesTab.ExifMetadata when ExifMetadataTab.IsEnabled => ExifMetadataTab,
+            PropertiesTab.Timestamps => TimestampsTab,
+            _ => GeneralTab
+        };
+        Closed += PropertiesDialog_Closed;
         _isInitialized = true;
         ValidateTimestampInputs();
+        if (ReferenceEquals(PropertiesTabs.SelectedItem, ExifMetadataTab))
+        {
+            _ = LoadMetadataAsync();
+        }
+    }
+
+    private void ConfigureMetadataTab()
+    {
+        ExifMetadataTab.IsEnabled = _targets.Count == 1 &&
+                                    File.Exists(_targets[0]) &&
+                                    _supportedImageExtensions.Contains(
+                                        Path.GetExtension(_targets[0]).ToLowerInvariant());
+    }
+
+    private void PropertiesDialog_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (!ReferenceEquals(PropertiesTabs.SelectedItem, ExifMetadataTab) ||
+            Keyboard.Modifiers != ModifierKeys.None)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Down:
+                ExifScrollViewer.ScrollToVerticalOffset(Math.Min(
+                    ExifScrollViewer.ScrollableHeight,
+                    ExifScrollViewer.VerticalOffset + 32));
+                e.Handled = true;
+                break;
+            case Key.Up:
+                ExifScrollViewer.ScrollToVerticalOffset(Math.Max(
+                    0,
+                    ExifScrollViewer.VerticalOffset - 32));
+                e.Handled = true;
+                break;
+            case Key.PageDown:
+                ExifScrollViewer.PageDown();
+                e.Handled = true;
+                break;
+            case Key.PageUp:
+                ExifScrollViewer.PageUp();
+                e.Handled = true;
+                break;
+            case Key.Home when Keyboard.FocusedElement is not TextBox:
+                ExifScrollViewer.ScrollToHome();
+                e.Handled = true;
+                break;
+            case Key.End when Keyboard.FocusedElement is not TextBox:
+                ExifScrollViewer.ScrollToEnd();
+                e.Handled = true;
+                break;
+        }
     }
 
     private void RefreshGeneralTab()
@@ -415,6 +482,155 @@ public partial class PropertiesDialog : Window
         {
             ValidateTimestampInputs();
         }
+    }
+
+    private async void PropertiesTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_isInitialized || !ReferenceEquals(PropertiesTabs.SelectedItem, ExifMetadataTab))
+        {
+            return;
+        }
+
+        ExifScrollViewer.ScrollToTop();
+        await LoadMetadataAsync();
+    }
+
+    private async Task LoadMetadataAsync()
+    {
+        ExifScrollViewer.ScrollToTop();
+        if (_metadataLoaded || !ExifMetadataTab.IsEnabled)
+        {
+            return;
+        }
+
+        _metadataCancellation?.Cancel();
+        _metadataCancellation?.Dispose();
+        _metadataCancellation = new CancellationTokenSource();
+        var cancellation = _metadataCancellation.Token;
+        MetadataStatus.Visibility = Visibility.Visible;
+        MetadataGroups.Visibility = Visibility.Collapsed;
+        MetadataNote.Visibility = Visibility.Collapsed;
+        CopyAllMetadataButton.IsEnabled = false;
+
+        try
+        {
+            var path = _targets[0];
+            var result = await Task.Run(() => _exifMetadata.Read(path, cancellation), cancellation);
+            cancellation.ThrowIfCancellationRequested();
+
+            _metadataResult = result;
+            _metadataLoaded = true;
+            MetadataGroups.ItemsSource = result.Groups;
+            MetadataGroups.Visibility = Visibility.Visible;
+            MetadataStatus.Visibility = Visibility.Collapsed;
+            ExifScrollViewer.ScrollToTop();
+            CopyAllMetadataButton.IsEnabled = result.Groups.Count > 0;
+            if (!result.HasCameraMetadata)
+            {
+                MetadataNote.Text = "No EXIF camera metadata found in this file.";
+                MetadataNote.Visibility = Visibility.Visible;
+            }
+
+            var gpsVisibility = result.HasGpsCoordinates
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            CopyCoordinatesButton.Visibility = gpsVisibility;
+            OpenInMapsButton.Visibility = gpsVisibility;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or InvalidOperationException or
+                                           NotSupportedException)
+        {
+            MetadataStatus.Text = $"Could not read image metadata: {exception.Message}";
+        }
+    }
+
+    private void CopyMetadataValue_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string value })
+        {
+            TryCopyMetadataText(value);
+        }
+    }
+
+    private void CopyAllMetadata_Click(object sender, RoutedEventArgs e)
+    {
+        if (_metadataResult is not { } result)
+        {
+            return;
+        }
+
+        var text = string.Join(
+            Environment.NewLine,
+            result.Groups.SelectMany(group =>
+                group.Entries.Select(entry => $"{group.Category} / {entry.Property}: {entry.Value}")));
+        TryCopyMetadataText(text);
+    }
+
+    private void CopyCoordinates_Click(object sender, RoutedEventArgs e)
+    {
+        if (_metadataResult is not { HasGpsCoordinates: true } result)
+        {
+            return;
+        }
+
+        TryCopyMetadataText(
+            $"{result.Latitude!.Value.ToString("0.00000000", CultureInfo.InvariantCulture)}, " +
+            $"{result.Longitude!.Value.ToString("0.00000000", CultureInfo.InvariantCulture)}");
+    }
+
+    private void OpenInMaps_Click(object sender, RoutedEventArgs e)
+    {
+        if (_metadataResult is not { HasGpsCoordinates: true } result)
+        {
+            return;
+        }
+
+        var latitude = result.Latitude!.Value.ToString("0.########", CultureInfo.InvariantCulture);
+        var longitude = result.Longitude!.Value.ToString("0.########", CultureInfo.InvariantCulture);
+        try
+        {
+            Process.Start(new ProcessStartInfo(
+                $"https://www.openstreetmap.org/?mlat={latitude}&mlon={longitude}#map=15/{latitude}/{longitude}")
+            {
+                UseShellExecute = true
+            });
+        }
+        catch (Exception exception) when (exception is Win32Exception or InvalidOperationException or
+                                           ArgumentException or NotSupportedException)
+        {
+            MetadataCopyFeedback.Text = $"Could not open maps: {exception.Message}";
+            MetadataCopyFeedback.Foreground = new SolidColorBrush(Color.FromRgb(185, 28, 28));
+            MetadataCopyFeedback.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void TryCopyMetadataText(string text)
+    {
+        try
+        {
+            Clipboard.SetText(text);
+            MetadataCopyFeedback.Text = "Copied to clipboard";
+            MetadataCopyFeedback.Foreground = new SolidColorBrush(Color.FromRgb(22, 101, 52));
+            MetadataCopyFeedback.Visibility = Visibility.Visible;
+        }
+        catch (Exception exception) when (exception is ExternalException or InvalidOperationException or
+                                           ArgumentException)
+        {
+            MetadataCopyFeedback.Text = $"Could not copy metadata: {exception.Message}";
+            MetadataCopyFeedback.Foreground = new SolidColorBrush(Color.FromRgb(185, 28, 28));
+            MetadataCopyFeedback.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void PropertiesDialog_Closed(object? sender, EventArgs e)
+    {
+        _metadataCancellation?.Cancel();
+        _metadataCancellation?.Dispose();
+        _metadataCancellation = null;
     }
 
     private static bool TryParseTime(string text, out TimeSpan time)

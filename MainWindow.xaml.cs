@@ -53,10 +53,6 @@ public partial class MainWindow : Window
     private bool _isComputerView;
     private bool _isDeletingPermanently;
     private bool _isClosing;
-    private bool _isBrowserFullscreen;
-    private WindowStyle _browserWindowStyleBeforeFullscreen;
-    private WindowState _browserWindowStateBeforeFullscreen;
-    private bool _browserTopmostBeforeFullscreen;
     private string _sortProperty = nameof(BrowserEntry.Name);
     private ListSortDirection _sortDirection = ListSortDirection.Ascending;
     private string _statusBeforeTransient = "Ready";
@@ -1385,16 +1381,16 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (Keyboard.FocusedElement is TextBox)
+        if (e.Key == Key.F11 && Keyboard.Modifiers == ModifierKeys.None)
         {
+            ToggleWindowState();
+            FocusFileList();
+            e.Handled = true;
             return;
         }
 
-        if (e.Key == Key.F11 && Keyboard.Modifiers == ModifierKeys.None)
+        if (Keyboard.FocusedElement is TextBox)
         {
-            ToggleMainFullscreen();
-            FocusFileList();
-            e.Handled = true;
             return;
         }
 
@@ -1490,14 +1486,6 @@ public partial class MainWindow : Window
 
         switch (e.Key)
         {
-            case Key.Escape:
-                if (_isBrowserFullscreen)
-                {
-                    ToggleMainFullscreen();
-                    FocusFileList();
-                    e.Handled = true;
-                }
-                break;
             case Key.Enter:
                 if (IsFileListFocused())
                 {
@@ -2672,35 +2660,15 @@ public partial class MainWindow : Window
 
     private void FullscreenViewer_Click(object sender, RoutedEventArgs e) => OpenViewer(fullscreen: true);
 
-    private void ToggleWindowState_Click(object sender, RoutedEventArgs e) => ToggleWindowState();
+    private void ToggleWindowState_Click(object sender, RoutedEventArgs e)
+    {
+        ToggleWindowState();
+        FocusFileList();
+    }
 
     private void ToggleWindowState()
     {
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-    }
-
-    private void ToggleMainFullscreen_Click(object sender, RoutedEventArgs e) =>
-        ToggleMainFullscreen();
-
-    private void ToggleMainFullscreen()
-    {
-        if (_isBrowserFullscreen)
-        {
-            WindowStyle = _browserWindowStyleBeforeFullscreen;
-            WindowState = _browserWindowStateBeforeFullscreen;
-            Topmost = _browserTopmostBeforeFullscreen;
-            _isBrowserFullscreen = false;
-        }
-        else
-        {
-            _browserWindowStyleBeforeFullscreen = WindowStyle;
-            _browserWindowStateBeforeFullscreen = WindowState;
-            _browserTopmostBeforeFullscreen = Topmost;
-            WindowStyle = WindowStyle.None;
-            WindowState = WindowState.Maximized;
-            Topmost = true;
-            _isBrowserFullscreen = true;
-        }
     }
 
     private void Slideshow_Click(object sender, RoutedEventArgs e) => StartSlideshow();
@@ -2803,7 +2771,7 @@ public partial class MainWindow : Window
         ZoomOutButton.IsEnabled = enabled;
         FitButton.IsEnabled = enabled;
         ActualSizeButton.IsEnabled = enabled;
-        FullscreenBrowserButton.IsEnabled = true;
+        MaximizeBrowserButton.IsEnabled = true;
         FullscreenViewerMenuItem.IsEnabled = enabled;
         UpdateRotationCommands(selected);
         UpdateWallpaperCommands();

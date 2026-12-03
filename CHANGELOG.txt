@@ -1,9 +1,10 @@
 VibeSee - Changelog
 
 Version 1.2.0 (in development)
+- Added an EXIF & Metadata tab to Properties with camera, exposure, image/color, date, GPS coordinate and map-link, description, credits, and Copy All support, including immediate Up/Down, PageUp/PageDown, and Home/End keyboard scrolling.
 - Expanded the Viewer right-click context menu with grouped clipboard, image view, file, wallpaper, timestamp, and properties actions.
 - Added the tabbed Properties dialog (Alt+Enter) with General and Timestamps tabs, batch multi-file timestamp updates including EXIF Date Taken, and Ctrl+T to open the Timestamps tab directly.
-- Standardized F11 as the Full Screen toggle in both the browser and viewer.
+- Changed F11 to toggle Maximize/Restore in the file browser (MainWindow) and true Full Screen in the image viewer (ViewerWindow).
 - Added Change Timestamp (Ctrl+T) in the browser, viewer, and browser file list context menu with specific date and time setting, relative timestamp shifts, and EXIF Date Taken synchronization.
 - Added Set Wallpaper in the browser Tools and viewer Tools menus, the browser file list context menu, with Fill, Fit, Stretch, Tile, and Center modes, plus Clear Wallpaper.
 - Added Copy Image to clipboard for full-resolution image pixels with browser and viewer integration.
