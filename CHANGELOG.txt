@@ -1,6 +1,7 @@
 VibeSee - Changelog
 
 Version 1.2.0 (in development)
+- Added an asynchronous Image Properties column to the browser file list, showing image dimensions, bit depth, and format.
 
 Version 1.1.0 (in development)
 - Added portable ZIP packaging, SHA256 checksum generation, and SmartScreen/verification notes in README.md.

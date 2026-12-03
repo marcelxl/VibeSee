@@ -8,6 +8,7 @@ namespace VibeSee.Models;
 public sealed class ImageEntry : INotifyPropertyChanged
 {
     private BitmapSource? _thumbnail;
+    private string _imageProperties = string.Empty;
 
     public ImageEntry(string fullPath, long length, DateTime lastWriteTimeUtc)
     {
@@ -25,6 +26,21 @@ public sealed class ImageEntry : INotifyPropertyChanged
     public DateTime LastWriteTimeUtc { get; }
     public string LengthDisplay => FormatBytes(Length);
     public string ModifiedDisplay => LastWriteTimeUtc.ToLocalTime().ToString("g");
+
+    public string ImageProperties
+    {
+        get => _imageProperties;
+        set
+        {
+            if (_imageProperties == value)
+            {
+                return;
+            }
+
+            _imageProperties = value;
+            OnPropertyChanged();
+        }
+    }
 
     public BitmapSource? Thumbnail
     {

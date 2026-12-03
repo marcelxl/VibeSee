@@ -18,6 +18,7 @@ public partial class MainWindow : Window
 {
     private readonly FileSystemImageSource _imageSource = new();
     private readonly ImageCacheService _imageCache = new();
+    private readonly ImagePropertiesService _imageProperties = new();
     private readonly ObservableCollection<ImageEntry> _images = [];
     private readonly HashSet<TreeViewItem> _loadedFolders = [];
     private readonly DispatcherTimer _folderRefreshDebounceTimer;
@@ -26,6 +27,7 @@ public partial class MainWindow : Window
     private FileSystemWatcher? _folderWatcher;
     private CancellationTokenSource? _thumbnailCancellation;
     private CancellationTokenSource? _previewCancellation;
+    private CancellationTokenSource? _imagePropertiesCancellation;
     private string? _currentDirectory;
     private long _previewGeneration;
     private bool _syncingSelection;
@@ -200,6 +202,7 @@ public partial class MainWindow : Window
 
     private async Task NavigateToFolderAsync(string path, bool synchronizeTree)
     {
+        CancelImagePropertiesScan();
         var fullPath = Path.GetFullPath(path);
         if (!string.Equals(_currentDirectory, fullPath, StringComparison.OrdinalIgnoreCase))
         {
@@ -240,6 +243,7 @@ public partial class MainWindow : Window
             {
                 PreviewMessage.Text = string.Empty;
                 _ = LoadThumbnailsAsync(_thumbnailCancellation.Token);
+                StartImagePropertiesScan();
                 SetStatusMessage($"{_images.Count} image(s)");
                 if (synchronizeTree)
                 {
@@ -668,9 +672,10 @@ public partial class MainWindow : Window
             var watcher = new FileSystemWatcher(path)
             {
                 IncludeSubdirectories = false,
-                NotifyFilter = NotifyFilters.FileName
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size
             };
             watcher.Created += FolderWatcher_Changed;
+            watcher.Changed += FolderWatcher_Changed;
             watcher.Deleted += FolderWatcher_Changed;
             watcher.Renamed += FolderWatcher_Renamed;
             watcher.Error += FolderWatcher_Error;
@@ -695,17 +700,25 @@ public partial class MainWindow : Window
 
         _folderWatcher = null;
         watcher.Created -= FolderWatcher_Changed;
+        watcher.Changed -= FolderWatcher_Changed;
         watcher.Deleted -= FolderWatcher_Changed;
         watcher.Renamed -= FolderWatcher_Renamed;
         watcher.Error -= FolderWatcher_Error;
         watcher.Dispose();
     }
 
-    private void FolderWatcher_Changed(object sender, FileSystemEventArgs e) =>
+    private void FolderWatcher_Changed(object sender, FileSystemEventArgs e)
+    {
+        _imageProperties.Invalidate(e.FullPath);
         QueueFolderRefresh(sender);
+    }
 
-    private void FolderWatcher_Renamed(object sender, RenamedEventArgs e) =>
+    private void FolderWatcher_Renamed(object sender, RenamedEventArgs e)
+    {
+        _imageProperties.Invalidate(e.OldFullPath);
+        _imageProperties.Invalidate(e.FullPath);
         QueueFolderRefresh(sender);
+    }
 
     private void FolderWatcher_Error(object sender, ErrorEventArgs e)
     {
@@ -1118,8 +1131,89 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ImageCache_ImageInvalidated(object? sender, ImageInvalidatedEventArgs e) =>
+    private void StartImagePropertiesScan()
+    {
+        CancelImagePropertiesScan();
+        if (_images.Count == 0 || Dispatcher.HasShutdownStarted)
+        {
+            return;
+        }
+
+        var cancellation = new CancellationTokenSource();
+        _imagePropertiesCancellation = cancellation;
+        _ = LoadImagePropertiesAsync(_images.ToArray(), cancellation);
+    }
+
+    private async Task LoadImagePropertiesAsync(ImageEntry[] entries, CancellationTokenSource cancellation)
+    {
+        var token = cancellation.Token;
+        try
+        {
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background, token);
+            var nextIndex = -1;
+            var workers = Enumerable.Range(0, Math.Min(4, entries.Length))
+                .Select(_ => Task.Run(async () =>
+                {
+                    while (true)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        var index = Interlocked.Increment(ref nextIndex);
+                        if (index >= entries.Length)
+                        {
+                            return;
+                        }
+
+                        var entry = entries[index];
+                        var properties = _imageProperties.GetProperties(entry.FullPath);
+                        await Dispatcher.InvokeAsync(() =>
+                        {
+                            if (!token.IsCancellationRequested &&
+                                ReferenceEquals(_imagePropertiesCancellation, cancellation) &&
+                                _images.Contains(entry))
+                            {
+                                entry.ImageProperties = properties;
+                            }
+                        }, DispatcherPriority.Background, token).Task.ConfigureAwait(false);
+                    }
+                }, token))
+                .ToArray();
+
+            await Task.WhenAll(workers);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception)
+        {
+            if (!Dispatcher.HasShutdownStarted && !token.IsCancellationRequested)
+            {
+                await Dispatcher.InvokeAsync(
+                    () => SetStatusMessage($"Could not load image properties: {exception.Message}"),
+                    DispatcherPriority.Background);
+            }
+        }
+    }
+
+    private void CancelImagePropertiesScan()
+    {
+        _imagePropertiesCancellation?.Cancel();
+        _imagePropertiesCancellation?.Dispose();
+        _imagePropertiesCancellation = null;
+    }
+
+    private void ImageCache_ImageInvalidated(object? sender, ImageInvalidatedEventArgs e)
+    {
+        _imageProperties.Invalidate(e.Path);
+        var entry = _images.FirstOrDefault(image =>
+            image.FullPath.Equals(e.Path, StringComparison.OrdinalIgnoreCase));
+        if (entry is not null)
+        {
+            entry.ImageProperties = string.Empty;
+            StartImagePropertiesScan();
+        }
+
         RefreshSavedImage(e.Path);
+    }
 
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();
 
@@ -1141,5 +1235,6 @@ public partial class MainWindow : Window
         _thumbnailCancellation?.Dispose();
         _previewCancellation?.Cancel();
         _previewCancellation?.Dispose();
+        CancelImagePropertiesScan();
     }
 }
