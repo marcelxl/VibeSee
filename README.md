@@ -121,13 +121,32 @@ See [CHANGELOG.txt](CHANGELOG.txt) for the full release history.
 
 ---
 
-## Installation and use
+## Installation and verification
 
 You do not need the .NET runtime or other additional software to run VibeSee:
 
 1. Go to this repository's **[Releases](../../releases)** page.
-2. Download **`VibeSee-Setup-1.1.0.exe`** for a full Windows installation with optional file associations, or **`VibeSee-1.1.0-win-x64-portable.exe`** to run it without installation.
-3. Releases are signed with a self-signed certificate. SHA-256 checksums are available on the [Releases page](../../releases).
+2. Download **`VibeSee-Setup-1.1.0.exe`** for a full Windows installation with optional file associations, or **`VibeSee-1.1.0-win-x64.zip`** for the portable version. Extract the ZIP and run `VibeSee.exe`.
+3. Download **`SHA256SUMS.txt`** from the same release to verify the artifact you selected.
+
+VibeSee is an independent open-source release without a commercially trusted code-signing certificate. Your browser may show a warning when downloading it, and Windows SmartScreen may show a warning the first time you run it. If you trust the release, select **More info** > **Run anyway**. If Windows blocks a downloaded file, right-click it in File Explorer, select **Properties**, then on the **General** tab select **Unblock** (if shown) and **Apply**. For a portable download, you can unblock the ZIP before extracting it.
+
+### SHA256 Checksum Verification
+
+Run this in PowerShell from the folder containing the downloaded ZIP and `SHA256SUMS.txt`:
+
+```powershell
+$artifact = '.\VibeSee-1.1.0-win-x64.zip'
+$artifactName = Split-Path -Leaf $artifact
+$checksumLine = Select-String -Path .\SHA256SUMS.txt -Pattern ([regex]::Escape($artifactName) + '$')
+if (-not $checksumLine) { throw 'Artifact not found in SHA256SUMS.txt.' }
+$expected = ($checksumLine.Line -split '\s+')[0]
+$actual = (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash
+if ($actual -ne $expected) { throw 'SHA-256 checksum mismatch.' }
+'Checksum verified.'
+```
+
+Change `$artifact` to the installer filename to verify the installer instead.
 
 ---
 
@@ -145,6 +164,14 @@ To work on VibeSee, you will need:
 git clone https://github.com/marcelxl/VibeSee.git
 cd VibeSee
 dotnet run
+```
+
+### Package release artifacts
+
+Run the packaging script from the repository root. It creates a self-contained `win-x64` portable ZIP and `SHA256SUMS.txt` in `release/`. If Inno Setup 6 is installed, it also builds and includes the Windows installer.
+
+```powershell
+.\scripts\package-release.ps1
 ```
 
 ### Build a signed release
