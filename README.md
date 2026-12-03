@@ -79,7 +79,7 @@ Je hebt geen .NET-runtime of extra software nodig om VibeSee te draaien:
 
 1. Ga naar de **[Releases](../../releases)** pagina van deze repository.
 2. Download **`VibeSee-Setup-1.0.0.exe`** (voor een volledige Windows-installatie inclusief optionele bestandsassociaties) of **`VibeSee-1.0.0-win-x64-portable.exe`** (direct starten zonder installatie).
-3. *(Opmerking bij eerste start: omdat de binaries met een zelf-ondertekend ontwikkelcertificaat zijn gesigneerd, kan Windows SmartScreen eenmalig om bevestiging vragen via **Meer informatie → Toch uitvoeren**.)*
+3. De releases zijn gesigneerd met een zelf-ondertekend certificaat. De SHA-256-controlegetallen staan op de [Releases-pagina](../../releases).
 
 ---
 
@@ -94,6 +94,7 @@ Wil je zelf verder sleutelen aan VibeSee?
 
 ### Ontwikkelen & Runnen
 ```powershell
-git clone [https://github.com/marcelxl/VibeSee.git](https://github.com/marcelxl/VibeSee.git)
+git clone https://github.com/marcelxl/VibeSee.git
 cd VibeSee
 dotnet run
+```
