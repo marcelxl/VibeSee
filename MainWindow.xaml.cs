@@ -923,15 +923,54 @@ public partial class MainWindow : Window
 
             FolderTree.UpdateLayout();
             var targetContainer = FindFolderTreeContainer(FolderTree, targetNode);
-            if (targetContainer is null)
+            var scrollViewer = FindVisualChild<ScrollViewer>(FolderTree);
+            if (targetContainer is null || scrollViewer is null)
             {
                 ScrollFolderTreeItemIntoViewWhenReady(targetNode, path, syncVersion, attempt + 1);
                 return;
             }
 
             targetContainer.UpdateLayout();
-            targetContainer.BringIntoView();
-            FinishFolderTreeSync(syncVersion);
+            var header = targetContainer.Template?.FindName("ItemBorder", targetContainer)
+                as FrameworkElement;
+            var headerHeight = header is { ActualHeight: > 0 }
+                ? header.ActualHeight
+                : Math.Max(1, targetContainer.MinHeight);
+            targetContainer.BringIntoView(new Rect(0, 0, 1, headerHeight));
+
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+            {
+                if (!IsCurrentFolderTreeSync(path, syncVersion))
+                {
+                    return;
+                }
+
+                if (!targetNode.IsSelected)
+                {
+                    FinishFolderTreeSync(syncVersion);
+                    return;
+                }
+
+                FolderTree.UpdateLayout();
+                var currentContainer = FindFolderTreeContainer(FolderTree, targetNode);
+                var currentScrollViewer = FindVisualChild<ScrollViewer>(FolderTree);
+                if (currentContainer is null || currentScrollViewer?.Content is not UIElement content)
+                {
+                    FinishFolderTreeSync(syncVersion);
+                    return;
+                }
+
+                currentContainer.UpdateLayout();
+                currentScrollViewer.UpdateLayout();
+                var nodeLeft = currentContainer
+                    .TranslatePoint(new Point(0, 0), content)
+                    .X;
+                var horizontalOffset = nodeLeft <= 40
+                    ? 0
+                    : Math.Max(0, nodeLeft - 16);
+                currentScrollViewer.ScrollToHorizontalOffset(horizontalOffset);
+                FinishFolderTreeSync(syncVersion);
+            }));
         }));
     }
 
