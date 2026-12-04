@@ -21,52 +21,62 @@ public sealed class FileSystemImageSource
         string path,
         bool showHiddenAndSystemFiles,
         CancellationToken cancellationToken) =>
-        Task.Run<IReadOnlyList<string>>(
-            () => Directory.EnumerateDirectories(path)
-                .Where(directory => ShouldInclude(directory, showHiddenAndSystemFiles))
-                .OrderBy(directory => directory, StringComparer.OrdinalIgnoreCase)
-                .ToArray(),
-            cancellationToken);
+        Task.Run<IReadOnlyList<string>>(() =>
+        {
+            var directories = new List<string>();
+            foreach (var directory in Directory.EnumerateDirectories(
+                         path, "*", CreateEnumerationOptions(showHiddenAndSystemFiles, skipReparsePoints: true)))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                directories.Add(directory);
+            }
+
+            directories.Sort(StringComparer.OrdinalIgnoreCase);
+            return directories;
+        }, cancellationToken);
 
     public Task<IReadOnlyList<ImageEntry>> GetImagesAsync(
         string path,
         bool showHiddenAndSystemFiles,
         CancellationToken cancellationToken) =>
-        Task.Run<IReadOnlyList<ImageEntry>>(
-            () => Directory.EnumerateFiles(path)
-                .Where(file => ShouldInclude(file, showHiddenAndSystemFiles))
-                .Where(file => SupportedExtensions.Contains(Path.GetExtension(file)))
-                .Select(file =>
+        Task.Run<IReadOnlyList<ImageEntry>>(() =>
+        {
+            var images = new List<ImageEntry>();
+            foreach (var file in Directory.EnumerateFiles(
+                         path, "*", CreateEnumerationOptions(showHiddenAndSystemFiles)))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!SupportedExtensions.Contains(Path.GetExtension(file)))
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    var info = new FileInfo(file);
-                    return new ImageEntry(info.FullName, info.Length, info.LastWriteTimeUtc);
-                })
-                .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
-                .ToArray(),
-            cancellationToken);
+                    continue;
+                }
+
+                var info = new FileInfo(file);
+                images.Add(new ImageEntry(info.FullName, info.Length, info.LastWriteTimeUtc));
+            }
+
+            images.Sort((left, right) =>
+                StringComparer.OrdinalIgnoreCase.Compare(left.Name, right.Name));
+            return images;
+        }, cancellationToken);
 
     public Task<FolderContents> GetFolderContentsAsync(
         string path,
         bool showHiddenAndSystemFiles,
+        IComparer<BrowserEntry>? comparer,
+        string? parentPath,
         CancellationToken cancellationToken) =>
         Task.Run(() =>
         {
             _ = ShellIconService.GetFolderIcon();
             var entries = new List<BrowserEntry>();
             var errors = new List<string>();
-            foreach (var directory in Directory.EnumerateDirectories(path))
+            foreach (var directory in Directory.EnumerateDirectories(
+                         path, "*", CreateEnumerationOptions(showHiddenAndSystemFiles, skipReparsePoints: true)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
-                    var attributes = File.GetAttributes(directory);
-                    if ((attributes & FileAttributes.ReparsePoint) != 0 ||
-                        !ShouldInclude(attributes, showHiddenAndSystemFiles))
-                    {
-                        continue;
-                    }
-
                     entries.Add(BrowserEntry.Directory(directory, Directory.GetLastWriteTimeUtc(directory)));
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
@@ -76,14 +86,15 @@ public sealed class FileSystemImageSource
                 }
             }
 
-            foreach (var file in Directory.EnumerateFiles(path))
+            foreach (var file in Directory.EnumerateFiles(
+                         path, "*", CreateEnumerationOptions(showHiddenAndSystemFiles)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
                     var info = new FileInfo(file);
                     info.Refresh();
-                    if (!info.Exists || !ShouldInclude(info.Attributes, showHiddenAndSystemFiles))
+                    if (!info.Exists)
                     {
                         continue;
                     }
@@ -105,10 +116,23 @@ public sealed class FileSystemImageSource
                 }
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
+            if (comparer is not null)
+            {
+                entries.Sort(comparer);
+            }
+
+            if (parentPath is not null)
+            {
+                entries.Insert(0, BrowserEntry.ParentDirectory(parentPath));
+            }
+
             return new FolderContents(entries, errors);
         }, cancellationToken);
 
-    public Task<IReadOnlyList<BrowserEntry>> GetComputerEntriesAsync(CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<BrowserEntry>> GetComputerEntriesAsync(
+        IComparer<BrowserEntry>? comparer,
+        CancellationToken cancellationToken) =>
         Task.Run<IReadOnlyList<BrowserEntry>>(() =>
         {
             var entries = new List<BrowserEntry>();
@@ -153,17 +177,35 @@ public sealed class FileSystemImageSource
                     drive.Name, $"{label} ({driveLetter})", driveType, ready, totalSize, freeSpace));
             }
 
-            return entries.OrderBy(entry => entry.FullPath, StringComparer.OrdinalIgnoreCase).ToArray();
+            if (comparer is not null)
+            {
+                entries.Sort(comparer);
+            }
+
+            return entries;
         }, cancellationToken);
 
     public bool IsSupportedImage(string path) => SupportedExtensions.Contains(Path.GetExtension(path));
 
-    private static bool ShouldInclude(string path, bool showHiddenAndSystemFiles) =>
-        ShouldInclude(File.GetAttributes(path), showHiddenAndSystemFiles);
+    private static EnumerationOptions CreateEnumerationOptions(
+        bool showHiddenAndSystemFiles,
+        bool skipReparsePoints = false)
+    {
+        var attributesToSkip = skipReparsePoints
+            ? FileAttributes.ReparsePoint
+            : 0;
+        if (!showHiddenAndSystemFiles)
+        {
+            attributesToSkip |= FileAttributes.Hidden | FileAttributes.System;
+        }
 
-    private static bool ShouldInclude(FileAttributes attributes, bool showHiddenAndSystemFiles) =>
-        showHiddenAndSystemFiles ||
-        (attributes & (FileAttributes.Hidden | FileAttributes.System)) == 0;
+        return new EnumerationOptions
+        {
+            IgnoreInaccessible = true,
+            RecurseSubdirectories = false,
+            AttributesToSkip = attributesToSkip
+        };
+    }
 }
 
 public sealed record FolderContents(IReadOnlyList<BrowserEntry> Entries, IReadOnlyList<string> Errors);

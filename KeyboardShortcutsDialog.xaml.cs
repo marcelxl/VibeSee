@@ -37,6 +37,7 @@ public partial class KeyboardShortcutsDialog : Window
             new("Up / Down", "Move the file-list selection one item."),
             new("PageUp / PageDown", "Move the file-list selection by one visible page."),
             new("Home / End", "Select the first or last file-list item."),
+            new("Alt+Left", "Go back to the previous folder."),
             new("Backspace / Alt+Up", "Go to the parent folder, or from a drive root to Computer."),
             new("Letter or digit", "Type ahead to the next matching file, folder, or drive letter.")
         ]),
@@ -61,13 +62,18 @@ public partial class KeyboardShortcutsDialog : Window
         ]),
         new("View and help", [
             new("Ctrl+H", "Show or hide hidden and system files and folders; ignored while an editable text box has focus."),
+            new("Ctrl+Shift+M", "Cycle forward through the available Browser view modes; ignored while an editable text box has focus or a modal dialog is open."),
+            new("Ctrl+Scroll", "Cycle Browser view modes forward with wheel up or backward with wheel down while the pointer is over a file list."),
             new("Ctrl+F", "Open the selected image in the full-screen Viewer."),
-            new("F5", "Start the slideshow."),
+            new("F5", "Refresh the current folder and preserve the selected item when it still exists; ignored while a text box has focus."),
+            new("Pause", "Start the folder slideshow immediately; ignored while a text box has focus."),
+            new("Shift+F5", "Start the slideshow from the selected image, or the first supported image when the selection is not an image; ignored while a text box has focus."),
             new("F11", "Maximize or restore the Browser window."),
             new("F1", "Open Keyboard Shortcuts.")
         ]),
         new("Tools and shell", [
             new("Ctrl+O", "Open Options."),
+            new("Ctrl+L", "Open Options on the Slideshow tab."),
             new("Ctrl+E", "Open the single selected image in the configured external editor."),
             new("Ctrl+Shift+E", "Show the single selected file or folder in File Explorer.")
         ])
@@ -93,10 +99,11 @@ public partial class KeyboardShortcutsDialog : Window
         ]),
         new("Slideshow and window", [
             new("F5 / S", "Start or stop the slideshow."),
+            new("Shift+F5", "Start the slideshow from the current image when no slideshow is active."),
+            new("Pause", "Start the slideshow from the current image, or pause/resume an active slideshow."),
             new("Space", "Pause or resume an active slideshow."),
             new("Left / Right", "Step backward or forward through an active slideshow."),
-            new("Ctrl+F", "Toggle full screen."),
-            new("F11", "Toggle full screen."),
+            new("Enter / Ctrl+F / F11", "Toggle full screen when focus is not in an editable or keyboard-activatable control and no modal dialog is open."),
             new("Esc", "Stop the slideshow, leave full screen, or close the Viewer, in that order.")
         ]),
         new("Files and clipboard", [
@@ -113,6 +120,7 @@ public partial class KeyboardShortcutsDialog : Window
         ]),
         new("Tools and shell", [
             new("Ctrl+O", "Open Options when no slideshow is active."),
+            new("Ctrl+L", "Open Options on the Slideshow tab when no slideshow is active."),
             new("Ctrl+E", "Open the current image in the configured external editor when no slideshow is active."),
             new("Ctrl+Shift+E", "Show the current image in File Explorer when no slideshow is active.")
         ])
@@ -128,7 +136,8 @@ public partial class KeyboardShortcutsDialog : Window
         new("Options tabs", [
             new("Left / Right", "Switch to the previous or next Options tab when a tab header has focus."),
             new("Ctrl+Tab", "Switch to the next Options tab."),
-            new("Ctrl+Shift+Tab", "Switch to the previous Options tab.")
+            new("Ctrl+Shift+Tab", "Switch to the previous Options tab."),
+            new("Pause", "Save the current settings and start the slideshow when supported images are available; ignored while a text box has focus.")
         ]),
         new("Scrollable dialogs", [
             new("Up / Down", "Scroll the active Help, Properties, or Options content up or down."),

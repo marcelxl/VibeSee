@@ -14,11 +14,45 @@
         Background="{DynamicResource ChromeSurfaceBrush}"
         Loaded="MainWindow_Loaded"
         PreviewKeyDown="Window_PreviewKeyDown">
+    <Window.Resources>
+        <Style x:Key="NavigationStripButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SelectionBackgroundBrush}" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.42" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="2" />
+            <RowDefinition Height="1" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -26,7 +60,7 @@
         <Menu Grid.Row="0">
             <MenuItem Header="_File">
                 <MenuItem Header="_Open image..." Click="OpenImage_Click" />
-                <MenuItem Header="_Refresh" Click="Refresh_Click" />
+                <MenuItem Header="Open folder..." Click="OpenFolder_Click" />
                 <Separator />
                 <MenuItem Header="E_xit" Click="Exit_Click" />
             </MenuItem>
@@ -72,6 +106,13 @@
                           IsEnabled="False" />
             </MenuItem>
             <MenuItem Header="_View">
+                <MenuItem Header="_Cycle View Mode"
+                          InputGestureText="Ctrl+Shift+M"
+                          Click="CycleViewMode_Click" />
+                <MenuItem Header="_Refresh"
+                          InputGestureText="F5"
+                          Click="Refresh_Click" />
+                <Separator />
                 <MenuItem Header="_Details" Click="DetailsView_Click" />
                 <MenuItem Header="_Thumbnails" Click="ThumbnailsView_Click" />
                 <MenuItem Header="_Theme">
@@ -90,6 +131,31 @@
                               Tag="Dark"
                               IsCheckable="True"
                               Click="ThemeMenuItem_Click" />
+                    <MenuItem x:Name="WarmThemeMenuItem"
+                              Header="_Warm"
+                              Tag="Warm"
+                              IsCheckable="True"
+                              Click="ThemeMenuItem_Click" />
+                    <MenuItem x:Name="HighContrastThemeMenuItem"
+                              Header="High _Contrast"
+                              Tag="HighContrast"
+                              IsCheckable="True"
+                              Click="ThemeMenuItem_Click" />
+                    <MenuItem x:Name="NordThemeMenuItem"
+                              Header="_Nord"
+                              Tag="Nord"
+                              IsCheckable="True"
+                              Click="ThemeMenuItem_Click" />
+                    <MenuItem x:Name="MidnightThemeMenuItem"
+                              Header="_Midnight"
+                              Tag="Midnight"
+                              IsCheckable="True"
+                              Click="ThemeMenuItem_Click" />
+                    <MenuItem x:Name="ClassicThemeMenuItem"
+                              Header="_Classic"
+                              Tag="Classic"
+                              IsCheckable="True"
+                              Click="ThemeMenuItem_Click" />
                 </MenuItem>
                 <MenuItem x:Name="ShowHiddenAndSystemFilesMenuItem"
                           Header="Show Hidden and System Files"
@@ -105,10 +171,12 @@
                 <Separator />
                 <MenuItem x:Name="SlideshowMenuItem"
                           Header="_Start Slideshow"
-                          InputGestureText="F5"
+                          InputGestureText="Pause"
                           Click="Slideshow_Click"
                           IsEnabled="False" />
-                <MenuItem Header="Slideshow _Settings..." Click="SlideshowSettings_Click" />
+                <MenuItem Header="Slideshow _Settings..."
+                          InputGestureText="Ctrl+L"
+                          Click="SlideshowSettings_Click" />
             </MenuItem>
             <MenuItem x:Name="SetWallpaperMenuItem"
                       Header="_Tools">
@@ -168,29 +236,50 @@
             </MenuItem>
         </Menu>
 
-        <Grid Grid.Row="1" Margin="8,5">
+        <Grid Grid.Row="1" Margin="8,4">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <DockPanel Grid.Row="0" LastChildFill="True">
+                <Button x:Name="BackButton"
+                        DockPanel.Dock="Left"
+                        Width="28"
+                        Height="28"
+                        MinWidth="0"
+                        Margin="0,0,2,0"
+                        Padding="0"
+                        Style="{StaticResource NavigationStripButtonStyle}"
+                        ToolTip="Back (Alt+Left)"
+                        Click="Back_Click"
+                        IsEnabled="False">←</Button>
                 <Button x:Name="UpButton"
                         DockPanel.Dock="Left"
-                        Width="30"
-                        Height="30"
-                        Margin="0,0,6,0"
+                        Width="28"
+                        Height="28"
+                        MinWidth="0"
+                        Margin="0,0,2,0"
                         Padding="0"
-                        ToolTip="Up one level (Alt+Up / Backspace)"
+                        Style="{StaticResource NavigationStripButtonStyle}"
+                        ToolTip="Up (Alt+Up)"
                         Click="UpOneLevel_Click"
                         IsEnabled="False">↑</Button>
-                <Button x:Name="GoButton"
-                        DockPanel.Dock="Right"
-                        Width="42"
-                        Height="30"
-                        Margin="6,0,0,0"
+                <Button DockPanel.Dock="Left"
+                        Width="28"
+                        Height="28"
+                        MinWidth="0"
+                        Margin="0,0,6,0"
                         Padding="0"
-                        ToolTip="Go to path (Enter)"
-                        Click="GoToPath_Click">Go</Button>
+                        Style="{StaticResource NavigationStripButtonStyle}"
+                        ToolTip="Refresh (F5)"
+                        Click="Refresh_Click">↻</Button>
+                <Button DockPanel.Dock="Right"
+                        Height="30"
+                        MinWidth="0"
+                        Margin="6,0,0,0"
+                        Padding="12,3"
+                        ToolTip="Open folder..."
+                        Click="OpenFolder_Click">Browse</Button>
                 <Border x:Name="AddressBar"
                         Height="30"
                         CornerRadius="5">
@@ -215,7 +304,7 @@
                 </Border>
             </DockPanel>
             <Border Grid.Row="1"
-                    Margin="0,5,0,0"
+                    Margin="0,4,0,0"
                     Padding="2"
                     Background="{DynamicResource ChromeSurfaceBrush}">
                 <StackPanel Orientation="Horizontal">
@@ -241,7 +330,7 @@
                     <Border Style="{StaticResource ToolbarSeparatorStyle}" />
                     <Button x:Name="SlideshowButton"
                             Style="{StaticResource ToolbarButtonStyle}"
-                            ToolTip="Start Slideshow (F5)"
+                            ToolTip="Start Slideshow (Pause)"
                             Click="Slideshow_Click"
                             IsEnabled="False">
                         <Image Source="{StaticResource IconSlideshow}" Style="{StaticResource ToolbarIconImageStyle}" />
@@ -301,10 +390,10 @@
                         <Image Source="{StaticResource IconFullscreen}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
                     <Border Style="{StaticResource ToolbarSeparatorStyle}" />
-                    <Button x:Name="DetailsViewButton" Style="{StaticResource ToolbarButtonStyle}" Tag="Active" ToolTip="Details view" Click="DetailsView_Click">
+                    <Button x:Name="DetailsViewButton" Style="{StaticResource ToolbarButtonStyle}" Tag="Active" ToolTip="Details view (cycle view mode: Ctrl+Shift+M or Ctrl+Scroll)" Click="DetailsView_Click">
                         <Image Source="{StaticResource IconDetails}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
-                    <Button x:Name="ThumbnailViewButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Thumbnail view" Click="ThumbnailsView_Click">
+                    <Button x:Name="ThumbnailViewButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Thumbnail view (cycle view mode: Ctrl+Shift+M or Ctrl+Scroll)" Click="ThumbnailsView_Click">
                         <Image Source="{StaticResource IconThumbnails}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
                     <Button Style="{StaticResource ToolbarButtonStyle}" ToolTip="Open image" Click="OpenImage_Click">
@@ -314,7 +403,9 @@
             </Border>
         </Grid>
 
-        <Border Grid.Row="2" Height="2" Background="{DynamicResource BrandAccentBrush}" />
+        <Border Grid.Row="2"
+                Height="1"
+                Background="{DynamicResource SubtleBorderBrush}" />
 
         <Grid Grid.Row="3" Margin="6">
             <Grid.ColumnDefinitions>
@@ -330,6 +421,7 @@
                 </Grid.RowDefinitions>
                 <TreeView x:Name="FolderTree"
                           Grid.Row="0"
+                          BorderThickness="0"
                           SelectedItemChanged="FolderTree_SelectedItemChanged"
                           ToolTip="Folders">
                     <TreeView.Resources>
@@ -360,7 +452,7 @@
                 </TreeView>
                 <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
                 <Border Grid.Row="2"
-                        Margin="0,3,0,0"
+                        Margin="0"
                         Background="{DynamicResource PrimarySurfaceBrush}"
                         BorderBrush="{DynamicResource SubtleBorderBrush}"
                         BorderThickness="1"
@@ -382,6 +474,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Quick Preview"
+                                           Foreground="{DynamicResource PrimaryTextBrush}"
                                            FontSize="12"
                                            FontWeight="SemiBold" />
                                 <TextBlock x:Name="QuickPreviewCaption"
@@ -414,13 +507,17 @@
             <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch" />
             <Grid Grid.Column="2">
                 <ListView x:Name="DetailsList"
+                          BorderThickness="0"
                           SelectionMode="Extended"
                           SelectionChanged="ImageList_SelectionChanged"
                           MouseDoubleClick="ImageList_MouseDoubleClick"
                           PreviewKeyDown="FileList_PreviewKeyDown"
+                          PreviewMouseWheel="FileList_PreviewMouseWheel"
                           PreviewTextInput="FileList_PreviewTextInput"
                           GridViewColumnHeader.Click="DetailsList_ColumnHeader_Click"
                           ScrollViewer.CanContentScroll="True"
+                          VirtualizingPanel.IsVirtualizing="True"
+                          VirtualizingPanel.VirtualizationMode="Recycling"
                           ContextMenuOpening="FileList_ContextMenuOpening">
                     <ListView.ContextMenu>
                         <ContextMenu>
@@ -486,7 +583,10 @@
                         <GridView>
                             <GridViewColumn Width="280">
                                 <GridViewColumn.Header>
-                                    <GridViewColumnHeader x:Name="NameColumnHeader" Content="Name" Tag="Ascending" />
+                                    <GridViewColumnHeader x:Name="NameColumnHeader"
+                                                          Content="Name"
+                                                          Tag="Ascending"
+                                                          HorizontalContentAlignment="Left" />
                                 </GridViewColumn.Header>
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
@@ -502,7 +602,9 @@
                             </GridViewColumn>
                             <GridViewColumn Width="72">
                                 <GridViewColumn.Header>
-                                    <GridViewColumnHeader x:Name="TypeColumnHeader" Content="Type" />
+                                    <GridViewColumnHeader x:Name="TypeColumnHeader"
+                                                          Content="Type"
+                                                          HorizontalContentAlignment="Left" />
                                 </GridViewColumn.Header>
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
@@ -529,7 +631,9 @@
                             </GridViewColumn>
                             <GridViewColumn Width="160">
                                 <GridViewColumn.Header>
-                                    <GridViewColumnHeader x:Name="ImagePropertiesColumnHeader" Content="Image Properties" />
+                                    <GridViewColumnHeader x:Name="ImagePropertiesColumnHeader"
+                                                          Content="Image Properties"
+                                                          HorizontalContentAlignment="Left" />
                                 </GridViewColumn.Header>
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
@@ -540,7 +644,9 @@
                             </GridViewColumn>
                             <GridViewColumn Width="150">
                                 <GridViewColumn.Header>
-                                    <GridViewColumnHeader x:Name="ModifiedColumnHeader" Content="Modified" />
+                                    <GridViewColumnHeader x:Name="ModifiedColumnHeader"
+                                                          Content="Modified"
+                                                          HorizontalContentAlignment="Left" />
                                 </GridViewColumn.Header>
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
@@ -553,11 +659,13 @@
                     </ListView.View>
                 </ListView>
                 <ListBox x:Name="ThumbnailList"
+                         BorderThickness="0"
                          Visibility="Collapsed"
                          SelectionMode="Extended"
                          SelectionChanged="ImageList_SelectionChanged"
                          MouseDoubleClick="ImageList_MouseDoubleClick"
                          PreviewKeyDown="FileList_PreviewKeyDown"
+                          PreviewMouseWheel="FileList_PreviewMouseWheel"
                          PreviewTextInput="FileList_PreviewTextInput"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          ScrollViewer.VerticalScrollBarVisibility="Auto"

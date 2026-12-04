@@ -142,6 +142,9 @@ public sealed class AppSettingsService
         normalized.DefaultViewerZoomMode = Enum.IsDefined(normalized.DefaultViewerZoomMode)
             ? normalized.DefaultViewerZoomMode
             : ViewerZoomMode.FitToWindow;
+        normalized.BrowserViewMode = Enum.IsDefined(normalized.BrowserViewMode)
+            ? normalized.BrowserViewMode
+            : BrowserViewMode.Details;
         normalized.ExternalEditorPath = normalized.ExternalEditorPath?.Trim() ?? string.Empty;
         normalized.ExternalEditorArguments = string.IsNullOrWhiteSpace(normalized.ExternalEditorArguments)
             ? "{file}"

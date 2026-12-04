@@ -11,14 +11,25 @@
 ![Platform](https://img.shields.io/badge/Platform-Windows%2011%20(x64)-0078D6?style=flat-square&logo=windows)
 ![Runtime](https://img.shields.io/badge/.NET-10.0%20WPF-512BD4?style=flat-square&logo=dotnet)
 ![Architecture](https://img.shields.io/badge/Database-Zero%20(Direct%20FS)-2EA44F?style=flat-square)
-![Version](https://img.shields.io/badge/Release-v1.2.0-orange?style=flat-square)
+![Version](https://img.shields.io/badge/Release-v1.3.0-orange?style=flat-square)
 
 VibeSee is a focused Windows 11 image browser that reads the filesystem directly. It combines a classic folder tree, file-list or thumbnail Browser, Quick Preview, and a separate high-performance Viewer without a database, catalog, indexing prerequisite, background service, or cloud connection.
 
-## Highlights in v1.2.0
+## Highlights in v1.3.0
 
+- Asynchronous, direction-aware Viewer neighbor image pre-fetching backed by a bounded in-memory cache, with in-flight decode deduplication, stale-file validation, cancellation, and immediate invalidation after file changes.
+- An Options -> Viewer toggle for enabling or disabling adjacent-image pre-fetching on systems with different performance or memory needs.
+- Non-blocking, cancellable large-folder loading: directory enumeration and active-column sorting run off the UI thread, and the Browser updates in one collection swap.
+- Progressive, header-only image metadata enrichment with bounded concurrency and batched UI updates, keeping keyboard navigation and recycling-virtualized Details scrolling fluid in folders with thousands of files.
+- Debounced, cancellable Quick Preview updates with lock-free 512-pixel decoding, EXIF orientation, background-thread freezing, and a small 50-entry signature-validated LRU cache for fluid arrow-key browsing.
+- Explorer-style Browser address navigation with Back, Up, Refresh, Browse, editable path navigation, folder history, `Alt+Left`, `File -> Open folder...`, and synchronized TreeView selection.
+- `F5` folder refresh and persistent Details/Thumbnail view cycling with `Ctrl+Shift+M` or `Ctrl+Mouse Wheel`.
+- Direct Browser slideshow launch with `Pause`, selected-image launch with `Shift+F5`, and `Ctrl+L` access to Slideshow settings; Options also provides a Start Slideshow action.
 - Keyboard-first Browser and Viewer workflows with an in-app `F1` shortcut catalog.
-- System, Light, and Dark themes, including live Windows theme tracking and native Windows 11 dark title bars.
+- Seven fixed themes: Light, neutral Windows 11 Dark, Warm, High Contrast, Nord, Midnight, and Classic, plus a System mode that tracks Windows.
+- Live theme selection across the Browser and Viewer, instant Options preview with safe revert when canceled, and matching Windows 11 title bars.
+- Theme-aware Browser and Viewer delete confirmations with keyboard mnemonics and clean Esc or close-button cancellation.
+- Reusable themed information, warning, error, and confirmation dialogs instead of native message boxes.
 - A polished Browser with slim scrollbars, refined toolbars and address bar, rounded rows, a Quick Preview card, and improved status information.
 - Optional hidden and system file visibility across the folder tree, file list, and Viewer sequence.
 - Details and thumbnail views, type-ahead selection, parent navigation, a virtual Computer view, and direct filesystem enumeration.
@@ -29,16 +40,18 @@ VibeSee is a focused Windows 11 image browser that reads the filesystem directly
 - Canvas-based Viewer zoom and pan, no-upscale Fit to Window, 1:1 viewing, visual and lossless JPEG orientation, and support for saving pending JPEG rotation.
 - Fullscreen slideshow with configurable interval, loop, shuffle, pause/resume, cursor hiding, and keyboard navigation.
 - Clipboard support for files and full-resolution pixels, including the visual rotation currently shown in the Viewer.
-- Persistent Options for theme, window bounds, last-folder startup, Viewer background and zoom defaults, hidden files, and an external editor.
+- Persistent Options for Theme, window bounds, last-folder startup, Viewer background and zoom defaults, hidden files, and an external editor.
 - JPEG, PNG, BMP, GIF, TIFF, WebP, and ICO display support.
+
+See [CHANGELOG.txt](CHANGELOG.txt) for the full release history.
 
 ## Inspiration
 
 VibeSee is inspired by the speed, simplicity, and keyboard-first workflow of classic **ACDSee32 v2.4** (1999) — an era when image viewers opened instantly and stayed completely out of your way.
 
-- [ACDSee32 2.4 in action (YouTube)](https://www.youtube.com/watch?v=3ZfGoQ23UiY)
+- [ACDSee32 2.4 in action on Windows 95 (YouTube)](https://www.youtube.com/watch?v=3ZfGoQ23UiY)
 
-VibeSee is an independent, modern WPF implementation and does not copy or redistribute ACDSee source code or assets.
+VibeSee is an independent, modern WPF implementation. 
 
 ## Keyboard Shortcuts
 
@@ -49,8 +62,9 @@ VibeSee is an independent, modern WPF implementation and does not copy or redist
 | `Enter` / double-click | Open the selected folder, supported image, or associated file |
 | `Enter` in the address bar | Navigate to the typed path |
 | `Up` / `Down`, `PageUp` / `PageDown`, `Home` / `End` | Move the file-list selection |
-| `Shift + navigation key` | Extend the current multi-selection |
+| `Shift + navigation key` | Extend the current multi-selection from the stable selection anchor |
 | Letter or digit | Type ahead to a matching item or drive |
+| `Alt + Left` | Go back to the previous folder |
 | `Alt + Up` / `Backspace` | Go to the parent folder, or from a drive root to Computer |
 | `Ctrl + A` | Select all entries |
 | `Ctrl + C` / `Ctrl + X` / `Ctrl + V` | Copy, cut, or paste files |
@@ -59,13 +73,18 @@ VibeSee is an independent, modern WPF implementation and does not copy or redist
 | `Ctrl + Shift + V` | Open the selected image in the Viewer |
 | `Ctrl + F` | Open the selected image in the full-screen Viewer |
 | `Ctrl + H` | Show or hide hidden and system files outside editable text fields |
+| `Ctrl + Shift + M` | Cycle forward through the available Browser view modes outside editable text fields and modal dialogs |
+| `Ctrl + Scroll` over the file list | Cycle forward with wheel up or backward with wheel down through the available Browser view modes |
 | `Ctrl + O` | Open Options |
+| `Ctrl + L` | Open Options on the Slideshow tab |
 | `Ctrl + E` | Open the single selected image in the configured external editor |
 | `Ctrl + Shift + E` | Show the single selected item in File Explorer |
 | `F2` / `Delete` / `Shift + Delete` | Rename, move to the Recycle Bin, or confirm permanent deletion |
 | `Alt + Enter` / `Ctrl + T` | Open Properties on General or Timestamps |
 | `Ctrl + Shift + Left` / `Ctrl + Shift + Right` | Rotate the selected JPEG left or right |
-| `F5` | Start a slideshow |
+| `F5` | Refresh the current folder and preserve the selected item when it still exists; ignored while a text box has focus |
+| `Pause` | Start the folder slideshow immediately; ignored while a text box has focus |
+| `Shift + F5` | Start the slideshow from the selected image, safely falling back to the first supported image; ignored while a text box has focus |
 | `F11` | Maximize or restore the Browser |
 | `F1` | Open Keyboard Shortcuts |
 
@@ -77,10 +96,14 @@ VibeSee is an independent, modern WPF implementation and does not copy or redist
 | `Backspace`, `Left`, `PageUp`, mouse wheel up | Show the previous image |
 | `Home` / `End` | Show the first or last image |
 | `F5` / `S` | Start or stop the slideshow |
+| `Shift + F5` | Start the slideshow from the current image when no slideshow is active |
+| `Pause` | Start the slideshow from the current image, or pause/resume an active slideshow |
 | `Space` during slideshow | Pause or resume |
 | `Left` / `Right` during slideshow | Step backward or forward |
-| `+` / `-`, `Ctrl + mouse wheel` | Zoom in or out |
-| `*` / `/` | Fit to Window without upscaling / actual size (1:1) |
+| `+` / `=` / `Num+` and `-` / `Num-` | Zoom in or out |
+| `Ctrl + mouse wheel up` / `Ctrl + mouse wheel down` | Zoom in or out |
+| `*` / `Num*` | Fit to Window without upscaling |
+| `/` / `\` / `Num/` | Show actual size (1:1) |
 | `Ctrl + Shift + Left` / `Ctrl + Shift + Right` | Rotate the current JPEG left or right |
 | `Ctrl + C` | Copy full-resolution image pixels, including unsaved visual rotation |
 | `Ctrl + Shift + C` | Copy the current image file |
@@ -88,11 +111,14 @@ VibeSee is an independent, modern WPF implementation and does not copy or redist
 | `F2` / `Delete` / `Shift + Delete` | Rename, move to the Recycle Bin, or confirm permanent deletion |
 | `Alt + Enter` / `Ctrl + T` | Open Properties on General or Timestamps |
 | `Ctrl + O` | Open Options when no slideshow is active |
+| `Ctrl + L` | Open Options on the Slideshow tab when no slideshow is active |
 | `Ctrl + E` | Open the image in the configured external editor when no slideshow is active |
 | `Ctrl + Shift + E` | Show the image in File Explorer when no slideshow is active |
-| `Ctrl + F` / `F11` | Toggle true borderless full screen |
+| `Enter` / `Ctrl + F` / `F11` | Toggle true borderless full screen when focus is not in a control that owns `Enter` and no modal dialog is open |
 | `F1` | Open Keyboard Shortcuts |
 | `Esc` | Stop slideshow, leave full screen, or close the Viewer, in that order |
+
+While Options is open, `Pause` saves the current settings and starts the slideshow when supported images are available; it is ignored while a text box has focus.
 | Middle mouse button | Return to the Browser / close the Viewer |
 
 Drag inside a zoomed image to pan it. A middle-button click closes the Viewer.
@@ -119,13 +145,13 @@ Drag inside a zoomed image to pan it. A middle-button click closes the Viewer.
 Portable and installer artifacts do not require a separately installed .NET runtime.
 
 1. Open this repository's [Releases](../../releases) page.
-2. Download `VibeSee-v1.2.0-win-x64.zip` for the portable build, or `VibeSee-Setup-1.2.0.exe` for installation.
+2. Download `VibeSee-v1.3.0-win-x64.zip` for the portable build, or `VibeSee-Setup-1.3.0.exe` for installation.
 3. Download `SHA256SUMS.txt` from the same release and verify the selected artifact.
 
 VibeSee is independently published without a commercially trusted code-signing certificate. Windows SmartScreen or your browser may display a warning for a new release. You can verify the SHA-256 checksum before choosing to run it.
 
 ```powershell
-$artifact = '.\VibeSee-v1.2.0-win-x64.zip'
+$artifact = '.\VibeSee-v1.3.0-win-x64.zip'
 $artifactName = Split-Path -Leaf $artifact
 $checksumLine = Select-String -Path .\SHA256SUMS.txt -Pattern ([regex]::Escape($artifactName) + '$')
 if (-not $checksumLine) { throw 'Artifact not found in SHA256SUMS.txt.' }
@@ -161,9 +187,6 @@ The portable ZIP and checksums can be produced from the repository root:
 ```powershell
 .\scripts\package-release.ps1
 ```
-
-See [CHANGELOG.txt](CHANGELOG.txt) for the full release history.
-
 ## Disclaimer
 
 VibeSee is provided **"AS IS"**, without warranty of any kind, express or implied. Back up important files before performing destructive or file-modifying operations, including Delete, Move, timestamp changes, metadata operations, and lossless JPEG rotation. You are responsible for verifying the result of those operations.

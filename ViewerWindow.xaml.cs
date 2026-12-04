@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media.Animation;
@@ -15,6 +16,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.VisualBasic.FileIO;
 using VisualBasicFileSystem = Microsoft.VisualBasic.FileIO.FileSystem;
+using VibeSee.Helpers;
 using VibeSee.Models;
 using VibeSee.Services;
 
@@ -25,6 +27,7 @@ public partial class ViewerWindow : Window
     private readonly List<ImageEntry> _images;
     private readonly AppSettingsService _settingsService = AppSettingsService.Instance;
     private readonly ImageCacheService _cache;
+    private readonly ImagePrefetchCacheService _prefetchCache = new();
     private readonly ImagePropertiesService _imageProperties;
     private readonly Func<string, Task>? _imageDeletedCallback;
     private readonly DispatcherTimer _slideshowTimer;
@@ -34,9 +37,10 @@ public partial class ViewerWindow : Window
     private readonly bool _startSlideshow;
     private readonly List<int> _slideshowOrder = [];
     private CancellationTokenSource? _loadCancellation;
-    private CancellationTokenSource? _prefetchCancellation;
     private int _index;
     private long _loadGeneration;
+    private long _navigationRequest;
+    private int _navigationDirection = 1;
     private double _scale = 1;
     private double _fitScale = 1;
     private ViewerZoomMode _zoomMode = ViewerZoomMode.FitToWindow;
@@ -50,8 +54,12 @@ public partial class ViewerWindow : Window
     private string? _currentPath;
     private ViewerZoomMode? _configuredZoomMode;
     private bool _navigationPending;
+    private bool _navigationInProgress;
     private bool _closePromptActive;
+    private bool _closeFollowUpPending;
     private bool _allowClose;
+    private bool _isClosing;
+    private bool _isClosed;
     private bool _settingsPersisted;
     private bool _isSavingRotation;
     private bool _slideshowActive;
@@ -103,7 +111,7 @@ public partial class ViewerWindow : Window
         _overlayTimer.Tick += OverlayTimer_Tick;
         _statusResetTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2500) };
         _statusResetTimer.Tick += StatusResetTimer_Tick;
-        _cache.BackgroundDecodeFailed += Cache_BackgroundDecodeFailed;
+        _prefetchCache.BackgroundDecodeFailed += Cache_BackgroundDecodeFailed;
 
         Loaded += ViewerWindow_Loaded;
         StateChanged += ViewerWindow_StateChanged;
@@ -149,10 +157,11 @@ public partial class ViewerWindow : Window
 
         UpdateRotationCommands(entry.FullPath);
         var generation = ++_loadGeneration;
-        _loadCancellation?.Cancel();
-        _loadCancellation?.Dispose();
-        _loadCancellation = new CancellationTokenSource();
-        var token = _loadCancellation.Token;
+        var previousCancellation = _loadCancellation;
+        var loadCancellation = new CancellationTokenSource();
+        _loadCancellation = loadCancellation;
+        previousCancellation?.Cancel();
+        var token = loadCancellation.Token;
         var rotation = _rotation;
         ViewerFileName.Text = entry.Name;
         ViewerFileIcon.Source = ShellIconService.GetFileIcon(Path.GetExtension(entry.FullPath));
@@ -164,11 +173,17 @@ public partial class ViewerWindow : Window
         ViewerMessage.Text = "Loading image...";
         Title = $"{entry.Name} - {_windowTitle}";
         var propertiesTask = Task.Run(() => _imageProperties.GetProperties(entry.FullPath, rotation));
+        _prefetchCache.SetCurrentWindow(_images, _index, _navigationDirection);
 
         try
         {
             var stopwatch = Stopwatch.StartNew();
-            var image = await _cache.GetImageAsync(entry, token);
+            var cacheHit = _prefetchCache.TryGetCachedImage(entry.FullPath, out var image);
+            if (!cacheHit)
+            {
+                image = await _prefetchCache.GetImageAsync(entry, token);
+            }
+
             if (generation != _loadGeneration || token.IsCancellationRequested)
             {
                 return;
@@ -184,16 +199,12 @@ public partial class ViewerWindow : Window
             ImageTranslation.Y = 0;
             ApplyViewerZoomMode(_zoomMode);
             UpdateSlideshowCommands();
+            PrefetchNeighbors();
             var properties = await propertiesTask;
             if (generation == _loadGeneration && _rotation == rotation)
             {
                 ViewerProperties.Text = string.IsNullOrEmpty(properties) ? "Unavailable" : properties;
             }
-
-            _prefetchCancellation?.Cancel();
-            _prefetchCancellation?.Dispose();
-            _prefetchCancellation = new CancellationTokenSource();
-            _ = _cache.PrefetchAroundAsync(_images, _index, _prefetchCancellation.Token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -208,6 +219,15 @@ public partial class ViewerWindow : Window
                 ViewerLoadTime.Text = "Unavailable";
                 UpdateSlideshowCommands();
             }
+        }
+        finally
+        {
+            if (ReferenceEquals(_loadCancellation, loadCancellation))
+            {
+                _loadCancellation = null;
+            }
+
+            loadCancellation.Dispose();
         }
     }
 
@@ -571,9 +591,40 @@ public partial class ViewerWindow : Window
     {
         var effectiveKey = e.Key == Key.System ? e.SystemKey : e.Key;
 
+        if (e.Key == Key.Enter &&
+            Keyboard.Modifiers == ModifierKeys.None &&
+            (OwnedWindows.Cast<Window>().Any(window => window.IsVisible) ||
+             KeyboardFocusGuard.IsMenuOrInteractiveControlFocused(
+                 this,
+                 e.OriginalSource as DependencyObject)))
+        {
+            return;
+        }
+
         if (e.Key == Key.F1 && Keyboard.Modifiers == ModifierKeys.None)
         {
             ShowKeyboardShortcuts();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Pause &&
+            Keyboard.Modifiers == ModifierKeys.None &&
+            Keyboard.FocusedElement is not TextBoxBase &&
+            Keyboard.FocusedElement is not MenuBase &&
+            Keyboard.FocusedElement is not MenuItem &&
+            !ViewerMenu.Items.OfType<MenuItem>().Any(menuItem => menuItem.IsSubmenuOpen) &&
+            !(ImageViewport.ContextMenu?.IsOpen ?? false))
+        {
+            if (_slideshowActive)
+            {
+                ToggleSlideshowPause();
+            }
+            else
+            {
+                StartSlideshow();
+            }
+
             e.Handled = true;
             return;
         }
@@ -606,6 +657,17 @@ public partial class ViewerWindow : Window
             if (!_slideshowActive)
             {
                 ShowOptions();
+            }
+
+            e.Handled = true;
+            return;
+        }
+
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.L)
+        {
+            if (!_slideshowActive)
+            {
+                ShowOptions(OptionsTab.Slideshow);
             }
 
             e.Handled = true;
@@ -697,6 +759,24 @@ public partial class ViewerWindow : Window
             return;
         }
 
+        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            SetFullscreen(!_isFullscreen);
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.Shift)
+        {
+            if (CanStartSlideshow())
+            {
+                StartSlideshow();
+            }
+
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.None ||
             e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.None)
         {
@@ -762,10 +842,10 @@ public partial class ViewerWindow : Window
                 }
                 break;
             case Key.Home:
-                await NavigateToAsync(0);
+                await NavigateToAsync(0, -1);
                 break;
             case Key.End:
-                await NavigateToAsync(_images.Count - 1);
+                await NavigateToAsync(_images.Count - 1, 1);
                 break;
             case Key.Delete:
                 if (Keyboard.Modifiers == ModifierKeys.Shift)
@@ -818,12 +898,12 @@ public partial class ViewerWindow : Window
         }
 
         var next = (_index + delta + _images.Count) % _images.Count;
-        _ = NavigateToAsync(next);
+        _ = NavigateToAsync(next, Math.Sign(delta));
     }
 
-    private async Task NavigateToAsync(int index)
+    private async Task NavigateToAsync(int index, int direction)
     {
-        if (_images.Count == 0 || _navigationPending)
+        if (_images.Count == 0 || _navigationPending && !_navigationInProgress)
         {
             return;
         }
@@ -834,7 +914,10 @@ public partial class ViewerWindow : Window
             return;
         }
 
+        var request = ++_navigationRequest;
+        _navigationDirection = direction >= 0 ? 1 : -1;
         _navigationPending = true;
+        _navigationInProgress = true;
         try
         {
             if (!await ResolvePendingRotationAsync())
@@ -856,8 +939,29 @@ public partial class ViewerWindow : Window
         }
         finally
         {
-            _navigationPending = false;
+            if (request == _navigationRequest)
+            {
+                _navigationPending = false;
+                _navigationInProgress = false;
+                UpdateSlideshowCommands();
+            }
         }
+    }
+
+    private void PrefetchNeighbors()
+    {
+        if (!_settingsService.Current.EnableImagePrefetching ||
+            _images.Count < 2)
+        {
+            return;
+        }
+
+        var wrap = !_slideshowActive || SlideshowOptions.Current.Loop;
+        _ = _prefetchCache.PrefetchAroundAsync(
+            _images,
+            _index,
+            _navigationDirection,
+            wrap);
     }
 
     private async Task DeleteCurrentImageAsync(bool permanently = false)
@@ -879,13 +983,13 @@ public partial class ViewerWindow : Window
         }
         else
         {
-            var result = MessageBox.Show(
-                this,
-                $"Move {Path.GetFileName(path)} to the Recycle Bin?",
+            var dialog = new ConfirmDialog(
                 "Delete Image",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
-            if (result != MessageBoxResult.Yes)
+                $"Move {Path.GetFileName(path)} to the Recycle Bin?")
+            {
+                Owner = this
+            };
+            if (dialog.ShowDialog() != true)
             {
                 return;
             }
@@ -911,6 +1015,7 @@ public partial class ViewerWindow : Window
             }
 
             _cache.Invalidate(path);
+            _prefetchCache.Invalidate(path);
             _imageProperties.Invalidate(path);
             _images.RemoveAt(deletedIndex);
             if (_imageDeletedCallback is not null)
@@ -947,13 +1052,11 @@ public partial class ViewerWindow : Window
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                            ArgumentException or NotSupportedException or SecurityException)
         {
-            MessageBox.Show(
+            ConfirmDialog.ShowError(
                 this,
-                $"Could not {(permanently ? "permanently delete" : "delete")} \"{Path.GetFileName(path)}\". " +
-                "The item may be in use or you may not have permission.",
                 permanently ? "Delete Permanently" : "Delete Image",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+                $"Could not {(permanently ? "permanently delete" : "delete")} \"{Path.GetFileName(path)}\". " +
+                "The item may be in use or you may not have permission.");
         }
         finally
         {
@@ -987,24 +1090,18 @@ public partial class ViewerWindow : Window
 
             var newPath = FileRenameService.Rename(
                 oldPath, dialog.NewName, isDirectory: false, _cache, _imageProperties);
+            _prefetchCache.Invalidate(oldPath);
+            _prefetchCache.Invalidate(newPath);
             var oldEntry = _images[_index];
             _loadGeneration++;
             _loadCancellation?.Cancel();
-            _loadCancellation?.Dispose();
-            _loadCancellation = null;
-            _prefetchCancellation?.Cancel();
-            _prefetchCancellation?.Dispose();
-            _prefetchCancellation = null;
-
             if (!new FileSystemImageSource().IsSupportedImage(newPath))
             {
                 _images.RemoveAt(_index);
-                MessageBox.Show(
+                ConfirmDialog.ShowInfo(
                     this,
-                    $"\"{Path.GetFileName(newPath)}\" is no longer a supported image format and will be removed from the viewer.",
                     "Rename Image",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
+                    $"\"{Path.GetFileName(newPath)}\" is no longer a supported image format and will be removed from the viewer.");
                 if (_images.Count == 0)
                 {
                     _index = 0;
@@ -1026,7 +1123,6 @@ public partial class ViewerWindow : Window
             var renamedEntry = new ImageEntry(newPath, oldEntry.Length, oldEntry.LastWriteTimeUtc);
             _images[_index] = renamedEntry;
             _currentPath = newPath;
-            _prefetchCancellation = new CancellationTokenSource();
 
             ViewerFileName.Text = renamedEntry.Name;
             ViewerFileIcon.Source = ShellIconService.GetFileIcon(Path.GetExtension(newPath));
@@ -1049,17 +1145,16 @@ public partial class ViewerWindow : Window
             }
 
             _ = UpdateImagePropertiesAsync(renamedEntry, _loadGeneration, _rotation);
-            _ = _cache.PrefetchAroundAsync(_images, _index, _prefetchCancellation.Token);
+            _prefetchCache.SetCurrentWindow(_images, _index, _navigationDirection);
+            PrefetchNeighbors();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                            ArgumentException or NotSupportedException or SecurityException)
         {
-            MessageBox.Show(
+            ConfirmDialog.ShowError(
                 this,
-                $"Could not rename the image: {exception.Message}",
                 "Rename Image",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+                $"Could not rename the image: {exception.Message}");
         }
         finally
         {
@@ -1095,6 +1190,7 @@ public partial class ViewerWindow : Window
             var degrees = _rotation;
             await Task.Run(() => LosslessJpegOrientationService.SaveRotation(path, degrees));
             _cache.Invalidate(path);
+            _prefetchCache.Invalidate(path);
             _imageProperties.Invalidate(path);
             ResetRotation();
             await LoadCurrentImageAsync();
@@ -1102,12 +1198,10 @@ public partial class ViewerWindow : Window
         }
         catch (Exception exception)
         {
-            MessageBox.Show(
+            ConfirmDialog.ShowError(
                 this,
-                $"Could not save rotation changes: {exception.Message}",
                 "Save Rotation",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+                $"Could not save rotation changes: {exception.Message}");
             return false;
         }
         finally
@@ -1149,6 +1243,7 @@ public partial class ViewerWindow : Window
         if (_allowClose)
         {
             PersistSettings();
+            _isClosing = true;
             return;
         }
 
@@ -1161,6 +1256,7 @@ public partial class ViewerWindow : Window
         if (_rotation == 0 || !IsJpegPath(CurrentPath))
         {
             PersistSettings();
+            _isClosing = true;
             return;
         }
 
@@ -1177,13 +1273,39 @@ public partial class ViewerWindow : Window
             {
                 _allowClose = true;
                 PersistSettings();
-                Close();
+                QueueConfirmedClose();
             }
         }
         finally
         {
             _closePromptActive = false;
         }
+    }
+
+    private void QueueConfirmedClose()
+    {
+        if (_closeFollowUpPending || _isClosing || _isClosed || Dispatcher.HasShutdownStarted)
+        {
+            return;
+        }
+
+        _closeFollowUpPending = true;
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            _closeFollowUpPending = false;
+            if (_isClosing || _isClosed || !_allowClose || Dispatcher.HasShutdownStarted)
+            {
+                return;
+            }
+
+            try
+            {
+                Close();
+            }
+            catch (InvalidOperationException) when (_isClosing || _isClosed || Dispatcher.HasShutdownStarted)
+            {
+            }
+        }), DispatcherPriority.Normal);
     }
 
     private void SetFullscreen(bool fullscreen)
@@ -1225,7 +1347,7 @@ public partial class ViewerWindow : Window
 
     private void StartSlideshow()
     {
-        if (_slideshowActive || _images.Count < 2)
+        if (!CanStartSlideshow())
         {
             return;
         }
@@ -1249,6 +1371,15 @@ public partial class ViewerWindow : Window
         _cursorBeforeSlideshow = Cursor;
         _cursorTimer.Start();
         ShowSlideshowStatus($"Slideshow started ({SlideshowOptions.Current.IntervalSeconds}s)");
+    }
+
+    private bool CanStartSlideshow()
+    {
+        return !_slideshowActive &&
+               _images.Count > 0 &&
+               !_navigationPending &&
+               !string.IsNullOrEmpty(CurrentPath) &&
+               ViewerImage.Source is not null;
     }
 
     private void StopSlideshow()
@@ -1308,7 +1439,7 @@ public partial class ViewerWindow : Window
         _slideshowAdvancePending = true;
         try
         {
-            await NavigateToAsync(nextIndex.Value);
+            await NavigateToAsync(nextIndex.Value, 1);
         }
         finally
         {
@@ -1331,7 +1462,7 @@ public partial class ViewerWindow : Window
             }
 
             BuildShuffledOrder();
-            return _slideshowOrder[1];
+            return _slideshowOrder.Count > 1 ? _slideshowOrder[1] : _slideshowOrder[0];
         }
 
         if (_index < _images.Count - 1)
@@ -1366,7 +1497,7 @@ public partial class ViewerWindow : Window
 
         ResetSlideshowInterval();
         var nextIndex = (_index + direction + _images.Count) % _images.Count;
-        await NavigateToAsync(nextIndex);
+        await NavigateToAsync(nextIndex, direction);
     }
 
     private void ResetSlideshowInterval()
@@ -1456,7 +1587,7 @@ public partial class ViewerWindow : Window
 
     private void UpdateSlideshowCommands()
     {
-        var enabled = _images.Count >= 2;
+        var enabled = _images.Count > 0;
         SlideshowButton.IsEnabled = enabled;
         SlideshowMenuItem.IsEnabled = enabled;
         var canCopyImage = _images.Count > 0 &&
@@ -1492,6 +1623,11 @@ public partial class ViewerWindow : Window
         SystemThemeMenuItem.IsEnabled = !_slideshowActive;
         LightThemeMenuItem.IsEnabled = !_slideshowActive;
         DarkThemeMenuItem.IsEnabled = !_slideshowActive;
+        WarmThemeMenuItem.IsEnabled = !_slideshowActive;
+        HighContrastThemeMenuItem.IsEnabled = !_slideshowActive;
+        NordThemeMenuItem.IsEnabled = !_slideshowActive;
+        MidnightThemeMenuItem.IsEnabled = !_slideshowActive;
+        ClassicThemeMenuItem.IsEnabled = !_slideshowActive;
         UpdateContextMenuCommands();
     }
 
@@ -1512,7 +1648,7 @@ public partial class ViewerWindow : Window
         ZoomOutContextMenuItem.IsEnabled = hasLoadedImage;
         FitContextMenuItem.IsEnabled = hasLoadedImage;
         ActualSizeContextMenuItem.IsEnabled = hasLoadedImage;
-        SlideshowContextMenuItem.IsEnabled = _images.Count >= 2;
+        SlideshowContextMenuItem.IsEnabled = _images.Count > 0;
         RenameContextMenuItem.IsEnabled = canUseFile;
         DeleteContextMenuItem.IsEnabled = canUseFile;
         DeletePermanentlyContextMenuItem.IsEnabled = canUseFile;
@@ -1568,7 +1704,7 @@ public partial class ViewerWindow : Window
         try
         {
             var entry = _images[_index];
-            var image = await _cache.GetImageAsync(entry, CancellationToken.None);
+            var image = await _prefetchCache.GetImageAsync(entry, CancellationToken.None);
             if (!entry.FullPath.Equals(CurrentPath, StringComparison.OrdinalIgnoreCase))
             {
                 return;
@@ -1641,6 +1777,13 @@ public partial class ViewerWindow : Window
 
     private void ShowViewerTimestampResult(TimestampApplyResult result)
     {
+        if (result.UpdatedCount > 0 && !string.IsNullOrEmpty(CurrentPath))
+        {
+            _prefetchCache.Invalidate(CurrentPath);
+            _imageProperties.Invalidate(CurrentPath);
+            PrefetchNeighbors();
+        }
+
         if (result.FailedCount > 0)
         {
             ShowTransientStatus(
@@ -1721,7 +1864,7 @@ public partial class ViewerWindow : Window
         try
         {
             var entry = _images[_index];
-            var image = await _cache.GetImageAsync(entry, CancellationToken.None);
+            var image = await _prefetchCache.GetImageAsync(entry, CancellationToken.None);
             if (!entry.FullPath.Equals(CurrentPath, StringComparison.OrdinalIgnoreCase))
             {
                 return;
@@ -1780,8 +1923,12 @@ public partial class ViewerWindow : Window
 
     private void ShowOptions(OptionsTab initialTab = OptionsTab.General)
     {
-        var dialog = new OptionsDialog(initialTab) { Owner = this };
+        var dialog = new OptionsDialog(initialTab, CanStartSlideshow()) { Owner = this };
         dialog.ShowDialog();
+        if (dialog.StartSlideshowRequested)
+        {
+            StartSlideshow();
+        }
     }
 
     private void ShowInExplorer_Click(object sender, RoutedEventArgs e) => ShowInExplorer();
@@ -1809,18 +1956,18 @@ public partial class ViewerWindow : Window
             var status = ShellService.OpenInExternalEditor(path, _settingsService.Current);
             if (status == ShellOperationStatus.Started)
             {
+                _prefetchCache.Invalidate(path);
                 return;
             }
 
             var message = status == ShellOperationStatus.EditorNotConfigured
                 ? "No external editor is configured. Open Options to choose one?"
                 : "The configured external editor no longer exists. Open Options to choose another?";
-            if (MessageBox.Show(
+            if (ConfirmDialog.ShowConfirm(
                     this,
-                    message,
                     "External Editor",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Question) == MessageBoxResult.Yes)
+                    message,
+                    ConfirmDialogSeverity.Info))
             {
                 ShowOptions(OptionsTab.ExternalEditor);
             }
@@ -1922,7 +2069,7 @@ public partial class ViewerWindow : Window
                 var movedIndex = _index;
                 _loadGeneration++;
                 _loadCancellation?.Cancel();
-                _prefetchCancellation?.Cancel();
+                _prefetchCache.Invalidate(sourcePath);
                 _images.RemoveAt(movedIndex);
                 if (_imageDeletedCallback is not null)
                 {
@@ -1965,8 +2112,8 @@ public partial class ViewerWindow : Window
 
             if (errors.Count > 0)
             {
-                MessageBox.Show(this, string.Join(Environment.NewLine, errors), "The item could not be transferred",
-                    MessageBoxButton.OK, MessageBoxImage.Error);
+                ConfirmDialog.ShowError(this, "The item could not be transferred",
+                    string.Join(Environment.NewLine, errors));
             }
         }
         finally
@@ -2000,12 +2147,11 @@ public partial class ViewerWindow : Window
 
     private void SlideshowSettings_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new SlideshowSettingsDialog(SlideshowOptions.Current) { Owner = this };
-        if (dialog.ShowDialog() == true)
+        ShowOptions(OptionsTab.Slideshow);
+        if (_slideshowActive)
         {
-            SlideshowOptions.Current = dialog.Options;
-            _slideshowTimer.Interval = TimeSpan.FromSeconds(dialog.Options.IntervalSeconds);
-            if (_slideshowActive && dialog.Options.Shuffle)
+            _slideshowTimer.Interval = TimeSpan.FromSeconds(SlideshowOptions.Current.IntervalSeconds);
+            if (SlideshowOptions.Current.Shuffle)
             {
                 BuildShuffledOrder();
             }
@@ -2032,12 +2178,10 @@ public partial class ViewerWindow : Window
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                            SecurityException or InvalidOperationException)
         {
-            MessageBox.Show(
+            ConfirmDialog.ShowError(
                 this,
-                $"Could not save the theme: {exception.Message}",
                 "Options",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+                $"Could not save the theme: {exception.Message}");
         }
 
         UpdateThemeMenuChecks();
@@ -2073,6 +2217,8 @@ public partial class ViewerWindow : Window
 
     private void ViewerWindow_Closed(object? sender, EventArgs e)
     {
+        _isClosing = true;
+        _isClosed = true;
         _slideshowTimer.Stop();
         _cursorTimer.Stop();
         _overlayTimer.Stop();
@@ -2080,10 +2226,9 @@ public partial class ViewerWindow : Window
         RestoreCursor();
         _loadGeneration++;
         _loadCancellation?.Cancel();
-        _loadCancellation?.Dispose();
-        _prefetchCancellation?.Cancel();
-        _prefetchCancellation?.Dispose();
-        _cache.BackgroundDecodeFailed -= Cache_BackgroundDecodeFailed;
+        _prefetchCache.BackgroundDecodeFailed -= Cache_BackgroundDecodeFailed;
+        _prefetchCache.Dispose();
+        ViewerImage.Source = null;
         _settingsService.SettingsChanged -= SettingsService_SettingsChanged;
     }
 
@@ -2100,10 +2245,24 @@ public partial class ViewerWindow : Window
         SystemThemeMenuItem.IsChecked = selectedMode == AppThemeMode.System;
         LightThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Light;
         DarkThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Dark;
+        WarmThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Warm;
+        HighContrastThemeMenuItem.IsChecked = selectedMode == AppThemeMode.HighContrast;
+        NordThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Nord;
+        MidnightThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Midnight;
+        ClassicThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Classic;
     }
 
     private void ApplyViewerSettings(AppSettings settings)
     {
+        _prefetchCache.SetEnabled(settings.EnableImagePrefetching);
+        if (settings.EnableImagePrefetching &&
+            _images.Count > 0 &&
+            ViewerImage.Source is not null)
+        {
+            _prefetchCache.SetCurrentWindow(_images, _index, _navigationDirection);
+            PrefetchNeighbors();
+        }
+
         if (AppSettingsService.IsValidColor(settings.ViewerBackgroundColor))
         {
             var background = (Brush)new BrushConverter().ConvertFromString(settings.ViewerBackgroundColor)!;
@@ -2157,12 +2316,10 @@ public partial class ViewerWindow : Window
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                            System.Security.SecurityException or InvalidOperationException)
         {
-            MessageBox.Show(
+            ConfirmDialog.ShowError(
                 this,
-                $"Could not save settings: {exception.Message}",
                 "Options",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+                $"Could not save settings: {exception.Message}");
         }
     }
 }

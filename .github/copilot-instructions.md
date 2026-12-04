@@ -193,6 +193,12 @@
 
 ## 8. Documentation, Build, and Git Workflow
 
+### Release & Documentation Hygiene
+
+- For every new feature or performance improvement implemented on a `feature/vX.Y` branch:
+  1. Ensure the project version in `VibeSee.csproj` and every UI version display match the active branch version as `X.Y.0`.
+  2. Add or update the feature under `Version X.Y.0 (in development)` at the top of `CHANGELOG.txt` without modifying released historical sections.
+  3. Update `README.md` so the active version highlights and shortcut/feature documentation remain synchronized with the implemented behavior.
 - Keep `CHANGELOG.txt` as strict plain text with 100% English content.
 - Do NOT use Markdown `#` headings in `CHANGELOG.txt`.
 - Add every user-facing change under the active `Version ... (in development)` section.
@@ -218,3 +224,8 @@
 - Do not stage, commit, amend, push, or rewrite history as part of implementation unless explicitly authorized.
 - Preserve unrelated worktree changes; never revert user edits.
 - Use non-destructive, read-only Git inspection for status and diff verification.
+
+## Output Style
+- Be concise. Skip step-by-step narration between tool calls.
+- Do not repeat unchanged code or restate the prompt.
+- End with max 3 bullet points: what changed, files touched, and `dotnet build` result.

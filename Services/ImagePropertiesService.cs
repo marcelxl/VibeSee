@@ -14,13 +14,22 @@ public sealed class ImagePropertiesService
 
     public string GetProperties(string path)
     {
-        return GetProperties(path, 0);
+        return GetProperties(path, 0, CancellationToken.None);
     }
 
     public string GetProperties(string path, int additionalRotationDegrees)
     {
+        return GetProperties(path, additionalRotationDegrees, CancellationToken.None);
+    }
+
+    public string GetProperties(
+        string path,
+        int additionalRotationDegrees,
+        CancellationToken cancellationToken)
+    {
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var fullPath = Path.GetFullPath(path);
             var info = new FileInfo(fullPath);
             info.Refresh();
@@ -36,10 +45,12 @@ public sealed class ImagePropertiesService
                 key = new CacheKey(fullPath, info.Length, info.LastWriteTimeUtc.Ticks, generation);
                 if (_cache.TryGetValue(key, out var cached))
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     return ApplyRotation(cached, additionalRotationDegrees);
                 }
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             string properties;
             using (var stream = new FileStream(
                        fullPath,
@@ -56,6 +67,7 @@ public sealed class ImagePropertiesService
                     return string.Empty;
                 }
 
+                cancellationToken.ThrowIfCancellationRequested();
                 var frame = decoder.Frames[0];
                 var width = frame.PixelWidth;
                 var height = frame.PixelHeight;

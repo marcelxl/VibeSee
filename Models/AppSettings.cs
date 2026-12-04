@@ -4,7 +4,12 @@ public enum AppThemeMode
 {
     System,
     Light,
-    Dark
+    Dark,
+    Warm,
+    HighContrast,
+    Nord,
+    Midnight,
+    Classic
 }
 
 public enum ViewerZoomMode
@@ -16,10 +21,17 @@ public enum ViewerZoomMode
     ActualSize
 }
 
+public enum BrowserViewMode
+{
+    Details,
+    Thumbnails
+}
+
 public enum OptionsTab
 {
     General,
     Viewer,
+    Slideshow,
     ExternalEditor
 }
 
@@ -40,11 +52,13 @@ public sealed class AppSettings
     public bool RememberWindowBounds { get; set; } = true;
     public WindowBoundsSettings? MainWindowBounds { get; set; }
     public WindowBoundsSettings? ViewerWindowBounds { get; set; }
+    public BrowserViewMode BrowserViewMode { get; set; } = BrowserViewMode.Details;
     public bool StartInLastFolder { get; set; } = true;
     public bool ShowHiddenAndSystemFiles { get; set; }
     public string? LastVisitedFolder { get; set; }
     public string ViewerBackgroundColor { get; set; } = "#FF000000";
     public ViewerZoomMode DefaultViewerZoomMode { get; set; } = ViewerZoomMode.FitToWindow;
+    public bool EnableImagePrefetching { get; set; } = true;
     public string ExternalEditorPath { get; set; } = string.Empty;
     public string ExternalEditorArguments { get; set; } = "{file}";
 
@@ -55,11 +69,13 @@ public sealed class AppSettings
             RememberWindowBounds = RememberWindowBounds,
             MainWindowBounds = MainWindowBounds?.Clone(),
             ViewerWindowBounds = ViewerWindowBounds?.Clone(),
+            BrowserViewMode = BrowserViewMode,
             StartInLastFolder = StartInLastFolder,
             ShowHiddenAndSystemFiles = ShowHiddenAndSystemFiles,
             LastVisitedFolder = LastVisitedFolder,
             ViewerBackgroundColor = ViewerBackgroundColor,
             DefaultViewerZoomMode = DefaultViewerZoomMode,
+            EnableImagePrefetching = EnableImagePrefetching,
             ExternalEditorPath = ExternalEditorPath,
             ExternalEditorArguments = ExternalEditorArguments
         };
