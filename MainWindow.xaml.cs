@@ -724,19 +724,18 @@ public partial class MainWindow : Window
         }
 
         var syncVersion = Interlocked.Increment(ref _folderTreeSyncVersion);
-        var scrollQueued = false;
         _isSyncingFolderTree = true;
         try
         {
             var path = NormalizeFolderTreePath(folderPath);
             var rootPath = Path.GetPathRoot(path);
             var computer = GetFolderTreeComputerNode();
-            if (string.IsNullOrEmpty(rootPath) || computer is null)
+            if (string.IsNullOrEmpty(rootPath))
             {
                 return;
             }
 
-            if (!computer.ChildrenLoaded)
+            if (computer is null || !computer.ChildrenLoaded)
             {
                 await PopulateDriveTreeAsync();
                 if (!IsCurrentFolderTreeSync(path, syncVersion))
@@ -813,7 +812,6 @@ public partial class MainWindow : Window
             }
 
             FolderTree.UpdateLayout();
-            scrollQueued = true;
             ScrollFolderTreeItemIntoViewWhenReady(current, path, syncVersion);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
@@ -828,7 +826,7 @@ public partial class MainWindow : Window
         }
         finally
         {
-            if (!scrollQueued && syncVersion == Volatile.Read(ref _folderTreeSyncVersion))
+            if (syncVersion == Volatile.Read(ref _folderTreeSyncVersion))
             {
                 _isSyncingFolderTree = false;
             }
@@ -904,7 +902,6 @@ public partial class MainWindow : Window
 
         if (attempt >= 3)
         {
-            FinishFolderTreeSync(syncVersion);
             return;
         }
 
@@ -917,26 +914,31 @@ public partial class MainWindow : Window
 
             if (!targetNode.IsSelected)
             {
-                FinishFolderTreeSync(syncVersion);
                 return;
             }
 
             FolderTree.UpdateLayout();
             var targetContainer = FindFolderTreeContainer(FolderTree, targetNode);
-            var scrollViewer = FindVisualChild<ScrollViewer>(FolderTree);
-            if (targetContainer is null || scrollViewer is null)
+            if (targetContainer is not { IsLoaded: true } ||
+                PresentationSource.FromVisual(targetContainer) is null)
             {
                 ScrollFolderTreeItemIntoViewWhenReady(targetNode, path, syncVersion, attempt + 1);
                 return;
             }
 
             targetContainer.UpdateLayout();
-            var header = targetContainer.Template?.FindName("ItemBorder", targetContainer)
-                as FrameworkElement;
+            var header = GetFolderTreeItemHeader(targetContainer);
             var headerHeight = header is { ActualHeight: > 0 }
                 ? header.ActualHeight
                 : Math.Max(1, targetContainer.MinHeight);
-            targetContainer.BringIntoView(new Rect(0, 0, 1, headerHeight));
+            if (header is not null)
+            {
+                header.BringIntoView(new Rect(0, 0, Math.Max(1, header.ActualWidth), headerHeight));
+            }
+            else
+            {
+                targetContainer.BringIntoView(new Rect(0, 0, 1, headerHeight));
+            }
 
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
             {
@@ -947,40 +949,36 @@ public partial class MainWindow : Window
 
                 if (!targetNode.IsSelected)
                 {
-                    FinishFolderTreeSync(syncVersion);
                     return;
                 }
 
                 FolderTree.UpdateLayout();
                 var currentContainer = FindFolderTreeContainer(FolderTree, targetNode);
                 var currentScrollViewer = FindVisualChild<ScrollViewer>(FolderTree);
-                if (currentContainer is null || currentScrollViewer?.Content is not UIElement content)
+                if (currentContainer is not { IsLoaded: true } ||
+                    PresentationSource.FromVisual(currentContainer) is null ||
+                    currentScrollViewer?.Content is not UIElement content)
                 {
-                    FinishFolderTreeSync(syncVersion);
                     return;
                 }
 
-                currentContainer.UpdateLayout();
+                var currentHeader = GetFolderTreeItemHeader(currentContainer) ?? currentContainer;
+                currentHeader.UpdateLayout();
                 currentScrollViewer.UpdateLayout();
-                var nodeLeft = currentContainer
+                var nodeLeft = currentHeader
                     .TranslatePoint(new Point(0, 0), content)
                     .X;
-                var horizontalOffset = nodeLeft <= 40
+                var horizontalOffset = IsPathRoot(path)
                     ? 0
                     : Math.Max(0, nodeLeft - 16);
                 currentScrollViewer.ScrollToHorizontalOffset(horizontalOffset);
-                FinishFolderTreeSync(syncVersion);
             }));
         }));
     }
 
-    private void FinishFolderTreeSync(long syncVersion)
-    {
-        if (syncVersion == Volatile.Read(ref _folderTreeSyncVersion))
-        {
-            _isSyncingFolderTree = false;
-        }
-    }
+    private static FrameworkElement? GetFolderTreeItemHeader(TreeViewItem container) =>
+        container.Template?.FindName("PART_Header", container) as FrameworkElement
+        ?? container.Template?.FindName("ItemBorder", container) as FrameworkElement;
 
     private static string NormalizeFolderTreePath(string folderPath)
     {
