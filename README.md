@@ -11,12 +11,13 @@
 ![Platform](https://img.shields.io/badge/Platform-Windows%2011%20(x64)-0078D6?style=flat-square&logo=windows)
 ![Runtime](https://img.shields.io/badge/.NET-10.0%20WPF-512BD4?style=flat-square&logo=dotnet)
 ![Architecture](https://img.shields.io/badge/Database-Zero%20(Direct%20FS)-2EA44F?style=flat-square)
-![Version](https://img.shields.io/badge/Release-v1.3.0-orange?style=flat-square)
+![Version](https://img.shields.io/badge/Release-v1.4.0%20in%20development-orange?style=flat-square)
 
 VibeSee is a focused Windows 11 image browser that reads the filesystem directly. It combines a classic folder tree, file-list or thumbnail Browser, Quick Preview, and a separate high-performance Viewer without a database, catalog, indexing prerequisite, background service, or cloud connection.
 
-## Highlights in v1.3.0
+## Highlights in v1.4.0
 
+- Replaced legacy Browser and Viewer toolbar artwork with crisp, theme-aware vector icons.
 - Asynchronous, direction-aware Viewer neighbor image pre-fetching backed by a bounded in-memory cache, with in-flight decode deduplication, stale-file validation, cancellation, and immediate invalidation after file changes.
 - An Options -> Viewer toggle for enabling or disabling adjacent-image pre-fetching on systems with different performance or memory needs.
 - Non-blocking, cancellable large-folder loading: directory enumeration and active-column sorting run off the UI thread, and the Browser updates in one collection swap.

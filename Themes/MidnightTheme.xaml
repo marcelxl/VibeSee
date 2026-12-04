@@ -43,8 +43,6 @@
     <SolidColorBrush x:Key="ScrollBarThumbBrush" Color="#354156" />
     <SolidColorBrush x:Key="ScrollBarThumbHoverBrush" Color="#3B82F6" />
     <SolidColorBrush x:Key="ScrollBarTrackBrush" Color="#0B0E14" />
-    <Color x:Key="ToolbarInkColor">#E6EDF3</Color>
-    <Color x:Key="ToolbarPaperColor">#0B0E14</Color>
     <SolidColorBrush x:Key="BrandHeaderBrush" Color="#0B0E14" />
     <SolidColorBrush x:Key="BrandAccentBrush" Color="#3B82F6" />
 </ResourceDictionary>

@@ -252,7 +252,9 @@
                         Style="{StaticResource NavigationStripButtonStyle}"
                         ToolTip="Back (Alt+Left)"
                         Click="Back_Click"
-                        IsEnabled="False">←</Button>
+                        IsEnabled="False">
+                    <Path Data="{StaticResource IconBack}" Style="{StaticResource ToolbarIconPathStyle}" />
+                </Button>
                 <Button x:Name="UpButton"
                         DockPanel.Dock="Left"
                         Width="28"
@@ -263,7 +265,9 @@
                         Style="{StaticResource NavigationStripButtonStyle}"
                         ToolTip="Up (Alt+Up)"
                         Click="UpOneLevel_Click"
-                        IsEnabled="False">↑</Button>
+                        IsEnabled="False">
+                    <Path Data="{StaticResource IconUp}" Style="{StaticResource ToolbarIconPathStyle}" />
+                </Button>
                 <Button DockPanel.Dock="Left"
                         Width="28"
                         Height="28"
@@ -272,7 +276,9 @@
                         Padding="0"
                         Style="{StaticResource NavigationStripButtonStyle}"
                         ToolTip="Refresh (F5)"
-                        Click="Refresh_Click">↻</Button>
+                        Click="Refresh_Click">
+                    <Path Data="{StaticResource IconRefresh}" Style="{StaticResource ToolbarIconPathStyle}" />
+                </Button>
                 <Button DockPanel.Dock="Right"
                         Height="30"
                         MinWidth="0"
@@ -309,23 +315,23 @@
                     Background="{DynamicResource ChromeSurfaceBrush}">
                 <StackPanel Orientation="Horizontal">
                     <Button x:Name="PreviousButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Previous image" Click="Previous_Click" IsEnabled="False">
-                        <Image Source="{StaticResource IconPrevious}" Style="{StaticResource ToolbarIconImageStyle}" />
+                        <Path Data="{StaticResource IconPrevious}" Style="{StaticResource ToolbarIconPathStyle}" />
                     </Button>
                     <Button x:Name="NextButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Next image" Click="Next_Click" IsEnabled="False">
-                        <Image Source="{StaticResource IconNext}" Style="{StaticResource ToolbarIconImageStyle}" />
+                        <Path Data="{StaticResource IconNext}" Style="{StaticResource ToolbarIconPathStyle}" />
                     </Button>
                     <Border Style="{StaticResource ToolbarSeparatorStyle}" />
                     <Button x:Name="ZoomInButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Zoom in" Click="ZoomIn_Click" IsEnabled="False">
-                        <Image Source="{StaticResource IconZoomIn}" Style="{StaticResource ToolbarIconImageStyle}" />
+                        <Path Data="{StaticResource IconZoomIn}" Style="{StaticResource ToolbarIconPathStyle}" />
                     </Button>
                     <Button x:Name="ZoomOutButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Zoom out" Click="ZoomOut_Click" IsEnabled="False">
-                        <Image Source="{StaticResource IconZoomOut}" Style="{StaticResource ToolbarIconImageStyle}" />
+                        <Path Data="{StaticResource IconZoomOut}" Style="{StaticResource ToolbarIconPathStyle}" />
                     </Button>
                     <Button x:Name="FitButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Fit to window" Click="Fit_Click" IsEnabled="False">
-                        <Image Source="{StaticResource IconFitToWindow}" Style="{StaticResource ToolbarIconImageStyle}" />
+                        <Path Data="{StaticResource IconFitToWindow}" Style="{StaticResource ToolbarIconPathStyle}" />
                     </Button>
                     <Button x:Name="ActualSizeButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Actual size" Click="ActualSize_Click" IsEnabled="False">
-                        <Image Source="{StaticResource IconActualSize}" Style="{StaticResource ToolbarIconImageStyle}" />
+                        <Path Data="{StaticResource IconActualSize}" Style="{StaticResource ToolbarIconPathStyle}" />
                     </Button>
                     <Border Style="{StaticResource ToolbarSeparatorStyle}" />
                     <Button x:Name="SlideshowButton"
@@ -333,71 +339,38 @@
                             ToolTip="Start Slideshow (Pause)"
                             Click="Slideshow_Click"
                             IsEnabled="False">
-                        <Image Source="{StaticResource IconSlideshow}" Style="{StaticResource ToolbarIconImageStyle}" />
+                        <Path Data="{StaticResource IconSlideshow}" Style="{StaticResource ToolbarIconPathStyle}" />
                     </Button>
                     <Border Style="{StaticResource ToolbarSeparatorStyle}" />
                     <Button x:Name="RotateLeftButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Rotate left (Ctrl+Shift+Left)" Click="RotateLeft_Click" IsEnabled="False">
-                        <Image Source="{StaticResource IconRotateLeft}">
-                            <Image.Style>
-                                <Style TargetType="{x:Type Image}" BasedOn="{StaticResource ToolbarIconImageStyle}">
-                                    <Setter Property="Opacity" Value="1.0" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsEnabled, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" Value="False">
-                                            <Setter Property="Opacity" Value="0.32" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Image.Style>
-                        </Image>
+                        <Path Data="{StaticResource IconRotateLeft}" Style="{StaticResource ToolbarIconPathStyle}" />
                     </Button>
                     <Button x:Name="RotateRightButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Rotate right (Ctrl+Shift+Right)" Click="RotateRight_Click" IsEnabled="False">
-                        <Image Source="{StaticResource IconRotateRight}">
-                            <Image.Style>
-                                <Style TargetType="{x:Type Image}" BasedOn="{StaticResource ToolbarIconImageStyle}">
-                                    <Setter Property="Opacity" Value="1.0" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsEnabled, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" Value="False">
-                                            <Setter Property="Opacity" Value="0.32" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Image.Style>
-                        </Image>
+                        <Path Data="{StaticResource IconRotateRight}" Style="{StaticResource ToolbarIconPathStyle}" />
                     </Button>
                     <Border Style="{StaticResource ToolbarSeparatorStyle}" />
                     <Button x:Name="DeleteButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Delete selected items (Delete)" Click="Delete_Click" IsEnabled="False">
-                        <Image Source="{StaticResource IconDelete}" Style="{StaticResource ToolbarIconImageStyle}" />
+                        <Path Data="{StaticResource IconDelete}" Style="{StaticResource ToolbarIconPathStyle}" />
                     </Button>
                     <Button x:Name="CopyImageButton"
                             Style="{StaticResource ToolbarButtonStyle}"
                             ToolTip="Copy Image to Clipboard (Ctrl+Shift+C)"
                             Click="CopyImage_Click"
                             IsEnabled="False">
-                        <Image Source="{StaticResource IconCopyImage}">
-                            <Image.Style>
-                                <Style TargetType="{x:Type Image}" BasedOn="{StaticResource ToolbarIconImageStyle}">
-                                    <Setter Property="Opacity" Value="1.0" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsEnabled, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" Value="False">
-                                            <Setter Property="Opacity" Value="0.32" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Image.Style>
-                        </Image>
+                        <Path Data="{StaticResource IconCopyImage}" Style="{StaticResource ToolbarIconPathStyle}" />
                     </Button>
                     <Button x:Name="MaximizeBrowserButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Maximize / Restore Window (F11)" Click="ToggleWindowState_Click">
-                        <Image Source="{StaticResource IconFullscreen}" Style="{StaticResource ToolbarIconImageStyle}" />
+                        <Path Data="{StaticResource IconFullscreen}" Style="{StaticResource ToolbarIconPathStyle}" />
                     </Button>
                     <Border Style="{StaticResource ToolbarSeparatorStyle}" />
                     <Button x:Name="DetailsViewButton" Style="{StaticResource ToolbarButtonStyle}" Tag="Active" ToolTip="Details view (cycle view mode: Ctrl+Shift+M or Ctrl+Scroll)" Click="DetailsView_Click">
-                        <Image Source="{StaticResource IconDetails}" Style="{StaticResource ToolbarIconImageStyle}" />
+                        <Path Data="{StaticResource IconDetails}" Style="{StaticResource ToolbarIconPathStyle}" />
                     </Button>
                     <Button x:Name="ThumbnailViewButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Thumbnail view (cycle view mode: Ctrl+Shift+M or Ctrl+Scroll)" Click="ThumbnailsView_Click">
-                        <Image Source="{StaticResource IconThumbnails}" Style="{StaticResource ToolbarIconImageStyle}" />
+                        <Path Data="{StaticResource IconThumbnails}" Style="{StaticResource ToolbarIconPathStyle}" />
                     </Button>
                     <Button Style="{StaticResource ToolbarButtonStyle}" ToolTip="Open image" Click="OpenImage_Click">
-                        <Image Source="{StaticResource IconOpenFolder}" Style="{StaticResource ToolbarIconImageStyle}" />
+                        <Path Data="{StaticResource IconOpenFolder}" Style="{StaticResource ToolbarIconPathStyle}" />
                     </Button>
                 </StackPanel>
             </Border>

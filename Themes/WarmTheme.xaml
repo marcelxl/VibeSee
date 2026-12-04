@@ -46,8 +46,6 @@
     <SolidColorBrush x:Key="ScrollBarThumbBrush" Color="#B8AD9D" />
     <SolidColorBrush x:Key="ScrollBarThumbHoverBrush" Color="#928575" />
     <SolidColorBrush x:Key="ScrollBarTrackBrush" Color="#F3EFE6" />
-    <Color x:Key="ToolbarInkColor">#292524</Color>
-    <Color x:Key="ToolbarPaperColor">#FAF8F3</Color>
     <LinearGradientBrush x:Key="BrandHeaderBrush" StartPoint="0,0" EndPoint="1,0">
         <GradientStop Color="#0D1628" Offset="0" />
         <GradientStop Color="#162642" Offset="1" />

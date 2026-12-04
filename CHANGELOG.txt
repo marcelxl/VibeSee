@@ -1,5 +1,8 @@
 VibeSee - Changelog
 
+Version 1.4.0 (in development)
+- Replaced legacy Browser and Viewer toolbar artwork with crisp, theme-aware vector icons that share foreground, hover, active, and disabled states across all themes.
+
 Version 1.3.0 (2026-12-04)
 - Added an Explorer-style Browser address bar with Back, Up, Refresh, Browse, typed-path navigation, folder-history navigation with Alt+Left, File -> Open folder..., and automatic folder-tree synchronization.
 - Added F5 folder refresh with selection and keyboard-focus preservation, immediate Quick Preview invalidation, and protection for editable text fields.
