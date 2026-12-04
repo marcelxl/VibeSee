@@ -67,13 +67,18 @@ VibeSee is an independent, modern WPF implementation.
 | `Ctrl + Shift + V` | Open the selected image in the Viewer |
 | `Ctrl + F` | Open the selected image in the full-screen Viewer |
 | `Ctrl + H` | Show or hide hidden and system files outside editable text fields |
+| `Ctrl + Shift + M` | Cycle forward through the available Browser view modes outside editable text fields and modal dialogs |
+| `Ctrl + Scroll` over the file list | Cycle forward with wheel up or backward with wheel down through the available Browser view modes |
 | `Ctrl + O` | Open Options |
+| `Ctrl + L` | Open Options on the Slideshow tab |
 | `Ctrl + E` | Open the single selected image in the configured external editor |
 | `Ctrl + Shift + E` | Show the single selected item in File Explorer |
 | `F2` / `Delete` / `Shift + Delete` | Rename, move to the Recycle Bin, or confirm permanent deletion |
 | `Alt + Enter` / `Ctrl + T` | Open Properties on General or Timestamps |
 | `Ctrl + Shift + Left` / `Ctrl + Shift + Right` | Rotate the selected JPEG left or right |
-| `F5` | Start a slideshow with all supported images in the current folder, beginning at the selected image when possible |
+| `F5` | Refresh the current folder and preserve the selected item when it still exists; ignored while a text box has focus |
+| `Pause` | Start the folder slideshow immediately; ignored while a text box has focus |
+| `Shift + F5` | Start the slideshow from the selected image, safely falling back to the first supported image; ignored while a text box has focus |
 | `F11` | Maximize or restore the Browser |
 | `F1` | Open Keyboard Shortcuts |
 
@@ -85,6 +90,7 @@ VibeSee is an independent, modern WPF implementation.
 | `Backspace`, `Left`, `PageUp`, mouse wheel up | Show the previous image |
 | `Home` / `End` | Show the first or last image |
 | `F5` / `S` | Start or stop the slideshow |
+| `Shift + F5` | Start the slideshow from the current image when no slideshow is active |
 | `Space` during slideshow | Pause or resume |
 | `Left` / `Right` during slideshow | Step backward or forward |
 | `+` / `-`, `Ctrl + mouse wheel` | Zoom in or out |
@@ -96,11 +102,14 @@ VibeSee is an independent, modern WPF implementation.
 | `F2` / `Delete` / `Shift + Delete` | Rename, move to the Recycle Bin, or confirm permanent deletion |
 | `Alt + Enter` / `Ctrl + T` | Open Properties on General or Timestamps |
 | `Ctrl + O` | Open Options when no slideshow is active |
+| `Ctrl + L` | Open Options on the Slideshow tab when no slideshow is active |
 | `Ctrl + E` | Open the image in the configured external editor when no slideshow is active |
 | `Ctrl + Shift + E` | Show the image in File Explorer when no slideshow is active |
 | `Enter` / `Ctrl + F` / `F11` | Toggle true borderless full screen when focus is not in a control that owns `Enter` and no modal dialog is open |
 | `F1` | Open Keyboard Shortcuts |
 | `Esc` | Stop slideshow, leave full screen, or close the Viewer, in that order |
+
+While Options is open, `Pause` saves the current settings and starts the slideshow when supported images are available; it is ignored while a text box has focus.
 | Middle mouse button | Return to the Browser / close the Viewer |
 
 Drag inside a zoomed image to pan it. A middle-button click closes the Viewer.

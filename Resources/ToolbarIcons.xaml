@@ -52,6 +52,16 @@
         </DrawingImage.Drawing>
     </DrawingImage>
 
+    <DrawingImage x:Key="IconRefresh">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource ToolbarCanvasBrush}" Geometry="M0,0 H16 V16 H0 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarBlue}" Geometry="M8,2 A6,6 0 1 1 2.34,10 H4.75 A4,4 0 1 0 8,4 Z M2,1 H7 V6 H5 V3 H2 Z" />
+                <GeometryDrawing Brush="{StaticResource ToolbarGreen}" Geometry="M10,6 H12 V8 H10 Z M7,9 H9 V11 H7 Z" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
     <DrawingImage x:Key="IconZoomIn">
         <DrawingImage.Drawing>
             <DrawingGroup>

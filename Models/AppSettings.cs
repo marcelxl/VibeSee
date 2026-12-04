@@ -17,10 +17,17 @@ public enum ViewerZoomMode
     ActualSize
 }
 
+public enum BrowserViewMode
+{
+    Details,
+    Thumbnails
+}
+
 public enum OptionsTab
 {
     General,
     Viewer,
+    Slideshow,
     ExternalEditor
 }
 
@@ -41,6 +48,7 @@ public sealed class AppSettings
     public bool RememberWindowBounds { get; set; } = true;
     public WindowBoundsSettings? MainWindowBounds { get; set; }
     public WindowBoundsSettings? ViewerWindowBounds { get; set; }
+    public BrowserViewMode BrowserViewMode { get; set; } = BrowserViewMode.Details;
     public bool StartInLastFolder { get; set; } = true;
     public bool ShowHiddenAndSystemFiles { get; set; }
     public string? LastVisitedFolder { get; set; }
@@ -57,6 +65,7 @@ public sealed class AppSettings
             RememberWindowBounds = RememberWindowBounds,
             MainWindowBounds = MainWindowBounds?.Clone(),
             ViewerWindowBounds = ViewerWindowBounds?.Clone(),
+            BrowserViewMode = BrowserViewMode,
             StartInLastFolder = StartInLastFolder,
             ShowHiddenAndSystemFiles = ShowHiddenAndSystemFiles,
             LastVisitedFolder = LastVisitedFolder,

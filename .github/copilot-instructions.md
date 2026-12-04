@@ -224,3 +224,8 @@
 - Do not stage, commit, amend, push, or rewrite history as part of implementation unless explicitly authorized.
 - Preserve unrelated worktree changes; never revert user edits.
 - Use non-destructive, read-only Git inspection for status and diff verification.
+
+## Output Style
+- Be concise. Skip step-by-step narration between tool calls.
+- Do not repeat unchanged code or restate the prompt.
+- End with max 3 bullet points: what changed, files touched, and `dotnet build` result.

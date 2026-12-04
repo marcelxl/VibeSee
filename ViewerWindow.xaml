@@ -101,10 +101,12 @@
                           Click="Fullscreen_Click" />
                 <MenuItem x:Name="SlideshowMenuItem"
                           Header="_Start Slideshow"
-                          InputGestureText="F5 / S"
+                          InputGestureText="F5 / S / Shift+F5"
                           Click="Slideshow_Click"
                           IsEnabled="False" />
-                <MenuItem Header="Slideshow _Settings..." Click="SlideshowSettings_Click" />
+                <MenuItem Header="Slideshow _Settings..."
+                          InputGestureText="Ctrl+L"
+                          Click="SlideshowSettings_Click" />
             </MenuItem>
             <MenuItem x:Name="SetWallpaperMenuItem"
                       Header="_Tools"
@@ -190,7 +192,7 @@
                 <Border Style="{StaticResource ToolbarSeparatorStyle}" />
                 <Button x:Name="SlideshowButton"
                         Style="{StaticResource ToolbarButtonStyle}"
-                        ToolTip="Start Slideshow (F5 / S)"
+                        ToolTip="Start Slideshow (F5 / S / Shift+F5)"
                         Click="Slideshow_Click"
                         IsEnabled="False">
                     <Image Source="{StaticResource IconSlideshow}" Style="{StaticResource ToolbarIconImageStyle}" />
@@ -309,7 +311,7 @@
                               Click="Fullscreen_Click" />
                     <MenuItem x:Name="SlideshowContextMenuItem"
                               Header="Start Slideshow..."
-                              InputGestureText="F5 / S"
+                              InputGestureText="F5 / S / Shift+F5"
                               Click="Slideshow_Click"
                               IsEnabled="False" />
                     <Separator />

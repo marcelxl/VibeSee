@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
@@ -12,27 +13,37 @@ namespace VibeSee;
 public partial class OptionsDialog : Window
 {
     private AppSettings _draft;
+    private SlideshowOptions _slideshowDraft;
     private readonly AppThemeMode _initialThemeMode;
+    private readonly bool _canStartSlideshow;
     private bool _isInitialized;
 
-    public OptionsDialog(OptionsTab initialTab = OptionsTab.General)
+    public OptionsDialog(
+        OptionsTab initialTab = OptionsTab.General,
+        bool canStartSlideshow = false)
     {
         InitializeComponent();
         ThemeService.Instance.RegisterWindow(this);
         _initialThemeMode = AppSettingsService.Instance.Current.ThemeMode;
         _draft = AppSettingsService.Instance.Current.Clone();
+        _slideshowDraft = SlideshowOptions.Current;
+        _canStartSlideshow = canStartSlideshow;
         PopulateControls();
         OptionsTabs.SelectedItem = initialTab switch
         {
             OptionsTab.Viewer => ViewerTab,
+            OptionsTab.Slideshow => SlideshowTab,
             OptionsTab.ExternalEditor => ExternalEditorTab,
             _ => GeneralTab
         };
+        StartSlideshowButton.IsEnabled = _canStartSlideshow;
         _isInitialized = true;
         ValidateInputs();
         Closing += OptionsDialog_Closing;
         Loaded += (_, _) => ((TabItem)OptionsTabs.SelectedItem).Focus();
     }
+
+    public bool StartSlideshowRequested { get; private set; }
 
     private void PopulateControls()
     {
@@ -46,6 +57,13 @@ public partial class OptionsDialog : Window
         EnableImagePrefetchingCheckBox.IsChecked = _draft.EnableImagePrefetching;
         ExternalEditorPathTextBox.Text = _draft.ExternalEditorPath;
         ExternalEditorArgumentsTextBox.Text = _draft.ExternalEditorArguments;
+        SlideshowIntervalComboBox.SelectedItem = SlideshowIntervalComboBox.Items
+            .Cast<ComboBoxItem>()
+            .First(item =>
+                int.Parse((string)item.Tag) == _slideshowDraft.IntervalSeconds);
+        SlideshowLoopCheckBox.IsChecked = _slideshowDraft.Loop;
+        SlideshowShuffleCheckBox.IsChecked = _slideshowDraft.Shuffle;
+        SlideshowFullscreenCheckBox.IsChecked = _slideshowDraft.StartInFullscreen;
     }
 
     private void OptionChanged(object sender, RoutedEventArgs e)
@@ -153,6 +171,7 @@ public partial class OptionsDialog : Window
     {
         _isInitialized = false;
         _draft = new AppSettings();
+        _slideshowDraft = new SlideshowOptions();
         PopulateControls();
         _isInitialized = true;
         ValidateInputs();
@@ -161,15 +180,41 @@ public partial class OptionsDialog : Window
 
     private void OkButton_Click(object sender, RoutedEventArgs e)
     {
-        if (!ValidateInputs())
+        SaveAndClose();
+    }
+
+    private void StartSlideshowButton_Click(object sender, RoutedEventArgs e)
+    {
+        RequestStartSlideshow();
+    }
+
+    private void RequestStartSlideshow()
+    {
+        if (_canStartSlideshow)
+        {
+            SaveAndClose(startSlideshow: true);
+        }
+    }
+
+    private void SaveAndClose(bool startSlideshow = false)
+    {
+        if (!ValidateInputs() ||
+            SlideshowIntervalComboBox.SelectedItem is not ComboBoxItem { Tag: string interval })
         {
             return;
         }
 
+        _slideshowDraft = new SlideshowOptions(
+            int.Parse(interval),
+            SlideshowLoopCheckBox.IsChecked == true,
+            SlideshowShuffleCheckBox.IsChecked == true,
+            SlideshowFullscreenCheckBox.IsChecked == true);
         try
         {
             _draft.ViewerBackgroundColor = _draft.ViewerBackgroundColor.ToUpperInvariant();
             AppSettingsService.Instance.Save(_draft);
+            SlideshowOptions.Current = _slideshowDraft;
+            StartSlideshowRequested = startSlideshow;
             DialogResult = true;
             Close();
         }
@@ -203,6 +248,15 @@ public partial class OptionsDialog : Window
 
     private void OptionsDialog_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Pause &&
+            Keyboard.Modifiers == ModifierKeys.None &&
+            Keyboard.FocusedElement is not TextBoxBase)
+        {
+            RequestStartSlideshow();
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key != Key.Tab || (Keyboard.Modifiers & ModifierKeys.Control) == 0)
         {
             return;

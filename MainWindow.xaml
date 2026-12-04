@@ -26,7 +26,6 @@
         <Menu Grid.Row="0">
             <MenuItem Header="_File">
                 <MenuItem Header="_Open image..." Click="OpenImage_Click" />
-                <MenuItem Header="_Refresh" Click="Refresh_Click" />
                 <Separator />
                 <MenuItem Header="E_xit" Click="Exit_Click" />
             </MenuItem>
@@ -72,6 +71,13 @@
                           IsEnabled="False" />
             </MenuItem>
             <MenuItem Header="_View">
+                <MenuItem Header="_Cycle View Mode"
+                          InputGestureText="Ctrl+Shift+M"
+                          Click="CycleViewMode_Click" />
+                <MenuItem Header="_Refresh"
+                          InputGestureText="F5"
+                          Click="Refresh_Click" />
+                <Separator />
                 <MenuItem Header="_Details" Click="DetailsView_Click" />
                 <MenuItem Header="_Thumbnails" Click="ThumbnailsView_Click" />
                 <MenuItem Header="_Theme">
@@ -110,10 +116,12 @@
                 <Separator />
                 <MenuItem x:Name="SlideshowMenuItem"
                           Header="_Start Slideshow"
-                          InputGestureText="F5"
+                          InputGestureText="Pause"
                           Click="Slideshow_Click"
                           IsEnabled="False" />
-                <MenuItem Header="Slideshow _Settings..." Click="SlideshowSettings_Click" />
+                <MenuItem Header="Slideshow _Settings..."
+                          InputGestureText="Ctrl+L"
+                          Click="SlideshowSettings_Click" />
             </MenuItem>
             <MenuItem x:Name="SetWallpaperMenuItem"
                       Header="_Tools">
@@ -244,9 +252,14 @@
                         <Image Source="{StaticResource IconActualSize}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
                     <Border Style="{StaticResource ToolbarSeparatorStyle}" />
+                    <Button Style="{StaticResource ToolbarButtonStyle}"
+                            ToolTip="Refresh (F5)"
+                            Click="Refresh_Click">
+                        <Image Source="{StaticResource IconRefresh}" Style="{StaticResource ToolbarIconImageStyle}" />
+                    </Button>
                     <Button x:Name="SlideshowButton"
                             Style="{StaticResource ToolbarButtonStyle}"
-                            ToolTip="Start Slideshow (F5)"
+                            ToolTip="Start Slideshow (Pause)"
                             Click="Slideshow_Click"
                             IsEnabled="False">
                         <Image Source="{StaticResource IconSlideshow}" Style="{StaticResource ToolbarIconImageStyle}" />
@@ -306,10 +319,10 @@
                         <Image Source="{StaticResource IconFullscreen}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
                     <Border Style="{StaticResource ToolbarSeparatorStyle}" />
-                    <Button x:Name="DetailsViewButton" Style="{StaticResource ToolbarButtonStyle}" Tag="Active" ToolTip="Details view" Click="DetailsView_Click">
+                    <Button x:Name="DetailsViewButton" Style="{StaticResource ToolbarButtonStyle}" Tag="Active" ToolTip="Details view (cycle view mode: Ctrl+Shift+M or Ctrl+Scroll)" Click="DetailsView_Click">
                         <Image Source="{StaticResource IconDetails}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
-                    <Button x:Name="ThumbnailViewButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Thumbnail view" Click="ThumbnailsView_Click">
+                    <Button x:Name="ThumbnailViewButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Thumbnail view (cycle view mode: Ctrl+Shift+M or Ctrl+Scroll)" Click="ThumbnailsView_Click">
                         <Image Source="{StaticResource IconThumbnails}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
                     <Button Style="{StaticResource ToolbarButtonStyle}" ToolTip="Open image" Click="OpenImage_Click">
@@ -424,6 +437,7 @@
                           SelectionChanged="ImageList_SelectionChanged"
                           MouseDoubleClick="ImageList_MouseDoubleClick"
                           PreviewKeyDown="FileList_PreviewKeyDown"
+                          PreviewMouseWheel="FileList_PreviewMouseWheel"
                           PreviewTextInput="FileList_PreviewTextInput"
                           GridViewColumnHeader.Click="DetailsList_ColumnHeader_Click"
                           ScrollViewer.CanContentScroll="True"
@@ -566,6 +580,7 @@
                          SelectionChanged="ImageList_SelectionChanged"
                          MouseDoubleClick="ImageList_MouseDoubleClick"
                          PreviewKeyDown="FileList_PreviewKeyDown"
+                          PreviewMouseWheel="FileList_PreviewMouseWheel"
                          PreviewTextInput="FileList_PreviewTextInput"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          ScrollViewer.VerticalScrollBarVisibility="Auto"

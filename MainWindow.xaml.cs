@@ -53,9 +53,11 @@ public partial class MainWindow : Window
     private long _folderTreeVersion;
     private long _quickPreviewRequestId;
     private long _sortVersion;
+    private long _lastViewModeWheelCycleTimestamp;
     private bool _syncingSelection;
     private bool _syncingTree;
     private bool _thumbnailMode;
+    private BrowserViewMode _browserViewMode = BrowserViewMode.Details;
     private bool _openingViewer;
     private bool _isComputerView;
     private bool _isDeletingPermanently;
@@ -98,6 +100,7 @@ public partial class MainWindow : Window
         DetailsList.ItemsSource = _browserView;
         ThumbnailList.ItemsSource = _browserView;
         FolderTree.ItemsSource = _folderTreeNodes;
+        ApplyBrowserViewMode(_settingsService.Current.BrowserViewMode);
         _imageCache.ImageInvalidated += ImageCache_ImageInvalidated;
         _settingsService.SettingsChanged += SettingsService_SettingsChanged;
         _showHiddenAndSystemFiles = _settingsService.Current.ShowHiddenAndSystemFiles;
@@ -1146,12 +1149,13 @@ public partial class MainWindow : Window
         var browserEntry = _browserEntries.FirstOrDefault(item => ReferenceEquals(item.Image, entry));
         if (browserEntry is not null && list.Items.Contains(browserEntry))
         {
-            list.SelectedItems.Clear();
-            list.SelectedItem = browserEntry;
-            ScrollItemIntoViewWhenReady(list, browserEntry, Volatile.Read(ref _navigationVersion));
+            SelectSingleFileListItem(
+                list, browserEntry, Volatile.Read(ref _navigationVersion));
         }
-
-        FocusFileList();
+        else
+        {
+            FocusFileList();
+        }
     }
 
     private List<ImageEntry> GetSelectedImages() =>
@@ -1260,14 +1264,22 @@ public partial class MainWindow : Window
     {
         var version = navigationVersion ?? Volatile.Read(ref _navigationVersion);
         var list = _thumbnailMode ? ThumbnailList : DetailsList;
-        list.SelectedItems.Clear();
         if (entry is not null && list.Items.Contains(entry))
         {
-            list.SelectedItem = entry;
-            ScrollItemIntoViewWhenReady(list, entry, version);
+            SelectSingleFileListItem(list, entry, version);
+            return;
         }
 
+        list.SelectedItems.Clear();
         FocusFileList(version);
+    }
+
+    private void SelectSingleFileListItem(ListBox list, object item, long navigationVersion)
+    {
+        list.SelectedItems.Clear();
+        list.SelectedItem = item;
+        ScrollItemIntoViewWhenReady(list, item, navigationVersion);
+        FocusFileList(navigationVersion, item);
     }
 
     private void ScrollItemIntoViewWhenReady(ListBox list, object item, long navigationVersion)
@@ -1310,7 +1322,7 @@ public partial class MainWindow : Window
         }));
     }
 
-    private void FocusFileList(long? navigationVersion = null)
+    private void FocusFileList(long? navigationVersion = null, object? focusItem = null)
     {
         var version = navigationVersion ?? Volatile.Read(ref _navigationVersion);
         if (_isClosing || Dispatcher.HasShutdownStarted)
@@ -1319,7 +1331,7 @@ public partial class MainWindow : Window
         }
 
         var list = _thumbnailMode ? ThumbnailList : DetailsList;
-        var selected = list.SelectedItem;
+        var selected = focusItem ?? list.SelectedItem;
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
         {
             if (!IsCurrentNavigation(version) ||
@@ -1330,11 +1342,15 @@ public partial class MainWindow : Window
 
             list.Focus();
             Keyboard.Focus(list);
-            if (selected is null || !list.Items.Contains(selected) || !Equals(list.SelectedItem, selected))
+            if (selected is null ||
+                !list.Items.Contains(selected) ||
+                !list.SelectedItems.Contains(selected))
             {
                 return;
             }
 
+            list.ScrollIntoView(selected);
+            list.UpdateLayout();
             if (list.ItemContainerGenerator.ContainerFromItem(selected) is Control container)
             {
                 container.Focus();
@@ -1365,7 +1381,7 @@ public partial class MainWindow : Window
                 {
                     if (IsCurrentNavigation(version) &&
                         list.Items.Contains(selected) &&
-                        Equals(list.SelectedItem, selected) &&
+                        list.SelectedItems.Contains(selected) &&
                         list.ItemContainerGenerator.ContainerFromItem(selected) is Control generatedContainer)
                     {
                         list.Focus();
@@ -1469,7 +1485,7 @@ public partial class MainWindow : Window
                 }
             }
 
-            FocusFileList(navigationVersion);
+            FocusFileList(navigationVersion, selectedEntry);
         }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or
                                            OutOfMemoryException)
@@ -1655,6 +1671,43 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) &&
+            effectiveKey == Key.M &&
+            !HasVisibleOwnedWindow() &&
+            Keyboard.FocusedElement is not TextBoxBase)
+        {
+            CycleViewMode();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.F5 &&
+            Keyboard.Modifiers == ModifierKeys.Shift &&
+            Keyboard.FocusedElement is not TextBoxBase)
+        {
+            StartSlideshow();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Pause &&
+            Keyboard.Modifiers == ModifierKeys.None &&
+            Keyboard.FocusedElement is not TextBoxBase)
+        {
+            StartSlideshow(startFromSelection: false);
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.F5 &&
+            Keyboard.Modifiers == ModifierKeys.None &&
+            Keyboard.FocusedElement is not TextBoxBase)
+        {
+            e.Handled = true;
+            await RefreshFolderAsync();
+            return;
+        }
+
         if (e.Key == Key.F11 && Keyboard.Modifiers == ModifierKeys.None)
         {
             ToggleWindowState();
@@ -1699,6 +1752,13 @@ public partial class MainWindow : Window
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.O)
         {
             ShowOptions();
+            e.Handled = true;
+            return;
+        }
+
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.L)
+        {
+            ShowOptions(OptionsTab.Slideshow);
             e.Handled = true;
             return;
         }
@@ -1800,13 +1860,6 @@ public partial class MainWindow : Window
             }
         }
 
-        if (e.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.None)
-        {
-            StartSlideshow();
-            e.Handled = true;
-            return;
-        }
-
         switch (e.Key)
         {
             case Key.Enter when Keyboard.Modifiers == ModifierKeys.None:
@@ -1896,10 +1949,9 @@ public partial class MainWindow : Window
         {
             Key.Home => 0,
             Key.End => list.Items.Count - 1,
-            Key.Up => index < 0 ? 0 : Math.Max(0, index - 1),
-            Key.Down => index < 0 ? 0 : Math.Min(list.Items.Count - 1, index + 1),
             Key.PageUp => Math.Max(0, index - GetVisiblePageSize(list)),
             Key.PageDown => Math.Min(list.Items.Count - 1, Math.Max(0, index) + GetVisiblePageSize(list)),
+            // Native arrow navigation keeps WPF's keyboard focus and range-selection anchor in sync.
             _ => -1
         };
 
@@ -1908,10 +1960,28 @@ public partial class MainWindow : Window
             return;
         }
 
-        list.SelectedIndex = target;
-        ScrollItemIntoViewWhenReady(
+        SelectSingleFileListItem(
             list, list.Items[target], Volatile.Read(ref _navigationVersion));
         e.Handled = true;
+    }
+
+    private void FileList_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (Keyboard.Modifiers != ModifierKeys.Control || e.Delta == 0)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        var now = Stopwatch.GetTimestamp();
+        if (_lastViewModeWheelCycleTimestamp != 0 &&
+            Stopwatch.GetElapsedTime(_lastViewModeWheelCycleTimestamp, now) < TimeSpan.FromMilliseconds(150))
+        {
+            return;
+        }
+
+        _lastViewModeWheelCycleTimestamp = now;
+        CycleViewMode(e.Delta > 0 ? 1 : -1);
     }
 
     private void FileList_PreviewTextInput(object sender, TextCompositionEventArgs e)
@@ -1971,10 +2041,8 @@ public partial class MainWindow : Window
                     continue;
                 }
 
-                list.SelectedItem = candidate;
-                ScrollItemIntoViewWhenReady(
+                SelectSingleFileListItem(
                     list, candidate, Volatile.Read(ref _navigationVersion));
-                FocusFileList();
                 break;
             }
         }
@@ -3115,12 +3183,67 @@ public partial class MainWindow : Window
         return imagePaths;
     }
 
-    private void DetailsView_Click(object sender, RoutedEventArgs e) => SetThumbnailMode(false);
-    private void ThumbnailsView_Click(object sender, RoutedEventArgs e) => SetThumbnailMode(true);
+    private void DetailsView_Click(object sender, RoutedEventArgs e) =>
+        SetBrowserViewMode(BrowserViewMode.Details);
+    private void ThumbnailsView_Click(object sender, RoutedEventArgs e) =>
+        SetBrowserViewMode(BrowserViewMode.Thumbnails);
+    private void CycleViewMode_Click(object sender, RoutedEventArgs e) => CycleViewMode();
 
-    private void SetThumbnailMode(bool enabled)
+    private void CycleViewMode(int step = 1)
     {
+        var modes = Enum.GetValues<BrowserViewMode>();
+        if (modes.Length == 0)
+        {
+            return;
+        }
+
+        var currentIndex = Array.IndexOf(modes, _browserViewMode);
+        if (currentIndex < 0)
+        {
+            currentIndex = 0;
+        }
+
+        var normalizedStep = step % modes.Length;
+        var nextIndex = (currentIndex + normalizedStep + modes.Length) % modes.Length;
+        SetBrowserViewMode(modes[nextIndex]);
+    }
+
+    private void SetBrowserViewMode(BrowserViewMode mode)
+    {
+        if (_settingsService.Current.BrowserViewMode == mode)
+        {
+            ApplyBrowserViewMode(mode);
+            return;
+        }
+
+        try
+        {
+            var settings = _settingsService.Current.Clone();
+            settings.BrowserViewMode = mode;
+            _settingsService.Save(settings);
+            ApplyBrowserViewMode(mode);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           System.Security.SecurityException or InvalidOperationException)
+        {
+            ShowTransientStatus($"Could not save the browser view mode: {exception.Message}");
+        }
+    }
+
+    private void ApplyBrowserViewMode(BrowserViewMode mode)
+    {
+        var enabled = mode == BrowserViewMode.Thumbnails;
+        if (_browserViewMode == mode &&
+            DetailsList.Visibility == (enabled ? Visibility.Collapsed : Visibility.Visible) &&
+            ThumbnailList.Visibility == (enabled ? Visibility.Visible : Visibility.Collapsed))
+        {
+            return;
+        }
+
+        var source = _thumbnailMode ? ThumbnailList : DetailsList;
         var selected = GetSelectedEntries();
+        var focusItem = source.SelectedItem;
+        _browserViewMode = mode;
         _thumbnailMode = enabled;
         DetailsList.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
         ThumbnailList.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
@@ -3147,8 +3270,11 @@ public partial class MainWindow : Window
             StartThumbnailLoad(_images.ToArray(), Volatile.Read(ref _navigationVersion));
         }
 
-        FocusFileList();
+        FocusFileList(focusItem: focusItem);
     }
+
+    private bool HasVisibleOwnedWindow() =>
+        OwnedWindows.Cast<Window>().Any(window => window.IsVisible);
 
     private async void OpenImage_Click(object sender, RoutedEventArgs e)
     {
@@ -3179,24 +3305,20 @@ public partial class MainWindow : Window
 
     private void Slideshow_Click(object sender, RoutedEventArgs e) => StartSlideshow();
 
-    private void StartSlideshow()
+    private void StartSlideshow(bool startFromSelection = true)
     {
         if (_isComputerView || _images.Count == 0)
         {
             return;
         }
 
-        var selectedImage = GetSelectedImages().FirstOrDefault();
+        var selectedImage = startFromSelection ? GetSelectedImages().FirstOrDefault() : null;
         OpenViewer(selectedImage?.FullPath ?? _images[0].FullPath, startSlideshow: true);
     }
 
     private void SlideshowSettings_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new SlideshowSettingsDialog(SlideshowOptions.Current) { Owner = this };
-        if (dialog.ShowDialog() == true)
-        {
-            SlideshowOptions.Current = dialog.Options;
-        }
+        ShowOptions(OptionsTab.Slideshow);
     }
 
     private void Previous_Click(object sender, RoutedEventArgs e) => OpenViewerFromSelection(-1);
@@ -3745,9 +3867,17 @@ public partial class MainWindow : Window
 
     private void ShowOptions(OptionsTab initialTab = OptionsTab.General)
     {
-        var dialog = new OptionsDialog(initialTab) { Owner = this };
+        var canStartSlideshow = !_isComputerView && _images.Count > 0;
+        var dialog = new OptionsDialog(initialTab, canStartSlideshow) { Owner = this };
         dialog.ShowDialog();
-        FocusFileList();
+        if (dialog.StartSlideshowRequested)
+        {
+            StartSlideshow();
+        }
+        else
+        {
+            FocusFileList();
+        }
     }
 
     private void ShowInExplorer_Click(object sender, RoutedEventArgs e) => ShowInExplorer();
@@ -3841,6 +3971,7 @@ public partial class MainWindow : Window
 
     private async void SettingsService_SettingsChanged(object? sender, AppSettingsChangedEventArgs e)
     {
+        ApplyBrowserViewMode(e.Settings.BrowserViewMode);
         UpdateBrowserCommands();
         UpdateThemeMenuChecks(e.Settings.ThemeMode);
         ShowHiddenAndSystemFilesMenuItem.IsChecked = e.Settings.ShowHiddenAndSystemFiles;

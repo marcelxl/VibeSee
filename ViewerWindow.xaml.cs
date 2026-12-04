@@ -642,6 +642,17 @@ public partial class ViewerWindow : Window
             return;
         }
 
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.L)
+        {
+            if (!_slideshowActive)
+            {
+                ShowOptions(OptionsTab.Slideshow);
+            }
+
+            e.Handled = true;
+            return;
+        }
+
         if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.E)
         {
             if (!_slideshowActive)
@@ -730,6 +741,17 @@ public partial class ViewerWindow : Window
         if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None)
         {
             SetFullscreen(!_isFullscreen);
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.Shift)
+        {
+            if (CanStartSlideshow())
+            {
+                StartSlideshow();
+            }
+
             e.Handled = true;
             return;
         }
@@ -1312,7 +1334,7 @@ public partial class ViewerWindow : Window
 
     private void StartSlideshow()
     {
-        if (_slideshowActive || _images.Count == 0)
+        if (!CanStartSlideshow())
         {
             return;
         }
@@ -1336,6 +1358,15 @@ public partial class ViewerWindow : Window
         _cursorBeforeSlideshow = Cursor;
         _cursorTimer.Start();
         ShowSlideshowStatus($"Slideshow started ({SlideshowOptions.Current.IntervalSeconds}s)");
+    }
+
+    private bool CanStartSlideshow()
+    {
+        return !_slideshowActive &&
+               _images.Count > 0 &&
+               !_navigationPending &&
+               !string.IsNullOrEmpty(CurrentPath) &&
+               ViewerImage.Source is not null;
     }
 
     private void StopSlideshow()
@@ -1875,8 +1906,12 @@ public partial class ViewerWindow : Window
 
     private void ShowOptions(OptionsTab initialTab = OptionsTab.General)
     {
-        var dialog = new OptionsDialog(initialTab) { Owner = this };
+        var dialog = new OptionsDialog(initialTab, CanStartSlideshow()) { Owner = this };
         dialog.ShowDialog();
+        if (dialog.StartSlideshowRequested)
+        {
+            StartSlideshow();
+        }
     }
 
     private void ShowInExplorer_Click(object sender, RoutedEventArgs e) => ShowInExplorer();
@@ -2096,12 +2131,11 @@ public partial class ViewerWindow : Window
 
     private void SlideshowSettings_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new SlideshowSettingsDialog(SlideshowOptions.Current) { Owner = this };
-        if (dialog.ShowDialog() == true)
+        ShowOptions(OptionsTab.Slideshow);
+        if (_slideshowActive)
         {
-            SlideshowOptions.Current = dialog.Options;
-            _slideshowTimer.Interval = TimeSpan.FromSeconds(dialog.Options.IntervalSeconds);
-            if (_slideshowActive && dialog.Options.Shuffle)
+            _slideshowTimer.Interval = TimeSpan.FromSeconds(SlideshowOptions.Current.IntervalSeconds);
+            if (SlideshowOptions.Current.Shuffle)
             {
                 BuildShuffledOrder();
             }

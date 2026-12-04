@@ -1,6 +1,10 @@
 VibeSee - Changelog
 
 Version 1.3.0 (in development)
+- Added Pause to start the Browser folder slideshow immediately, Shift+F5 to start from the selected or displayed image, and Ctrl+L to open Options on its Slideshow tab.
+- Added an Options Slideshow Start Slideshow action and Pause shortcut, with settings saved before launching and clean no-op behavior when no supported image is available.
+- Added F5 Browser folder refresh with selection and keyboard-focus preservation, immediate Quick Preview cache clearing, and an editable-text guard; Slideshow remains available from the menu and toolbar.
+- Added persistent Browser view-mode cycling with Ctrl+Shift+M and Ctrl + Mouse Wheel, including wrap-around navigation, editable-text guards, and wheel cooldown protection.
 - Overhauled the Dark theme with a neutral Windows 11 palette and added a soft Warm theme with an alabaster and warm stone palette.
 - Added instant live Theme preview in Options, with safe automatic reversion on Cancel, Esc, or the dialog close button.
 - Added asynchronous, direction-aware neighbor image pre-fetching for the Viewer with a bounded in-memory cache, in-flight decode deduplication, stale-file validation, cancellation, and immediate invalidation after Viewer file changes.
@@ -9,7 +13,6 @@ Version 1.3.0 (in development)
 - Added progressive header-only image-property enrichment with bounded parallelism and batched background updates, plus explicit recycling virtualization for large Details views.
 - Optimized Browser Quick Preview with 50 millisecond request debouncing, immediate cancellation, lock-free downscaled decoding with EXIF orientation, frozen cross-thread images, and a signature-validated 50-entry LRU cache with coordinated invalidation after file changes.
 - Added Enter as a Viewer Full Screen shortcut alongside Ctrl+F and F11.
-- Fixed Browser slideshow startup so F5, the menu, and the toolbar work with any current folder containing at least one supported image, without requiring an image selection.
 
 Version 1.2.0 (2026-12-03)
 - Added a polished Windows 11 Browser layout with theme-aware slim scrollbars, refined toolbars and address bar, rounded file rows, an improved Quick Preview card, richer file metadata, and a clearer status bar.
