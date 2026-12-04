@@ -14,27 +14,6 @@
         Icon="pack://application:,,,/Assets/VibeSee.ico"
         Background="{DynamicResource PrimarySurfaceBrush}"
         PreviewKeyDown="SaveRotationDialog_PreviewKeyDown">
-    <Window.Resources>
-        <Style x:Key="PrimaryButtonStyle" TargetType="{x:Type Button}">
-            <Setter Property="MinWidth" Value="76" />
-            <Setter Property="Padding" Value="14,6" />
-            <Setter Property="Foreground" Value="{DynamicResource PrimaryButtonTextBrush}" />
-            <Setter Property="Background" Value="{DynamicResource PrimaryButtonBrush}" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Cursor" Value="Hand" />
-        </Style>
-        <Style x:Key="SecondaryButtonStyle"
-               TargetType="{x:Type Button}"
-               BasedOn="{StaticResource PrimaryButtonStyle}">
-            <Setter Property="Foreground" Value="{DynamicResource SecondaryButtonTextBrush}" />
-            <Setter Property="Background" Value="{DynamicResource SecondaryButtonBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryButtonBorderBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="FontWeight" Value="Normal" />
-        </Style>
-    </Window.Resources>
 
     <Grid>
         <Grid.RowDefinitions>
@@ -69,17 +48,17 @@
                 Padding="16,10">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button Content="Yes"
-                        Style="{StaticResource PrimaryButtonStyle}"
+                        Style="{StaticResource PrimaryActionButtonStyle}"
                         IsDefault="True"
                         Click="YesButton_Click" />
                 <Button Content="No"
                         Margin="8,0,0,0"
-                        Style="{StaticResource SecondaryButtonStyle}"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
                         IsCancel="True"
                         Click="NoButton_Click" />
                 <Button Content="Cancel"
                         Margin="8,0,0,0"
-                        Style="{StaticResource SecondaryButtonStyle}"
+                        Style="{StaticResource SecondaryActionButtonStyle}"
                         Click="CancelButton_Click" />
             </StackPanel>
         </Border>

@@ -22,16 +22,6 @@
             <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
-        <Style x:Key="CloseButtonStyle" TargetType="{x:Type Button}">
-            <Setter Property="MinWidth" Value="88" />
-            <Setter Property="Padding" Value="16,6" />
-            <Setter Property="Foreground" Value="{DynamicResource PrimaryButtonTextBrush}" />
-            <Setter Property="Background" Value="{DynamicResource PrimaryButtonBrush}" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Cursor" Value="Hand" />
-        </Style>
         <DataTemplate x:Key="ShortcutGroupTemplate">
             <StackPanel Margin="0,0,0,20">
                 <TextBlock Text="{Binding Title}"
@@ -156,7 +146,7 @@
                            FontSize="11.5" />
                 <Button HorizontalAlignment="Right"
                         Content="Close"
-                        Style="{StaticResource CloseButtonStyle}"
+                        Style="{StaticResource PrimaryActionButtonStyle}"
                         IsDefault="True"
                         IsCancel="True"
                         Click="CloseButton_Click" />

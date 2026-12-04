@@ -12,10 +12,17 @@
     <SolidColorBrush x:Key="AccentTextBrush" Color="#1D4ED8" />
     <SolidColorBrush x:Key="PrimaryButtonBrush" Color="#0D1628" />
     <SolidColorBrush x:Key="PrimaryButtonHoverBrush" Color="#162642" />
-    <SolidColorBrush x:Key="PrimaryButtonTextBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="PrimaryButtonPressedBrush" Color="#08101F" />
+    <SolidColorBrush x:Key="PrimaryButtonDisabledBrush" Color="#64748B" />
+    <SolidColorBrush x:Key="PrimaryButtonForegroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="PrimaryButtonDisabledForegroundBrush" Color="#F8FAFC" />
     <SolidColorBrush x:Key="SecondaryButtonBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="SecondaryButtonHoverBrush" Color="#EEF2F7" />
+    <SolidColorBrush x:Key="SecondaryButtonPressedBrush" Color="#DBEAFE" />
+    <SolidColorBrush x:Key="SecondaryButtonDisabledBrush" Color="#EDF0F4" />
     <SolidColorBrush x:Key="SecondaryButtonBorderBrush" Color="#CBD5E1" />
     <SolidColorBrush x:Key="SecondaryButtonTextBrush" Color="#0F172A" />
+    <SolidColorBrush x:Key="SecondaryButtonDisabledForegroundBrush" Color="#64748B" />
     <SolidColorBrush x:Key="DisabledSurfaceBrush" Color="#EDF0F4" />
     <SolidColorBrush x:Key="DisabledTextBrush" Color="#94A3B8" />
     <SolidColorBrush x:Key="MenuPopupBrush" Color="#FFFFFF" />
