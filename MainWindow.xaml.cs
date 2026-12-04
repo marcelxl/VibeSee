@@ -52,11 +52,13 @@ public partial class MainWindow : Window
     private string _typeAheadBuffer = string.Empty;
     private long _navigationVersion;
     private long _folderTreeVersion;
+    private long _folderTreeSyncVersion;
     private long _quickPreviewRequestId;
     private long _sortVersion;
     private long _lastViewModeWheelCycleTimestamp;
     private bool _syncingSelection;
     private bool _syncingTree;
+    private bool _isSyncingFolderTree;
     private bool _thumbnailMode;
     private BrowserViewMode _browserViewMode = BrowserViewMode.Details;
     private bool _openingViewer;
@@ -294,7 +296,8 @@ public partial class MainWindow : Window
     {
         try
         {
-            if (_syncingTree || e.NewValue is not FolderTreeNode item || item.IsPlaceholder)
+            if (_syncingTree || _isSyncingFolderTree ||
+                e.NewValue is not FolderTreeNode item || item.IsPlaceholder)
             {
                 return;
             }
@@ -307,7 +310,7 @@ public partial class MainWindow : Window
 
             if (item.Path is { } path)
             {
-                await NavigateToFolderAsync(path, synchronizeTree: false);
+                await NavigateToFolderAsync(path);
             }
         }
         catch (OperationCanceledException)
@@ -456,7 +459,7 @@ public partial class MainWindow : Window
                 }
 
                 var navigation = NavigateToFolderAsync(
-                    Path.GetDirectoryName(fullPath)!, synchronizeTree: true);
+                    Path.GetDirectoryName(fullPath)!);
                 var navigationVersion = Volatile.Read(ref _navigationVersion);
                 await navigation;
                 if (!IsCurrentNavigation(navigationVersion))
@@ -474,7 +477,7 @@ public partial class MainWindow : Window
                 return;
             }
 
-            await NavigateToFolderAsync(fullPath, synchronizeTree: true);
+            await NavigateToFolderAsync(fullPath);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                            ArgumentException or NotSupportedException or
@@ -489,7 +492,6 @@ public partial class MainWindow : Window
 
     private async Task NavigateToFolderAsync(
         string path,
-        bool synchronizeTree,
         string? selectPathAfterNavigation = null,
         bool recordHistory = true)
     {
@@ -562,11 +564,7 @@ public partial class MainWindow : Window
                 StartImagePropertiesScan(navigationVersion);
             }
 
-            if (synchronizeTree)
-            {
-                await SynchronizeTreeSelectionAsync(
-                    fullPath, folderLoadToken, navigationVersion);
-            }
+            await SyncFolderTreeToPath(fullPath);
 
             if (!IsCurrentFolderNavigation(fullPath, folderLoadToken, navigationVersion))
             {
@@ -718,74 +716,270 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task SynchronizeTreeSelectionAsync(
-        string path,
-        CancellationToken cancellationToken,
-        long navigationVersion)
+    private async Task SyncFolderTreeToPath(string folderPath)
     {
-        if (_syncingTree || !IsCurrentFolderNavigation(path, cancellationToken, navigationVersion))
+        if (string.IsNullOrWhiteSpace(folderPath))
         {
             return;
         }
 
-        var rootPath = Path.GetPathRoot(path);
-        var computer = _folderTreeNodes.ToList().FirstOrDefault(item => item.IsComputer);
-        if (string.IsNullOrEmpty(rootPath) || computer is null)
-        {
-            return;
-        }
-
-        var current = computer.Children.ToList().FirstOrDefault(item =>
-            !item.IsPlaceholder && item.Path is { } itemPath && AreTreePathsEqual(itemPath, rootPath));
-        if (current is null && IsUncShareRoot(rootPath))
-        {
-            current = CreateFolderItem(rootPath);
-            computer.Children.Add(current);
-        }
-
-        if (current is null)
-        {
-            return;
-        }
-
-        var relative = path[rootPath.Length..];
-        var parts = relative.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
-            StringSplitOptions.RemoveEmptyEntries);
-        foreach (var part in parts)
-        {
-            await LoadFolderChildrenAsync(current);
-            if (!IsCurrentFolderNavigation(path, cancellationToken, navigationVersion))
-            {
-                return;
-            }
-
-            var next = current.Children.ToList().FirstOrDefault(item =>
-                !item.IsPlaceholder && item.Path is { } itemPath &&
-                Path.GetFileName(itemPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
-                    .Equals(part, StringComparison.OrdinalIgnoreCase));
-            if (next is null)
-            {
-                return;
-            }
-
-            current.IsExpanded = true;
-            current = next;
-        }
-
-        if (!IsCurrentFolderNavigation(path, cancellationToken, navigationVersion))
-        {
-            return;
-        }
-
-        _syncingTree = true;
+        var syncVersion = Interlocked.Increment(ref _folderTreeSyncVersion);
+        var scrollQueued = false;
+        _isSyncingFolderTree = true;
         try
         {
-            current.IsSelected = true;
+            var path = NormalizeFolderTreePath(folderPath);
+            var rootPath = Path.GetPathRoot(path);
+            var computer = GetFolderTreeComputerNode();
+            if (string.IsNullOrEmpty(rootPath) || computer is null)
+            {
+                return;
+            }
+
+            if (!computer.ChildrenLoaded)
+            {
+                await PopulateDriveTreeAsync();
+                if (!IsCurrentFolderTreeSync(path, syncVersion))
+                {
+                    return;
+                }
+
+                computer = GetFolderTreeComputerNode();
+                if (computer is null)
+                {
+                    return;
+                }
+            }
+
+            computer.IsExpanded = true;
+            FolderTree.UpdateLayout();
+            await Dispatcher.Yield(DispatcherPriority.Loaded);
+            if (!IsCurrentFolderTreeSync(path, syncVersion))
+            {
+                return;
+            }
+
+            var current = computer.Children.ToList().FirstOrDefault(item =>
+                !item.IsPlaceholder && item.Path is { } itemPath &&
+                AreTreePathsEqual(itemPath, rootPath));
+            if (current is null && IsUncShareRoot(rootPath))
+            {
+                current = CreateFolderItem(rootPath);
+                computer.Children.Add(current);
+            }
+
+            if (current is null)
+            {
+                return;
+            }
+
+            if (!await ExpandFolderTreeNodeAsync(current, path, syncVersion))
+            {
+                return;
+            }
+
+            var relative = path[rootPath.Length..];
+            var parts = relative.Split(
+                [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+                StringSplitOptions.RemoveEmptyEntries);
+            var expectedPath = rootPath;
+            foreach (var part in parts)
+            {
+                expectedPath = Path.Combine(expectedPath, part);
+                var next = current.Children.ToList().FirstOrDefault(item =>
+                    MatchesFolderTreeNode(item, expectedPath, part));
+                if (next is null ||
+                    !await ExpandFolderTreeNodeAsync(next, path, syncVersion))
+                {
+                    return;
+                }
+
+                current = next;
+            }
+
+            if (!IsCurrentFolderTreeSync(path, syncVersion))
+            {
+                return;
+            }
+
+            _syncingTree = true;
+            try
+            {
+                current.IsSelected = true;
+            }
+            finally
+            {
+                _syncingTree = false;
+            }
+
+            FolderTree.UpdateLayout();
+            scrollQueued = true;
+            ScrollFolderTreeItemIntoViewWhenReady(current, path, syncVersion);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or NotSupportedException or
+                                           System.Security.SecurityException or
+                                           System.ComponentModel.Win32Exception)
+        {
+            if (!_isClosing && syncVersion == Volatile.Read(ref _folderTreeSyncVersion))
+            {
+                SetStatusMessage($"Could not synchronize the folder tree: {exception.Message}");
+            }
         }
         finally
         {
-            _syncingTree = false;
+            if (!scrollQueued && syncVersion == Volatile.Read(ref _folderTreeSyncVersion))
+            {
+                _isSyncingFolderTree = false;
+            }
         }
+    }
+
+    private FolderTreeNode? GetFolderTreeComputerNode() =>
+        _folderTreeNodes.ToList().FirstOrDefault(item => item.IsComputer);
+
+    private async Task<bool> ExpandFolderTreeNodeAsync(
+        FolderTreeNode item,
+        string path,
+        long syncVersion)
+    {
+        item.IsExpanded = true;
+        await LoadFolderChildrenAsync(item);
+        if (!IsCurrentFolderTreeSync(path, syncVersion))
+        {
+            return false;
+        }
+
+        FolderTree.UpdateLayout();
+        await Dispatcher.Yield(DispatcherPriority.Loaded);
+        return IsCurrentFolderTreeSync(path, syncVersion);
+    }
+
+    private static bool MatchesFolderTreeNode(
+        FolderTreeNode item,
+        string expectedPath,
+        string folderName)
+    {
+        if (item.IsPlaceholder)
+        {
+            return false;
+        }
+
+        if (item.Path is { } itemPath)
+        {
+            if (AreTreePathsEqual(itemPath, expectedPath))
+            {
+                return true;
+            }
+
+            var itemName = Path.GetFileName(itemPath.TrimEnd(
+                Path.DirectorySeparatorChar,
+                Path.AltDirectorySeparatorChar));
+            if (itemName.Equals(folderName, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return item.DisplayName.Equals(folderName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool IsCurrentFolderTreeSync(string path, long syncVersion) =>
+        !_isClosing &&
+        syncVersion == Volatile.Read(ref _folderTreeSyncVersion) &&
+        !_isComputerView &&
+        _currentDirectory is { } currentDirectory &&
+        AreTreePathsEqual(currentDirectory, path);
+
+    private void ScrollFolderTreeItemIntoViewWhenReady(
+        FolderTreeNode targetNode,
+        string path,
+        long syncVersion,
+        int attempt = 0)
+    {
+        if (_isClosing || Dispatcher.HasShutdownStarted)
+        {
+            return;
+        }
+
+        if (attempt >= 3)
+        {
+            FinishFolderTreeSync(syncVersion);
+            return;
+        }
+
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            if (!IsCurrentFolderTreeSync(path, syncVersion))
+            {
+                return;
+            }
+
+            if (!targetNode.IsSelected)
+            {
+                FinishFolderTreeSync(syncVersion);
+                return;
+            }
+
+            FolderTree.UpdateLayout();
+            var targetContainer = FindFolderTreeContainer(FolderTree, targetNode);
+            if (targetContainer is null)
+            {
+                ScrollFolderTreeItemIntoViewWhenReady(targetNode, path, syncVersion, attempt + 1);
+                return;
+            }
+
+            targetContainer.UpdateLayout();
+            targetContainer.BringIntoView();
+            FinishFolderTreeSync(syncVersion);
+        }));
+    }
+
+    private void FinishFolderTreeSync(long syncVersion)
+    {
+        if (syncVersion == Volatile.Read(ref _folderTreeSyncVersion))
+        {
+            _isSyncingFolderTree = false;
+        }
+    }
+
+    private static string NormalizeFolderTreePath(string folderPath)
+    {
+        var fullPath = Path.GetFullPath(folderPath);
+        var rootPath = Path.GetPathRoot(fullPath);
+        var trimmedPath = fullPath.TrimEnd('\\');
+        return rootPath is not null &&
+               trimmedPath.Equals(rootPath.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
+            ? rootPath
+            : trimmedPath;
+    }
+
+    private static TreeViewItem? FindFolderTreeContainer(
+        DependencyObject parent,
+        FolderTreeNode target)
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is TreeViewItem { DataContext: FolderTreeNode item } container)
+            {
+                if (ReferenceEquals(item, target))
+                {
+                    return container;
+                }
+
+                if (FindFolderTreeContainer(container, target) is { } descendant)
+                {
+                    return descendant;
+                }
+            }
+            else if (FindFolderTreeContainer(child, target) is { } descendant)
+            {
+                return descendant;
+            }
+        }
+
+        return null;
     }
 
     private bool IsCurrentNavigation(long navigationVersion) =>
@@ -1214,13 +1408,13 @@ public partial class MainWindow : Window
                     }
                     else
                     {
-                        await NavigateToFolderAsync(entry.FullPath, synchronizeTree: true, previousDirectory);
+                        await NavigateToFolderAsync(entry.FullPath, previousDirectory);
                     }
 
                     break;
                 }
             case BrowserEntryKind.Directory:
-                await NavigateToFolderAsync(entry.FullPath, synchronizeTree: true);
+                await NavigateToFolderAsync(entry.FullPath);
                 break;
             case BrowserEntryKind.Drive:
                 await OpenDriveAsync(entry);
@@ -1266,7 +1460,7 @@ public partial class MainWindow : Window
                 return;
             }
 
-            await NavigateToFolderAsync(entry.FullPath, synchronizeTree: true);
+            await NavigateToFolderAsync(entry.FullPath);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                            System.Security.SecurityException)
@@ -1297,9 +1491,13 @@ public partial class MainWindow : Window
         FocusFileList(navigationVersion, item);
     }
 
-    private void ScrollItemIntoViewWhenReady(ListBox list, object item, long navigationVersion)
+    private void ScrollItemIntoViewWhenReady(
+        ListBox list,
+        object item,
+        long navigationVersion,
+        int attempt = 0)
     {
-        if (_isClosing || Dispatcher.HasShutdownStarted)
+        if (_isClosing || Dispatcher.HasShutdownStarted || attempt >= 3)
         {
             return;
         }
@@ -1314,9 +1512,7 @@ public partial class MainWindow : Window
             }
 
             list.UpdateLayout();
-            if (!IsCurrentNavigation(navigationVersion) ||
-                list.Items.Count == 0 ||
-                list.ItemContainerGenerator.Status != GeneratorStatus.ContainersGenerated)
+            if (!IsCurrentNavigation(navigationVersion) || list.Items.Count == 0)
             {
                 return;
             }
@@ -1330,9 +1526,17 @@ public partial class MainWindow : Window
             try
             {
                 list.ScrollIntoView(list.Items[index]);
+                list.UpdateLayout();
+                if (list.ItemContainerGenerator.ContainerFromIndex(index) is not FrameworkElement)
+                {
+                    ScrollItemIntoViewWhenReady(
+                        list, item, navigationVersion, attempt + 1);
+                }
             }
             catch (ArgumentOutOfRangeException)
             {
+                ScrollItemIntoViewWhenReady(
+                    list, item, navigationVersion, attempt + 1);
             }
         }));
     }
@@ -1364,7 +1568,7 @@ public partial class MainWindow : Window
                 return;
             }
 
-            list.ScrollIntoView(selected);
+            ScrollItemIntoViewWhenReady(list, selected, version);
             list.UpdateLayout();
             if (list.ItemContainerGenerator.ContainerFromItem(selected) is Control container)
             {
@@ -1908,7 +2112,7 @@ public partial class MainWindow : Window
                     }
                     else if (folder.Path is { } path)
                     {
-                        await NavigateToFolderAsync(path, synchronizeTree: true);
+                        await NavigateToFolderAsync(path);
                     }
                 }
 
@@ -1948,8 +2152,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            await NavigateToFolderAsync(
-                previousLocation, synchronizeTree: true, recordHistory: false);
+            await NavigateToFolderAsync(previousLocation, recordHistory: false);
         }
     }
 
@@ -1967,7 +2170,7 @@ public partial class MainWindow : Window
         }
         else if (Directory.GetParent(currentDirectory) is { } parent)
         {
-            await NavigateToFolderAsync(parent.FullName, synchronizeTree: true, currentDirectory);
+            await NavigateToFolderAsync(parent.FullName, currentDirectory);
         }
         else
         {
@@ -2219,7 +2422,7 @@ public partial class MainWindow : Window
         var selected = GetSelectedEntries().FirstOrDefault();
         var selectedIndex = selected is null ? -1 : GetNavigableEntryIndex(selected);
         var selectedPath = selectPathAfterRefresh ?? selected?.FullPath;
-        var navigation = NavigateToFolderAsync(_currentDirectory, synchronizeTree: false);
+        var navigation = NavigateToFolderAsync(_currentDirectory);
         var navigationVersion = Volatile.Read(ref _navigationVersion);
         await navigation;
         if (!IsCurrentNavigation(navigationVersion))
@@ -3332,6 +3535,24 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void OpenFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Multiselect = false,
+            Title = "Select folder"
+        };
+        if (_currentDirectory is not null && Directory.Exists(_currentDirectory))
+        {
+            dialog.InitialDirectory = _currentDirectory;
+        }
+
+        if (dialog.ShowDialog(this) == true)
+        {
+            await NavigateToPathAsync(dialog.FolderName);
+        }
+    }
+
     private void FullscreenViewer_Click(object sender, RoutedEventArgs e) => OpenViewer(fullscreen: true);
 
     private void ToggleWindowState_Click(object sender, RoutedEventArgs e)
@@ -3897,9 +4118,7 @@ public partial class MainWindow : Window
         await PopulateDriveTreeAsync();
         if (_currentDirectory is not null)
         {
-            var navigationVersion = Volatile.Read(ref _navigationVersion);
-            await SynchronizeTreeSelectionAsync(
-                _currentDirectory, CancellationToken.None, navigationVersion);
+            await SyncFolderTreeToPath(_currentDirectory);
         }
 
         FocusFileList();

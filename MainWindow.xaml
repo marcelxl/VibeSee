@@ -60,6 +60,7 @@
         <Menu Grid.Row="0">
             <MenuItem Header="_File">
                 <MenuItem Header="_Open image..." Click="OpenImage_Click" />
+                <MenuItem Header="Open folder..." Click="OpenFolder_Click" />
                 <Separator />
                 <MenuItem Header="E_xit" Click="Exit_Click" />
             </MenuItem>
@@ -272,6 +273,13 @@
                         Style="{StaticResource NavigationStripButtonStyle}"
                         ToolTip="Refresh (F5)"
                         Click="Refresh_Click">↻</Button>
+                <Button DockPanel.Dock="Right"
+                        Height="30"
+                        MinWidth="0"
+                        Margin="6,0,0,0"
+                        Padding="12,3"
+                        ToolTip="Open folder..."
+                        Click="OpenFolder_Click">Browse</Button>
                 <Border x:Name="AddressBar"
                         Height="30"
                         CornerRadius="5">
