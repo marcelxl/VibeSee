@@ -62,7 +62,7 @@ public partial class KeyboardShortcutsDialog : Window
         new("View and help", [
             new("Ctrl+H", "Show or hide hidden and system files and folders; ignored while an editable text box has focus."),
             new("Ctrl+F", "Open the selected image in the full-screen Viewer."),
-            new("F5", "Start the slideshow."),
+            new("F5", "Start the slideshow with all supported images in the current folder, beginning at the selected image when possible."),
             new("F11", "Maximize or restore the Browser window."),
             new("F1", "Open Keyboard Shortcuts.")
         ]),
@@ -95,8 +95,7 @@ public partial class KeyboardShortcutsDialog : Window
             new("F5 / S", "Start or stop the slideshow."),
             new("Space", "Pause or resume an active slideshow."),
             new("Left / Right", "Step backward or forward through an active slideshow."),
-            new("Ctrl+F", "Toggle full screen."),
-            new("F11", "Toggle full screen."),
+            new("Enter / Ctrl+F / F11", "Toggle full screen when focus is not in an editable or keyboard-activatable control and no modal dialog is open."),
             new("Esc", "Stop the slideshow, leave full screen, or close the Viewer, in that order.")
         ]),
         new("Files and clipboard", [

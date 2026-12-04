@@ -97,7 +97,7 @@
                 <Separator />
                 <MenuItem x:Name="FullscreenMenuItem"
                           Header="_Full Screen"
-                          InputGestureText="Ctrl+F / F11"
+                          InputGestureText="Enter / Ctrl+F / F11"
                           Click="Fullscreen_Click" />
                 <MenuItem x:Name="SlideshowMenuItem"
                           Header="_Start Slideshow"
@@ -210,7 +210,7 @@
                     <Image Source="{StaticResource IconRotateRight}" Style="{StaticResource ToolbarIconImageStyle}" />
                 </Button>
                 <Border Style="{StaticResource ToolbarSeparatorStyle}" />
-                <Button Style="{StaticResource ToolbarButtonStyle}" ToolTip="Toggle Full Screen (Ctrl+F / F11)" Click="Fullscreen_Click">
+                <Button Style="{StaticResource ToolbarButtonStyle}" ToolTip="Toggle Full Screen (Enter / Ctrl+F / F11)" Click="Fullscreen_Click">
                     <Image Source="{StaticResource IconFullscreen}" Style="{StaticResource ToolbarIconImageStyle}" />
                 </Button>
             </StackPanel>
@@ -305,7 +305,7 @@
                     </MenuItem>
                     <MenuItem x:Name="FullscreenContextMenuItem"
                               Header="Full Screen"
-                              InputGestureText="Ctrl+F / F11"
+                              InputGestureText="Enter / Ctrl+F / F11"
                               Click="Fullscreen_Click" />
                     <MenuItem x:Name="SlideshowContextMenuItem"
                               Header="Start Slideshow..."

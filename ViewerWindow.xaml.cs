@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media.Animation;
@@ -586,6 +587,14 @@ public partial class ViewerWindow : Window
     {
         var effectiveKey = e.Key == Key.System ? e.SystemKey : e.Key;
 
+        if (e.Key == Key.Enter &&
+            Keyboard.Modifiers == ModifierKeys.None &&
+            (OwnedWindows.Cast<Window>().Any(window => window.IsVisible) ||
+             IsEnterOwnedByFocusedControl()))
+        {
+            return;
+        }
+
         if (e.Key == Key.F1 && Keyboard.Modifiers == ModifierKeys.None)
         {
             ShowKeyboardShortcuts();
@@ -712,6 +721,13 @@ public partial class ViewerWindow : Window
             return;
         }
 
+        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            SetFullscreen(!_isFullscreen);
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.None ||
             e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.None)
         {
@@ -824,6 +840,9 @@ public partial class ViewerWindow : Window
             e.Handled = true;
         }
     }
+
+    private static bool IsEnterOwnedByFocusedControl() =>
+        Keyboard.FocusedElement is TextBoxBase or PasswordBox or ComboBox or DatePicker or ButtonBase or MenuItem;
 
     private void Navigate(int delta)
     {
@@ -1262,7 +1281,7 @@ public partial class ViewerWindow : Window
 
     private void StartSlideshow()
     {
-        if (_slideshowActive || _images.Count < 2)
+        if (_slideshowActive || _images.Count == 0)
         {
             return;
         }
@@ -1368,7 +1387,7 @@ public partial class ViewerWindow : Window
             }
 
             BuildShuffledOrder();
-            return _slideshowOrder[1];
+            return _slideshowOrder.Count > 1 ? _slideshowOrder[1] : _slideshowOrder[0];
         }
 
         if (_index < _images.Count - 1)
@@ -1493,7 +1512,7 @@ public partial class ViewerWindow : Window
 
     private void UpdateSlideshowCommands()
     {
-        var enabled = _images.Count >= 2;
+        var enabled = _images.Count > 0;
         SlideshowButton.IsEnabled = enabled;
         SlideshowMenuItem.IsEnabled = enabled;
         var canCopyImage = _images.Count > 0 &&
@@ -1550,7 +1569,7 @@ public partial class ViewerWindow : Window
         ZoomOutContextMenuItem.IsEnabled = hasLoadedImage;
         FitContextMenuItem.IsEnabled = hasLoadedImage;
         ActualSizeContextMenuItem.IsEnabled = hasLoadedImage;
-        SlideshowContextMenuItem.IsEnabled = _images.Count >= 2;
+        SlideshowContextMenuItem.IsEnabled = _images.Count > 0;
         RenameContextMenuItem.IsEnabled = canUseFile;
         DeleteContextMenuItem.IsEnabled = canUseFile;
         DeletePermanentlyContextMenuItem.IsEnabled = canUseFile;

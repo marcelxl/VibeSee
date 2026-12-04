@@ -3066,10 +3066,13 @@ public partial class MainWindow : Window
 
     private void StartSlideshow()
     {
-        if (_images.Count >= 2)
+        if (_isComputerView || _images.Count == 0)
         {
-            OpenViewer(startSlideshow: true);
+            return;
         }
+
+        var selectedImage = GetSelectedImages().FirstOrDefault();
+        OpenViewer(selectedImage?.FullPath ?? _images[0].FullPath, startSlideshow: true);
     }
 
     private void SlideshowSettings_Click(object sender, RoutedEventArgs e)
@@ -3328,7 +3331,7 @@ public partial class MainWindow : Window
 
     private void UpdateSlideshowCommands()
     {
-        var enabled = !_isComputerView && _images.Count >= 2;
+        var enabled = !_isComputerView && _images.Count > 0;
         SlideshowButton.IsEnabled = enabled;
         SlideshowMenuItem.IsEnabled = enabled;
     }
