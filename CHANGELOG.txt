@@ -13,6 +13,7 @@ Version 1.3.0 (in development)
 - Added progressive header-only image-property enrichment with bounded parallelism and batched background updates, plus explicit recycling virtualization for large Details views.
 - Optimized Browser Quick Preview with 50 millisecond request debouncing, immediate cancellation, lock-free downscaled decoding with EXIF orientation, frozen cross-thread images, and a signature-validated 50-entry LRU cache with coordinated invalidation after file changes.
 - Added Enter as a Viewer Full Screen shortcut alongside Ctrl+F and F11.
+- Replaced native Recycle Bin delete confirmations in the Browser and Viewer with a reusable theme-aware dialog supporting keyboard confirmation and cancellation.
 
 Version 1.2.0 (2026-12-03)
 - Added a polished Windows 11 Browser layout with theme-aware slim scrollbars, refined toolbars and address bar, rounded file rows, an improved Quick Preview card, richer file metadata, and a clearer status bar.

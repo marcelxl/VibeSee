@@ -983,13 +983,13 @@ public partial class ViewerWindow : Window
         }
         else
         {
-            var result = MessageBox.Show(
-                this,
-                $"Move {Path.GetFileName(path)} to the Recycle Bin?",
+            var dialog = new ConfirmDialog(
                 "Delete Image",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
-            if (result != MessageBoxResult.Yes)
+                $"Move {Path.GetFileName(path)} to the Recycle Bin?")
+            {
+                Owner = this
+            };
+            if (dialog.ShowDialog() != true)
             {
                 return;
             }

@@ -2484,10 +2484,15 @@ public partial class MainWindow : Window
             return;
         }
 
-        var result = MessageBox.Show(this, $"Move {selected.Count} selected item(s) to the Recycle Bin?",
-            "Delete items", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-        if (result != MessageBoxResult.Yes)
+        var dialog = new ConfirmDialog(
+            "Delete items",
+            $"Move {selected.Count} selected item(s) to the Recycle Bin?")
         {
+            Owner = this
+        };
+        if (dialog.ShowDialog() != true)
+        {
+            FocusFileList();
             return;
         }
 

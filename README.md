@@ -25,6 +25,7 @@ VibeSee is a focused Windows 11 image browser that reads the filesystem directly
 - Keyboard-first Browser and Viewer workflows with an in-app `F1` shortcut catalog.
 - System, Light, neutral Windows 11 Dark, Warm, High Contrast, Nord, Midnight, and Classic themes, with a live Theme preview in Options and safe revert when canceled.
 - Live theme selection across the Browser and Viewer, including Windows theme tracking and native Windows 11 title bars.
+- Theme-aware Browser and Viewer delete confirmations with keyboard mnemonics and clean Esc or close-button cancellation.
 - A polished Browser with slim scrollbars, refined toolbars and address bar, rounded rows, a Quick Preview card, and improved status information.
 - Optional hidden and system file visibility across the folder tree, file list, and Viewer sequence.
 - Details and thumbnail views, type-ahead selection, parent navigation, a virtual Computer view, and direct filesystem enumeration.
