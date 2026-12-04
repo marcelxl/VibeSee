@@ -3,7 +3,6 @@ using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Security;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -85,9 +84,7 @@ public partial class ViewerWindow : Window
         Func<string, Task>? imageDeletedCallback = null)
     {
         InitializeComponent();
-        var version = Assembly.GetExecutingAssembly().GetName().Version
-            ?? throw new InvalidOperationException("The application assembly has no version.");
-        _windowTitle = $"VibeSee Viewer {version.ToString(3)}";
+        _windowTitle = $"VibeSee Viewer {AppVersion.Current}";
         Title = _windowTitle;
         ThemeService.Instance.RegisterWindow(this);
         _images = images.ToList();

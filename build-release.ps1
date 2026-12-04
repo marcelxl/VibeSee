@@ -86,17 +86,10 @@ if ($LASTEXITCODE -ne 0) {
     throw "Signing the application failed with exit code $LASTEXITCODE."
 }
 
-$previousVersion = $env:VIBESEE_APP_VERSION
-try {
-    $env:VIBESEE_APP_VERSION = $version
-    Write-Host "Building the $version installer..."
-    & $isccPath "/DAppVersion=$version" (Join-Path $PSScriptRoot 'installer\VibeSee.iss')
-    if ($LASTEXITCODE -ne 0) {
-        throw "Inno Setup compilation failed with exit code $LASTEXITCODE."
-    }
-}
-finally {
-    $env:VIBESEE_APP_VERSION = $previousVersion
+Write-Host "Building the $version installer..."
+& $isccPath "/DMyAppVersion=$version" (Join-Path $PSScriptRoot 'installer\VibeSee.iss')
+if ($LASTEXITCODE -ne 0) {
+    throw "Inno Setup compilation failed with exit code $LASTEXITCODE."
 }
 
 $installerPath = Join-Path $installerOutputDir "VibeSee-Setup-$version.exe"

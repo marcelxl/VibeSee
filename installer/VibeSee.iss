@@ -1,15 +1,11 @@
-#ifndef AppVersion
-  #if GetEnv("VIBESEE_APP_VERSION") == ""
-    #define AppVersion "1.4.0"
-  #else
-    #define AppVersion GetEnv("VIBESEE_APP_VERSION")
-  #endif
+#ifndef MyAppVersion
+  #define MyAppVersion "1.5.0"
 #endif
 
 [Setup]
 AppId={{A66D13B7-FB26-4D0A-B2B0-CB0C7BD614F4}
 AppName=VibeSee
-AppVersion={#AppVersion}
+AppVersion={#MyAppVersion}
 AppPublisher=XL
 SetupIconFile=..\Assets\VibeSee.ico
 WizardImageFile=wizard-sidebar.bmp
@@ -21,7 +17,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ChangesAssociations=yes
 OutputDir=..\installer-output
-OutputBaseFilename=VibeSee-Setup-{#AppVersion}
+OutputBaseFilename=VibeSee-Setup-{#MyAppVersion}
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern

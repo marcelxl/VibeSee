@@ -1,7 +1,7 @@
 using System.Diagnostics;
-using System.Reflection;
 using System.Windows;
 using System.Windows.Navigation;
+using VibeSee.Helpers;
 using VibeSee.Services;
 
 namespace VibeSee;
@@ -13,11 +13,9 @@ public partial class AboutWindow : Window
         InitializeComponent();
         ThemeService.Instance.RegisterWindow(this);
 
-        var version = Assembly.GetExecutingAssembly().GetName().Version
-            ?? throw new InvalidOperationException("The application assembly has no version.");
         var architecture = Environment.Is64BitProcess ? "x64" : "x86";
-        VersionBadge.Text = $"v{version.ToString(3)} · {architecture}";
-        VersionLabel.Text = $"{version.ToString(3)} ({architecture})";
+        VersionBadge.Text = $"v{AppVersion.Current} · {architecture}";
+        VersionLabel.Text = $"{AppVersion.Current} ({architecture})";
         RuntimeLabel.Text = $".NET {Environment.Version.Major}.{Environment.Version.Minor} (WPF)";
     }
 

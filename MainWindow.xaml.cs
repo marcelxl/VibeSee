@@ -4,7 +4,6 @@ using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -78,9 +77,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         ThemeService.Instance.RegisterWindow(this);
-        var version = Assembly.GetExecutingAssembly().GetName().Version
-            ?? throw new InvalidOperationException("The application assembly has no version.");
-        Title = $"VibeSee {version.ToString(3)}";
+        Title = $"VibeSee {AppVersion.Current}";
         _startPath = startPath;
         _startFullscreen = startFullscreen;
         _browserView = new ListCollectionView(_browserEntries);

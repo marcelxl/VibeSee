@@ -1,6 +1,7 @@
 VibeSee - Changelog
 
-Version 1.4.0 (in development)
+Version 1.5.0 (in development)
+- Made VibeSee.csproj the application version source for UI labels, installers, and release packaging.
 - Added modern theme-aware vector toolbar icons from Resources/Icons.xaml across all seven themes.
 - Added 4DOS/ACDSee descript.ion support, a Descriptions file-list view, Ctrl+D inline description editing, and F2 inline filename renaming in Details and Descriptions views.
 - Fixed left TreeView horizontal scrolling to reset and locally synchronize the folder tree after Open folder..., Browse, and Open image...
