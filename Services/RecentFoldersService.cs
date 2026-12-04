@@ -5,7 +5,7 @@ namespace VibeSee.Services;
 
 public sealed class RecentFoldersService
 {
-    public const int MaximumFolders = 15;
+    public const int MaximumFolders = 10;
 
     private static readonly string StoragePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),

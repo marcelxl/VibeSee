@@ -61,11 +61,23 @@
             <MenuItem Header="_File">
                 <MenuItem Header="_Open image..." Click="OpenImage_Click" />
                 <MenuItem Header="Open folder..." Click="OpenFolder_Click" />
+                <MenuItem x:Name="RecentFoldersMenuItem"
+                          Header="Recent _Folders"
+                          SubmenuOpened="RecentFoldersMenuItem_SubmenuOpened">
+                    <MenuItem Header="Loading recent folders..."
+                              IsEnabled="False" />
+                </MenuItem>
                 <Separator />
                 <MenuItem Header="E_xit" Click="Exit_Click" />
             </MenuItem>
             <MenuItem Header="_Edit">
                 <MenuItem Header="Select _All" InputGestureText="Ctrl+A" Click="SelectAll_Click" />
+                <MenuItem Header="Select _Images Only"
+                          InputGestureText="Ctrl+Shift+A"
+                          Click="SelectImagesOnly_Click" />
+                <MenuItem Header="_Invert Selection"
+                          InputGestureText="Ctrl+I"
+                          Click="InvertSelection_Click" />
                 <MenuItem x:Name="RenameMenuItem"
                           Header="_Rename"
                           InputGestureText="F2"
@@ -193,8 +205,7 @@
                           InputGestureText="Ctrl+L"
                           Click="SlideshowSettings_Click" />
             </MenuItem>
-            <MenuItem x:Name="SetWallpaperMenuItem"
-                      Header="_Tools">
+            <MenuItem Header="_Tools">
                 <MenuItem x:Name="PropertiesMenuItem"
                           Header="_Properties..."
                           InputGestureText="Alt+Enter"
@@ -576,7 +587,7 @@
                                           IsEnabled="False" />
                             </MenuItem>
                             <Separator />
-                            <MenuItem Header="Set _Wallpaper">
+                            <MenuItem x:Name="SetWallpaperContextMenuItem" Header="Set _Wallpaper">
                                 <MenuItem x:Name="WallpaperFillContextMenuItem" Header="_Fill" Click="SetWallpaperFill_Click" />
                                 <MenuItem x:Name="WallpaperFitContextMenuItem" Header="_Fit" Click="SetWallpaperFit_Click" />
                                 <MenuItem x:Name="WallpaperStretchContextMenuItem" Header="_Stretch" Click="SetWallpaperStretch_Click" />
@@ -822,7 +833,7 @@
                                           IsEnabled="False" />
                             </MenuItem>
                             <Separator />
-                            <MenuItem Header="Set _Wallpaper">
+                            <MenuItem x:Name="SetWallpaperThumbnailContextMenuItem" Header="Set _Wallpaper">
                                 <MenuItem x:Name="WallpaperFillThumbnailContextMenuItem" Header="_Fill" Click="SetWallpaperFill_Click" />
                                 <MenuItem x:Name="WallpaperFitThumbnailContextMenuItem" Header="_Fit" Click="SetWallpaperFit_Click" />
                                 <MenuItem x:Name="WallpaperStretchThumbnailContextMenuItem" Header="_Stretch" Click="SetWallpaperStretch_Click" />
@@ -856,7 +867,18 @@
                             <Setter Property="Padding" Value="4" />
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                             <Setter Property="VerticalContentAlignment" Value="Stretch" />
-                            <Setter Property="ToolTip" Value="{Binding Description}" />
+                            <Setter Property="ToolTip">
+                                <Setter.Value>
+                                    <ToolTip MaxWidth="420"
+                                             Background="{DynamicResource PrimarySurfaceBrush}"
+                                             Foreground="{DynamicResource PrimaryTextBrush}"
+                                             BorderBrush="{DynamicResource SubtleBorderBrush}">
+                                        <TextBlock Text="{Binding ThumbnailToolTip}"
+                                                   TextWrapping="Wrap"
+                                                   Padding="4,2" />
+                                    </ToolTip>
+                                </Setter.Value>
+                            </Setter>
                         </Style>
                     </ListBox.ItemContainerStyle>
                     <ListBox.ItemTemplate>
@@ -898,8 +920,22 @@
                                     </Border>
                                     <TextBlock Text="{Binding Name}"
                                                Margin="0,4,0,0"
+                                               MinHeight="24"
+                                               VerticalAlignment="Center"
                                                TextTrimming="CharacterEllipsis"
-                                               TextAlignment="Center" />
+                                               TextAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="{x:Type TextBlock}">
+                                                <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}}"
+                                                                 Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SelectionForegroundBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                 </StackPanel>
                             </Border>
                         </DataTemplate>
@@ -951,15 +987,15 @@
                            MaxWidth="420"
                            TextTrimming="CharacterEllipsis" />
             </StatusBarItem>
-            <Border Style="{StaticResource StatusSeparatorStyle}" />
-            <StatusBarItem><TextBlock x:Name="StatusPosition" Text="0 / 0" /></StatusBarItem>
-            <Border Style="{StaticResource StatusSeparatorStyle}" />
-            <StatusBarItem><TextBlock x:Name="StatusResolution" Text="—" /></StatusBarItem>
-            <Border Style="{StaticResource StatusSeparatorStyle}" />
-            <StatusBarItem><TextBlock x:Name="StatusDepth" Text="—" /></StatusBarItem>
-            <Border Style="{StaticResource StatusSeparatorStyle}" />
-            <StatusBarItem><TextBlock x:Name="StatusSize" Text="—" /></StatusBarItem>
-            <Border Style="{StaticResource StatusSeparatorStyle}" />
+            <Border x:Name="StatusPositionSeparator" Style="{StaticResource StatusSeparatorStyle}" />
+            <StatusBarItem x:Name="StatusPositionItem"><TextBlock x:Name="StatusPosition" Text="0 / 0" /></StatusBarItem>
+            <Border x:Name="StatusResolutionSeparator" Style="{StaticResource StatusSeparatorStyle}" />
+            <StatusBarItem x:Name="StatusResolutionItem"><TextBlock x:Name="StatusResolution" Text="—" /></StatusBarItem>
+            <Border x:Name="StatusDepthSeparator" Style="{StaticResource StatusSeparatorStyle}" />
+            <StatusBarItem x:Name="StatusDepthItem"><TextBlock x:Name="StatusDepth" Text="—" /></StatusBarItem>
+            <Border x:Name="StatusSizeSeparator" Style="{StaticResource StatusSeparatorStyle}" />
+            <StatusBarItem x:Name="StatusSizeItem"><TextBlock x:Name="StatusSize" Text="—" /></StatusBarItem>
+            <Border x:Name="StatusMessageSeparator" Style="{StaticResource StatusSeparatorStyle}" />
             <StatusBarItem HorizontalContentAlignment="Stretch"><TextBlock x:Name="StatusMessage" Text="Ready" /></StatusBarItem>
             <StatusBarItem DockPanel.Dock="Right">
                 <Button Content="F1 Shortcuts"

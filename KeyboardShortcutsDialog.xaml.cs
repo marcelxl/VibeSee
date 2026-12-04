@@ -43,6 +43,8 @@ public partial class KeyboardShortcutsDialog : Window
         ]),
         new("Selection and clipboard", [
             new("Ctrl+A", "Select all entries in the current file list."),
+            new("Ctrl+Shift+A", "Select only supported images, excluding the parent-folder entry."),
+            new("Ctrl+I", "Invert the current selection, excluding the parent-folder entry."),
             new("Shift+navigation key", "Extend the selection with Up, Down, PageUp, PageDown, Home, or End."),
             new("Ctrl+C", "Copy the selected file or files."),
             new("Alt+C", "Open Copy to Folder... for the selected files or folders."),

@@ -70,6 +70,8 @@ VibeSee is an independent, modern WPF implementation.
 | `Alt + Left` | Go back to the previous folder |
 | `Alt + Up` / `Backspace` | Go to the parent folder, or from a drive root to Computer |
 | `Ctrl + A` | Select all entries |
+| `Ctrl + Shift + A` | Select only supported images |
+| `Ctrl + I` | Invert the selection, excluding the parent-folder entry |
 | `Ctrl + C` / `Ctrl + X` / `Ctrl + V` | Copy, cut, or paste files |
 | `Ctrl + Shift + C` | Copy selected image pixels |
 | `Alt + C` / `Alt + M` | Copy or move selected files and folders to a destination folder |

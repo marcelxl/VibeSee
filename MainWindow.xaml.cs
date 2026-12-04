@@ -32,6 +32,7 @@ public partial class MainWindow : Window
     private readonly ImageCacheService _imageCache = new();
     private readonly ImagePropertiesService _imageProperties = new();
     private readonly QuickPreviewCacheService _quickPreviewCache = new();
+    private readonly RecentFoldersService _recentFolders = new();
     private List<ImageEntry> _images = [];
     private ObservableCollection<BrowserEntry> _browserEntries = [];
     private readonly ObservableCollection<FolderTreeNode> _folderTreeNodes = [];
@@ -624,6 +625,7 @@ public partial class MainWindow : Window
             SetStatusMessage(contents.Errors.Count == 0
                 ? $"{GetNavigableEntryCount()} item(s)"
                 : $"Loaded {GetNavigableEntryCount()} item(s); skipped {contents.Errors.Count} inaccessible item(s)");
+            await AddRecentFolderAsync(fullPath);
         }
         catch (Exception exception) when (exception is UnauthorizedAccessException or IOException or
                                            System.Security.SecurityException or
@@ -1437,19 +1439,35 @@ public partial class MainWindow : Window
             _syncingSelection = false;
         }
 
-        var selected = GetSelectedEntries().FirstOrDefault();
+        var selectedEntries = GetSelectedEntries()
+            .Where(entry => !entry.IsParentDirectory)
+            .ToList();
+        var selected = selectedEntries.FirstOrDefault();
         UpdateBrowserCommands();
         UpdateImageCommands(selected?.Image);
+        if (selectedEntries.Count == 0)
+        {
+            ClearSelectionStatus();
+            ClearQuickPreview();
+            return;
+        }
+
+        if (selectedEntries.Count > 1)
+        {
+            ClearQuickPreview();
+            UpdateMultipleSelectionStatus(selectedEntries);
+            return;
+        }
+
         if (selected?.Image is not { } image)
         {
             ClearSelectionStatus();
             ClearQuickPreview();
             if (selected is not null)
             {
+                ShowSelectionDetailFields();
                 StatusName.Text = selected.Name;
-                StatusPosition.Text = selected.IsParentDirectory
-                    ? $"0 / {GetNavigableEntryCount()}"
-                    : $"{GetNavigableEntryIndex(selected) + 1} / {GetNavigableEntryCount()}";
+                StatusPosition.Text = $"{GetNavigableEntryIndex(selected) + 1} / {GetNavigableEntryCount()}";
                 StatusSize.Text = selected.LengthDisplay;
                 UpdateDescriptionStatus(selected);
             }
@@ -1562,8 +1580,11 @@ public partial class MainWindow : Window
 
         PreviewImage.Source = preview.Image;
         PreviewMessage.Text = string.Empty;
-        StatusResolution.Text = $"{preview.OriginalWidth}x{preview.OriginalHeight}";
+        StatusResolution.Text = $"{preview.OriginalWidth}×{preview.OriginalHeight}";
         StatusDepth.Text = $"{preview.BitsPerPixel}-bit";
+        SetSingleImageSelectionSummary(
+            entry,
+            $"{preview.OriginalWidth}×{preview.OriginalHeight}");
         QuickPreviewCaption.Text =
             $"{preview.OriginalWidth} × {preview.OriginalHeight} · {entry.Extension.TrimStart('.').ToUpperInvariant()}";
     }
@@ -1581,24 +1602,65 @@ public partial class MainWindow : Window
     private void UpdateFileStatus(ImageEntry entry)
     {
         var browserEntry = _browserEntries.FirstOrDefault(item => ReferenceEquals(item.Image, entry));
-        StatusName.Text = entry.Name;
-        StatusPosition.Text = browserEntry is null
-            ? $"0 / {GetNavigableEntryCount()}"
-            : $"{GetNavigableEntryIndex(browserEntry) + 1} / {GetNavigableEntryCount()}";
-        StatusSize.Text = entry.LengthDisplay;
-        StatusResolution.Text = "Loading...";
-        StatusDepth.Text = "Loading...";
+        SetSingleImageSelectionSummary(
+            entry,
+            browserEntry?.ImageDimensions is { Length: > 0 } dimensions
+                ? dimensions
+                : "Loading...");
         UpdateDescriptionStatus(browserEntry);
     }
 
     private void ClearSelectionStatus()
     {
-        StatusName.Text = _isComputerView ? "No drive selected" : "No image selected";
-        StatusPosition.Text = $"0 / {GetNavigableEntryCount()}";
-        StatusResolution.Text = "—";
-        StatusDepth.Text = "—";
-        StatusSize.Text = "—";
+        var imageSize = _images.Sum(image => image.Length);
+        var itemCount = GetNavigableEntryCount();
+        StatusName.Text = _isComputerView
+            ? $"{itemCount} drive{(itemCount == 1 ? string.Empty : "s")}"
+            : $"{itemCount} item{(itemCount == 1 ? string.Empty : "s")} ({_images.Count} image{(_images.Count == 1 ? string.Empty : "s")} • {ImageEntry.FormatBytes(imageSize)})";
+        ClearSelectionDetailFields();
         UpdateDescriptionStatus(null);
+    }
+
+    private void UpdateMultipleSelectionStatus(IReadOnlyCollection<BrowserEntry> selected)
+    {
+        var totalSize = selected.Where(entry => entry.Length.HasValue).Sum(entry => entry.Length!.Value);
+        StatusName.Text = $"{selected.Count} selected ({ImageEntry.FormatBytes(totalSize)})";
+        ClearSelectionDetailFields();
+        UpdateDescriptionStatus(null);
+    }
+
+    private void SetSingleImageSelectionSummary(ImageEntry entry, string dimensions)
+    {
+        StatusName.Text = $"{_images.IndexOf(entry) + 1} / {_images.Count} • {dimensions} • {entry.LengthDisplay}";
+        ClearSelectionDetailFields();
+    }
+
+    private void ClearSelectionDetailFields()
+    {
+        StatusPosition.Text = string.Empty;
+        StatusResolution.Text = string.Empty;
+        StatusDepth.Text = string.Empty;
+        StatusSize.Text = string.Empty;
+        StatusPositionSeparator.Visibility = Visibility.Collapsed;
+        StatusPositionItem.Visibility = Visibility.Collapsed;
+        StatusResolutionSeparator.Visibility = Visibility.Collapsed;
+        StatusResolutionItem.Visibility = Visibility.Collapsed;
+        StatusDepthSeparator.Visibility = Visibility.Collapsed;
+        StatusDepthItem.Visibility = Visibility.Collapsed;
+        StatusSizeSeparator.Visibility = Visibility.Collapsed;
+        StatusSizeItem.Visibility = Visibility.Collapsed;
+    }
+
+    private void ShowSelectionDetailFields()
+    {
+        StatusPositionSeparator.Visibility = Visibility.Visible;
+        StatusPositionItem.Visibility = Visibility.Visible;
+        StatusResolutionSeparator.Visibility = Visibility.Visible;
+        StatusResolutionItem.Visibility = Visibility.Visible;
+        StatusDepthSeparator.Visibility = Visibility.Visible;
+        StatusDepthItem.Visibility = Visibility.Visible;
+        StatusSizeSeparator.Visibility = Visibility.Visible;
+        StatusSizeItem.Visibility = Visibility.Visible;
     }
 
     private void UpdateDescriptionStatus(BrowserEntry? entry)
@@ -2344,6 +2406,14 @@ public partial class MainWindow : Window
 
             switch (e.Key)
             {
+                case Key.A when Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift):
+                    SelectImagesOnly_Click(sender, e);
+                    e.Handled = true;
+                    return;
+                case Key.I when Keyboard.Modifiers == ModifierKeys.Control:
+                    InvertSelection_Click(sender, e);
+                    e.Handled = true;
+                    return;
                 case Key.A when Keyboard.Modifiers == ModifierKeys.Control:
                     SelectAll_Click(sender, e);
                     e.Handled = true;
@@ -2910,6 +2980,151 @@ public partial class MainWindow : Window
         else
         {
             DetailsList.SelectAll();
+        }
+    }
+
+    private void SelectImagesOnly_Click(object sender, RoutedEventArgs e)
+    {
+        var list = _thumbnailMode ? (ListBox)ThumbnailList : DetailsList;
+        list.SelectedItems.Clear();
+        foreach (var entry in list.Items.Cast<BrowserEntry>().Where(entry => entry.IsImage))
+        {
+            list.SelectedItems.Add(entry);
+        }
+
+        FocusFileList();
+    }
+
+    private void InvertSelection_Click(object sender, RoutedEventArgs e)
+    {
+        var list = _thumbnailMode ? (ListBox)ThumbnailList : DetailsList;
+        var selected = list.SelectedItems.Cast<BrowserEntry>().ToHashSet();
+        list.SelectedItems.Clear();
+        foreach (var entry in list.Items.Cast<BrowserEntry>()
+                     .Where(entry => !entry.IsParentDirectory && !selected.Contains(entry)))
+        {
+            list.SelectedItems.Add(entry);
+        }
+
+        FocusFileList();
+    }
+
+    private async void RecentFoldersMenuItem_SubmenuOpened(object sender, RoutedEventArgs e)
+    {
+        RecentFoldersMenuItem.Items.Clear();
+        try
+        {
+            await _recentFolders.LoadAsync();
+            var folders = _recentFolders.Folders.Take(10).ToList();
+            if (folders.Count == 0)
+            {
+                RecentFoldersMenuItem.Items.Add(new MenuItem
+                {
+                    Header = "(No recent folders)",
+                    IsEnabled = false
+                });
+            }
+            else
+            {
+                foreach (var folder in folders)
+                {
+                    var menuItem = new MenuItem
+                    {
+                        Header = folder,
+                        Tag = folder,
+                        ToolTip = folder
+                    };
+                    menuItem.Click += RecentFolder_Click;
+                    RecentFoldersMenuItem.Items.Add(menuItem);
+                }
+            }
+
+            RecentFoldersMenuItem.Items.Add(new Separator());
+            var clearItem = new MenuItem
+            {
+                Header = "Clear Recent Folders",
+                IsEnabled = folders.Count > 0
+            };
+            clearItem.Click += ClearRecentFolders_Click;
+            RecentFoldersMenuItem.Items.Add(clearItem);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or NotSupportedException)
+        {
+            ShowTransientStatus($"Could not load recent folders: {exception.Message}");
+            RecentFoldersMenuItem.Items.Add(new MenuItem
+            {
+                Header = "(No recent folders)",
+                IsEnabled = false
+            });
+        }
+    }
+
+    private async void RecentFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Tag: string folder })
+        {
+            return;
+        }
+
+        try
+        {
+            if (!await Task.Run(() => Directory.Exists(folder)))
+            {
+                await _recentFolders.RemoveAsync(folder);
+                ShowTransientStatus($"The recent folder no longer exists: {folder}");
+                return;
+            }
+
+            await NavigateToPathAsync(folder);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or NotSupportedException)
+        {
+            ShowTransientStatus($"Could not open recent folder: {exception.Message}");
+        }
+        finally
+        {
+            FocusFileList();
+        }
+    }
+
+    private async void ClearRecentFolders_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await _recentFolders.ClearAsync();
+            RecentFoldersMenuItem.Items.Clear();
+            RecentFoldersMenuItem.Items.Add(new MenuItem
+            {
+                Header = "(No recent folders)",
+                IsEnabled = false
+            });
+            RecentFoldersMenuItem.Items.Add(new Separator());
+            RecentFoldersMenuItem.Items.Add(new MenuItem
+            {
+                Header = "Clear Recent Folders",
+                IsEnabled = false
+            });
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or NotSupportedException)
+        {
+            ShowTransientStatus($"Could not clear recent folders: {exception.Message}");
+        }
+    }
+
+    private async Task AddRecentFolderAsync(string folder)
+    {
+        try
+        {
+            await _recentFolders.LoadAsync();
+            await _recentFolders.AddAsync(folder);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or NotSupportedException)
+        {
+            ShowTransientStatus($"Could not save recent folder: {exception.Message}");
         }
     }
 
@@ -4404,12 +4619,12 @@ public partial class MainWindow : Window
         var styleEnabled =
             !_isComputerView &&
             selected.Count == 1 &&
-            selected[0].Kind == BrowserEntryKind.Image &&
-            selected[0].Image is not null &&
+            selected[0].IsImage &&
             _imageSource.IsSupportedImage(selected[0].FullPath);
 
-        SetWallpaperMenuItem.IsEnabled = true;
-        SetWallpaperSubmenu.IsEnabled = true;
+        SetWallpaperSubmenu.IsEnabled = styleEnabled;
+        SetWallpaperContextMenuItem.IsEnabled = styleEnabled;
+        SetWallpaperThumbnailContextMenuItem.IsEnabled = styleEnabled;
         WallpaperFillMenuItem.IsEnabled = styleEnabled;
         WallpaperFitMenuItem.IsEnabled = styleEnabled;
         WallpaperStretchMenuItem.IsEnabled = styleEnabled;
@@ -4690,6 +4905,13 @@ public partial class MainWindow : Window
                 foreach (var update in batch)
                 {
                     update.Entry.ImageProperties = update.Properties;
+                    if (GetSelectedEntries() is { Count: 1 } selected &&
+                        ReferenceEquals(selected[0].Image, update.Entry) &&
+                        selected[0].ImageDimensions.Length > 0)
+                    {
+                        SetSingleImageSelectionSummary(update.Entry, selected[0].ImageDimensions);
+                    }
+
                     if (string.IsNullOrEmpty(update.Properties))
                     {
                         unavailableCount++;

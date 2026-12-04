@@ -7,7 +7,7 @@
         Height="620"
         MinWidth="640"
         MinHeight="480"
-        ResizeMode="CanResize"
+        ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
         UseLayoutRounding="True"
