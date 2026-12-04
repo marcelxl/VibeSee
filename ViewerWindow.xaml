@@ -101,7 +101,7 @@
                           Click="Fullscreen_Click" />
                 <MenuItem x:Name="SlideshowMenuItem"
                           Header="_Start Slideshow"
-                          InputGestureText="F5 / S / Shift+F5"
+                          InputGestureText="F5 / S / Shift+F5 / Pause"
                           Click="Slideshow_Click"
                           IsEnabled="False" />
                 <MenuItem Header="Slideshow _Settings..."
@@ -192,7 +192,7 @@
                 <Border Style="{StaticResource ToolbarSeparatorStyle}" />
                 <Button x:Name="SlideshowButton"
                         Style="{StaticResource ToolbarButtonStyle}"
-                        ToolTip="Start Slideshow (F5 / S / Shift+F5)"
+                        ToolTip="Start Slideshow (F5 / S / Shift+F5 / Pause)"
                         Click="Slideshow_Click"
                         IsEnabled="False">
                     <Image Source="{StaticResource IconSlideshow}" Style="{StaticResource ToolbarIconImageStyle}" />
@@ -311,7 +311,7 @@
                               Click="Fullscreen_Click" />
                     <MenuItem x:Name="SlideshowContextMenuItem"
                               Header="Start Slideshow..."
-                              InputGestureText="F5 / S / Shift+F5"
+                              InputGestureText="F5 / S / Shift+F5 / Pause"
                               Click="Slideshow_Click"
                               IsEnabled="False" />
                     <Separator />

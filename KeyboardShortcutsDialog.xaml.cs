@@ -99,6 +99,7 @@ public partial class KeyboardShortcutsDialog : Window
         new("Slideshow and window", [
             new("F5 / S", "Start or stop the slideshow."),
             new("Shift+F5", "Start the slideshow from the current image when no slideshow is active."),
+            new("Pause", "Start the slideshow from the current image, or pause/resume an active slideshow."),
             new("Space", "Pause or resume an active slideshow."),
             new("Left / Right", "Step backward or forward through an active slideshow."),
             new("Enter / Ctrl+F / F11", "Toggle full screen when focus is not in an editable or keyboard-activatable control and no modal dialog is open."),

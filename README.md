@@ -91,6 +91,7 @@ VibeSee is an independent, modern WPF implementation.
 | `Home` / `End` | Show the first or last image |
 | `F5` / `S` | Start or stop the slideshow |
 | `Shift + F5` | Start the slideshow from the current image when no slideshow is active |
+| `Pause` | Start the slideshow from the current image, or pause/resume an active slideshow |
 | `Space` during slideshow | Pause or resume |
 | `Left` / `Right` during slideshow | Step backward or forward |
 | `+` / `-`, `Ctrl + mouse wheel` | Zoom in or out |

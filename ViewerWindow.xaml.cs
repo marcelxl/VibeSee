@@ -608,6 +608,27 @@ public partial class ViewerWindow : Window
             return;
         }
 
+        if (e.Key == Key.Pause &&
+            Keyboard.Modifiers == ModifierKeys.None &&
+            Keyboard.FocusedElement is not TextBoxBase &&
+            Keyboard.FocusedElement is not MenuBase &&
+            Keyboard.FocusedElement is not MenuItem &&
+            !ViewerMenu.Items.OfType<MenuItem>().Any(menuItem => menuItem.IsSubmenuOpen) &&
+            !(ImageViewport.ContextMenu?.IsOpen ?? false))
+        {
+            if (_slideshowActive)
+            {
+                ToggleSlideshowPause();
+            }
+            else
+            {
+                StartSlideshow();
+            }
+
+            e.Handled = true;
+            return;
+        }
+
         if (Keyboard.Modifiers == ModifierKeys.Alt &&
             effectiveKey is Key.C or Key.M)
         {
