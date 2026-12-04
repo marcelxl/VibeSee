@@ -1,21 +1,22 @@
 VibeSee - Changelog
 
-Version 1.3.0 (in development)
-- Added Open folder actions to the File menu and Browser address bar using the native folder picker.
-- Refined the Browser navigation strip with compact Back, Up, and Refresh buttons, folder-history Back navigation with Alt+Left, and a clean address bar extending to the right edge.
-- Added Pause to start the Browser folder slideshow immediately, Shift+F5 to start from the selected or displayed image, and Ctrl+L to open Options on its Slideshow tab.
-- Added an Options Slideshow Start Slideshow action and Pause shortcut, with settings saved before launching and clean no-op behavior when no supported image is available.
-- Added F5 Browser folder refresh with selection and keyboard-focus preservation, immediate Quick Preview cache clearing, and an editable-text guard; Slideshow remains available from the menu and toolbar.
-- Added persistent Browser view-mode cycling with Ctrl+Shift+M and Ctrl + Mouse Wheel, including wrap-around navigation, editable-text guards, and wheel cooldown protection.
-- Overhauled the Dark theme with a neutral Windows 11 palette and added Warm, High Contrast, Nord, Midnight, and Classic themes.
-- Added instant live Theme preview in Options, with safe automatic reversion on Cancel, Esc, or the dialog close button.
-- Added asynchronous, direction-aware neighbor image pre-fetching for the Viewer with a bounded in-memory cache, in-flight decode deduplication, stale-file validation, cancellation, and immediate invalidation after Viewer file changes.
-- Added the Options -> Viewer toggle "Pre-fetch adjacent images for faster browsing" to enable or disable neighbor image pre-fetching for the current system.
-- Made Browser folder loading fully asynchronous and cancellable, with background sorting and a single ListView population step so large folders keep the UI responsive during enumeration.
-- Added progressive header-only image-property enrichment with bounded parallelism and batched background updates, plus explicit recycling virtualization for large Details views.
-- Optimized Browser Quick Preview with 50 millisecond request debouncing, immediate cancellation, lock-free downscaled decoding with EXIF orientation, frozen cross-thread images, and a signature-validated 50-entry LRU cache with coordinated invalidation after file changes.
-- Added Enter as a Viewer Full Screen shortcut alongside Ctrl+F and F11.
-- Replaced native Recycle Bin delete confirmations in the Browser and Viewer with a reusable theme-aware dialog supporting keyboard confirmation and cancellation.
+Version 1.3.0 (2026-12-04)
+- Added an Explorer-style Browser address bar with Back, Up, Refresh, Browse, typed-path navigation, folder-history navigation with Alt+Left, File -> Open folder..., and automatic folder-tree synchronization.
+- Added F5 folder refresh with selection and keyboard-focus preservation, immediate Quick Preview invalidation, and protection for editable text fields.
+- Added Pause to start the Browser folder slideshow, Shift+F5 to start from the selected or first supported image, Ctrl+L to open Slideshow settings, and Pause plus Start Slideshow in the Options Slideshow tab.
+- Added persistent Browser view-mode cycling with Ctrl+Shift+M and Ctrl+Mouse Wheel, including wrap-around navigation, editable-text guards, and wheel cooldown protection.
+- Added Enter to the Viewer's Full Screen shortcuts alongside Ctrl+F and F11, plus a complete Pause start/pause/resume path in the Viewer.
+- Fixed Browser range selection so Shift-navigation retains a stable selection anchor, and prevented keyboard Enter handling from intercepting menu activation or Thumbnail-view item opening.
+- Reworked the Dark theme with a neutral Windows 11 palette and added Warm, High Contrast, Nord, Midnight, and Classic, for seven fixed themes plus Windows System matching.
+- Added instant live Theme preview in Options with matching Windows 11 title bars and safe automatic reversion on Cancel, Esc, or the dialog close button.
+- Replaced remaining native MessageBox.Show prompts, including Browser and Viewer delete confirmations, with reusable theme-aware dialogs supporting keyboard-safe confirmation and cancellation.
+- Added asynchronous, direction-aware Viewer neighbor pre-fetching with a bounded in-memory cache, in-flight decode deduplication, stale-file validation, cancellation, and immediate invalidation after Viewer file changes.
+- Added the Options -> Viewer toggle "Pre-fetch adjacent images for faster browsing" to enable or disable neighbor image pre-fetching.
+- Made Browser folder loading asynchronous and cancellable, with background sorting and a single file-list population step so large folders keep the UI responsive.
+- Added progressive header-only image-property enrichment with bounded parallelism, batched background updates, and explicit recycling virtualization for large Details views.
+- Optimized Browser Quick Preview with 50 millisecond request debouncing, immediate cancellation, lock-free downscaled decoding with EXIF orientation, frozen cross-thread images, and a signature-validated 50-entry LRU cache.
+- Polished the Browser layout with stable toolbars, compact navigation controls, borderless file lists, cleaner Quick Preview spacing, and no row jitter during loading or metadata updates.
+- Fixed themed primary-button text contrast and prevented a re-entrant Viewer close path from throwing during shutdown.
 
 Version 1.2.0 (2026-12-03)
 - Added a polished Windows 11 Browser layout with theme-aware slim scrollbars, refined toolbars and address bar, rounded file rows, an improved Quick Preview card, richer file metadata, and a clearer status bar.

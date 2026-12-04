@@ -22,10 +22,14 @@ VibeSee is a focused Windows 11 image browser that reads the filesystem directly
 - Non-blocking, cancellable large-folder loading: directory enumeration and active-column sorting run off the UI thread, and the Browser updates in one collection swap.
 - Progressive, header-only image metadata enrichment with bounded concurrency and batched UI updates, keeping keyboard navigation and recycling-virtualized Details scrolling fluid in folders with thousands of files.
 - Debounced, cancellable Quick Preview updates with lock-free 512-pixel decoding, EXIF orientation, background-thread freezing, and a small 50-entry signature-validated LRU cache for fluid arrow-key browsing.
+- Explorer-style Browser address navigation with Back, Up, Refresh, Browse, editable path navigation, folder history, `Alt+Left`, `File -> Open folder...`, and synchronized TreeView selection.
+- `F5` folder refresh and persistent Details/Thumbnail view cycling with `Ctrl+Shift+M` or `Ctrl+Mouse Wheel`.
+- Direct Browser slideshow launch with `Pause`, selected-image launch with `Shift+F5`, and `Ctrl+L` access to Slideshow settings; Options also provides a Start Slideshow action.
 - Keyboard-first Browser and Viewer workflows with an in-app `F1` shortcut catalog.
-- System, Light, neutral Windows 11 Dark, Warm, High Contrast, Nord, Midnight, and Classic themes, with a live Theme preview in Options and safe revert when canceled.
-- Live theme selection across the Browser and Viewer, including Windows theme tracking and native Windows 11 title bars.
+- Seven fixed themes: Light, neutral Windows 11 Dark, Warm, High Contrast, Nord, Midnight, and Classic, plus a System mode that tracks Windows.
+- Live theme selection across the Browser and Viewer, instant Options preview with safe revert when canceled, and matching Windows 11 title bars.
 - Theme-aware Browser and Viewer delete confirmations with keyboard mnemonics and clean Esc or close-button cancellation.
+- Reusable themed information, warning, error, and confirmation dialogs instead of native message boxes.
 - A polished Browser with slim scrollbars, refined toolbars and address bar, rounded rows, a Quick Preview card, and improved status information.
 - Optional hidden and system file visibility across the folder tree, file list, and Viewer sequence.
 - Details and thumbnail views, type-ahead selection, parent navigation, a virtual Computer view, and direct filesystem enumeration.
@@ -58,7 +62,7 @@ VibeSee is an independent, modern WPF implementation.
 | `Enter` / double-click | Open the selected folder, supported image, or associated file |
 | `Enter` in the address bar | Navigate to the typed path |
 | `Up` / `Down`, `PageUp` / `PageDown`, `Home` / `End` | Move the file-list selection |
-| `Shift + navigation key` | Extend the current multi-selection |
+| `Shift + navigation key` | Extend the current multi-selection from the stable selection anchor |
 | Letter or digit | Type ahead to a matching item or drive |
 | `Alt + Left` | Go back to the previous folder |
 | `Alt + Up` / `Backspace` | Go to the parent folder, or from a drive root to Computer |
@@ -96,8 +100,10 @@ VibeSee is an independent, modern WPF implementation.
 | `Pause` | Start the slideshow from the current image, or pause/resume an active slideshow |
 | `Space` during slideshow | Pause or resume |
 | `Left` / `Right` during slideshow | Step backward or forward |
-| `+` / `-`, `Ctrl + mouse wheel` | Zoom in or out |
-| `*` / `/` | Fit to Window without upscaling / actual size (1:1) |
+| `+` / `=` / `Num+` and `-` / `Num-` | Zoom in or out |
+| `Ctrl + mouse wheel up` / `Ctrl + mouse wheel down` | Zoom in or out |
+| `*` / `Num*` | Fit to Window without upscaling |
+| `/` / `\` / `Num/` | Show actual size (1:1) |
 | `Ctrl + Shift + Left` / `Ctrl + Shift + Right` | Rotate the current JPEG left or right |
 | `Ctrl + C` | Copy full-resolution image pixels, including unsaved visual rotation |
 | `Ctrl + Shift + C` | Copy the current image file |
