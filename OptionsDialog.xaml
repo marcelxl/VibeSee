@@ -80,6 +80,10 @@
                             <ComboBoxItem Content="Light" Tag="Light" />
                             <ComboBoxItem Content="Dark" Tag="Dark" />
                             <ComboBoxItem Content="Warm" Tag="Warm" />
+                            <ComboBoxItem Content="High Contrast" Tag="HighContrast" />
+                            <ComboBoxItem Content="Nord" Tag="Nord" />
+                            <ComboBoxItem Content="Midnight" Tag="Midnight" />
+                            <ComboBoxItem Content="Classic" Tag="Classic" />
                         </ComboBox>
                     </StackPanel>
                 </ScrollViewer>

@@ -101,6 +101,26 @@
                               Tag="Warm"
                               IsCheckable="True"
                               Click="ThemeMenuItem_Click" />
+                    <MenuItem x:Name="HighContrastThemeMenuItem"
+                              Header="High _Contrast"
+                              Tag="HighContrast"
+                              IsCheckable="True"
+                              Click="ThemeMenuItem_Click" />
+                    <MenuItem x:Name="NordThemeMenuItem"
+                              Header="_Nord"
+                              Tag="Nord"
+                              IsCheckable="True"
+                              Click="ThemeMenuItem_Click" />
+                    <MenuItem x:Name="MidnightThemeMenuItem"
+                              Header="_Midnight"
+                              Tag="Midnight"
+                              IsCheckable="True"
+                              Click="ThemeMenuItem_Click" />
+                    <MenuItem x:Name="ClassicThemeMenuItem"
+                              Header="_Classic"
+                              Tag="Classic"
+                              IsCheckable="True"
+                              Click="ThemeMenuItem_Click" />
                 </MenuItem>
                 <MenuItem x:Name="ShowHiddenAndSystemFilesMenuItem"
                           Header="Show Hidden and System Files"

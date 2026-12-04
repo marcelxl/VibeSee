@@ -178,7 +178,10 @@ public sealed class ThemeService
             : normalizedMode;
         IsDarkTheme = resolvedMode switch
         {
-            AppThemeMode.Dark => true,
+            AppThemeMode.Dark or
+            AppThemeMode.HighContrast or
+            AppThemeMode.Nord or
+            AppThemeMode.Midnight => true,
             _ => false
         };
 
@@ -194,7 +197,15 @@ public sealed class ThemeService
                          dictionary.Source?.OriginalString.EndsWith(
                              "Themes/DarkTheme.xaml", StringComparison.OrdinalIgnoreCase) == true ||
                          dictionary.Source?.OriginalString.EndsWith(
-                             "Themes/WarmTheme.xaml", StringComparison.OrdinalIgnoreCase) == true)
+                             "Themes/WarmTheme.xaml", StringComparison.OrdinalIgnoreCase) == true ||
+                         dictionary.Source?.OriginalString.EndsWith(
+                             "Themes/HighContrastTheme.xaml", StringComparison.OrdinalIgnoreCase) == true ||
+                         dictionary.Source?.OriginalString.EndsWith(
+                             "Themes/NordTheme.xaml", StringComparison.OrdinalIgnoreCase) == true ||
+                         dictionary.Source?.OriginalString.EndsWith(
+                             "Themes/MidnightTheme.xaml", StringComparison.OrdinalIgnoreCase) == true ||
+                         dictionary.Source?.OriginalString.EndsWith(
+                             "Themes/ClassicTheme.xaml", StringComparison.OrdinalIgnoreCase) == true)
                      .ToArray())
         {
             dictionaries.Remove(existingThemeDictionary);
@@ -207,6 +218,10 @@ public sealed class ThemeService
                 {
                     AppThemeMode.Dark => "Themes/DarkTheme.xaml",
                     AppThemeMode.Warm => "Themes/WarmTheme.xaml",
+                    AppThemeMode.HighContrast => "Themes/HighContrastTheme.xaml",
+                    AppThemeMode.Nord => "Themes/NordTheme.xaml",
+                    AppThemeMode.Midnight => "Themes/MidnightTheme.xaml",
+                    AppThemeMode.Classic => "Themes/ClassicTheme.xaml",
                     _ => "Themes/LightTheme.xaml"
                 },
                 UriKind.Relative)

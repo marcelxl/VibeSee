@@ -1,0 +1,47 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="ChromeSurfaceBrush" Color="#2E3440" />
+    <SolidColorBrush x:Key="PrimarySurfaceBrush" Color="#2E3440" />
+    <SolidColorBrush x:Key="SecondarySurfaceBrush" Color="#3B4252" />
+    <SolidColorBrush x:Key="InputSurfaceBrush" Color="#3B4252" />
+    <SolidColorBrush x:Key="SubtleBorderBrush" Color="#4C566A" />
+    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#ECEFF4" />
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#D8DEE9" />
+    <SolidColorBrush x:Key="HoverBrush" Color="#434C5E" />
+    <SolidColorBrush x:Key="SelectionBackgroundBrush" Color="#88C0D0" />
+    <SolidColorBrush x:Key="SelectionForegroundBrush" Color="#2E3440" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#88C0D0" />
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#88C0D0" />
+    <SolidColorBrush x:Key="PrimaryButtonBrush" Color="#88C0D0" />
+    <SolidColorBrush x:Key="PrimaryButtonHoverBrush" Color="#8FBCBB" />
+    <SolidColorBrush x:Key="PrimaryButtonPressedBrush" Color="#6FA6B6" />
+    <SolidColorBrush x:Key="PrimaryButtonDisabledBrush" Color="#4C566A" />
+    <SolidColorBrush x:Key="PrimaryButtonForegroundBrush" Color="#2E3440" />
+    <SolidColorBrush x:Key="PrimaryButtonDisabledForegroundBrush" Color="#A8AFBC" />
+    <SolidColorBrush x:Key="SecondaryButtonBrush" Color="#3B4252" />
+    <SolidColorBrush x:Key="SecondaryButtonHoverBrush" Color="#434C5E" />
+    <SolidColorBrush x:Key="SecondaryButtonPressedBrush" Color="#4C566A" />
+    <SolidColorBrush x:Key="SecondaryButtonDisabledBrush" Color="#3B4252" />
+    <SolidColorBrush x:Key="SecondaryButtonBorderBrush" Color="#4C566A" />
+    <SolidColorBrush x:Key="SecondaryButtonTextBrush" Color="#ECEFF4" />
+    <SolidColorBrush x:Key="SecondaryButtonDisabledForegroundBrush" Color="#9AA2B0" />
+    <SolidColorBrush x:Key="DisabledSurfaceBrush" Color="#3B4252" />
+    <SolidColorBrush x:Key="DisabledTextBrush" Color="#9AA2B0" />
+    <SolidColorBrush x:Key="MenuPopupBrush" Color="#3B4252" />
+    <SolidColorBrush x:Key="TabSelectedBackgroundBrush" Color="#434C5E" />
+    <SolidColorBrush x:Key="TabSelectedForegroundBrush" Color="#ECEFF4" />
+    <SolidColorBrush x:Key="DialogHeaderBackgroundBrush" Color="#2E3440" />
+    <SolidColorBrush x:Key="DialogHeaderSubtleTextBrush" Color="#D8DEE9" />
+    <SolidColorBrush x:Key="BadgeBackgroundBrush" Color="#3B4252" />
+    <SolidColorBrush x:Key="BadgeForegroundBrush" Color="#88C0D0" />
+    <SolidColorBrush x:Key="ValidationTextBrush" Color="#BF616A" />
+    <SolidColorBrush x:Key="SuccessTextBrush" Color="#A3BE8C" />
+    <SolidColorBrush x:Key="PreviewMatteBrush" Color="#242933" />
+    <SolidColorBrush x:Key="ScrollBarThumbBrush" Color="#4C566A" />
+    <SolidColorBrush x:Key="ScrollBarThumbHoverBrush" Color="#88C0D0" />
+    <SolidColorBrush x:Key="ScrollBarTrackBrush" Color="#2E3440" />
+    <Color x:Key="ToolbarInkColor">#ECEFF4</Color>
+    <Color x:Key="ToolbarPaperColor">#2E3440</Color>
+    <SolidColorBrush x:Key="BrandHeaderBrush" Color="#2E3440" />
+    <SolidColorBrush x:Key="BrandAccentBrush" Color="#88C0D0" />
+</ResourceDictionary>

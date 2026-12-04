@@ -5,7 +5,11 @@ public enum AppThemeMode
     System,
     Light,
     Dark,
-    Warm
+    Warm,
+    HighContrast,
+    Nord,
+    Midnight,
+    Classic
 }
 
 public enum ViewerZoomMode

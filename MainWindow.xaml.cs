@@ -3998,6 +3998,10 @@ public partial class MainWindow : Window
         LightThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Light;
         DarkThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Dark;
         WarmThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Warm;
+        HighContrastThemeMenuItem.IsChecked = selectedMode == AppThemeMode.HighContrast;
+        NordThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Nord;
+        MidnightThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Midnight;
+        ClassicThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Classic;
     }
 
     private void SetStatusMessage(string message)

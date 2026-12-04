@@ -1632,6 +1632,10 @@ public partial class ViewerWindow : Window
         LightThemeMenuItem.IsEnabled = !_slideshowActive;
         DarkThemeMenuItem.IsEnabled = !_slideshowActive;
         WarmThemeMenuItem.IsEnabled = !_slideshowActive;
+        HighContrastThemeMenuItem.IsEnabled = !_slideshowActive;
+        NordThemeMenuItem.IsEnabled = !_slideshowActive;
+        MidnightThemeMenuItem.IsEnabled = !_slideshowActive;
+        ClassicThemeMenuItem.IsEnabled = !_slideshowActive;
         UpdateContextMenuCommands();
     }
 
@@ -2253,6 +2257,10 @@ public partial class ViewerWindow : Window
         LightThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Light;
         DarkThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Dark;
         WarmThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Warm;
+        HighContrastThemeMenuItem.IsChecked = selectedMode == AppThemeMode.HighContrast;
+        NordThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Nord;
+        MidnightThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Midnight;
+        ClassicThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Classic;
     }
 
     private void ApplyViewerSettings(AppSettings settings)
