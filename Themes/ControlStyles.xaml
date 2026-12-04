@@ -212,7 +212,6 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Foreground" Value="{DynamicResource DisabledTextBrush}" />
-                            <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.55" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -222,6 +221,7 @@
             <Trigger Property="Tag" Value="Active">
                 <Setter Property="Background" Value="{DynamicResource SelectionBackgroundBrush}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource SelectionForegroundBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>

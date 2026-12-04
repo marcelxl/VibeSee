@@ -1014,6 +1014,17 @@ public partial class ViewerWindow : Window
                 VisualBasicFileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
             }
 
+            Exception? descriptionException = null;
+            try
+            {
+                DescriptIonService.RemoveEntry(path);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                               ArgumentException or NotSupportedException or SecurityException)
+            {
+                descriptionException = exception;
+            }
+
             _cache.Invalidate(path);
             _prefetchCache.Invalidate(path);
             _imageProperties.Invalidate(path);
@@ -1021,6 +1032,14 @@ public partial class ViewerWindow : Window
             if (_imageDeletedCallback is not null)
             {
                 await _imageDeletedCallback(path);
+            }
+
+            if (descriptionException is not null)
+            {
+                ConfirmDialog.ShowError(
+                    this,
+                    "Description could not be removed",
+                    descriptionException.Message);
             }
 
             if (_images.Count < 2 && _slideshowActive)
@@ -1090,11 +1109,30 @@ public partial class ViewerWindow : Window
 
             var newPath = FileRenameService.Rename(
                 oldPath, dialog.NewName, isDirectory: false, _cache, _imageProperties);
+            Exception? descriptionException = null;
+            try
+            {
+                DescriptIonService.RenameEntry(oldPath, newPath);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                               ArgumentException or NotSupportedException or SecurityException)
+            {
+                descriptionException = exception;
+            }
+
             _prefetchCache.Invalidate(oldPath);
             _prefetchCache.Invalidate(newPath);
             var oldEntry = _images[_index];
             _loadGeneration++;
             _loadCancellation?.Cancel();
+            if (descriptionException is not null)
+            {
+                ConfirmDialog.ShowError(
+                    this,
+                    "Description could not be renamed",
+                    descriptionException.Message);
+            }
+
             if (!new FileSystemImageSource().IsSupportedImage(newPath))
             {
                 _images.RemoveAt(_index);

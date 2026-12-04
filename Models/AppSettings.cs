@@ -24,6 +24,7 @@ public enum ViewerZoomMode
 public enum BrowserViewMode
 {
     Details,
+    Descriptions,
     Thumbnails
 }
 

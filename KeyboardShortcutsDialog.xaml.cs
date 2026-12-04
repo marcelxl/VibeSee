@@ -53,7 +53,8 @@ public partial class KeyboardShortcutsDialog : Window
             new("Ctrl+Shift+V", "Open the selected image in the Viewer.")
         ]),
         new("Files and images", [
-            new("F2", "Rename the selected file or folder."),
+            new("F2", "Rename the selected file or folder inline in Details or Descriptions view; open the rename dialog in Thumbnails view."),
+            new("Ctrl+D", "Edit the selected item's description inline in Descriptions view."),
             new("Delete", "Move the selected items to the Recycle Bin."),
             new("Shift+Delete", "Permanently delete the selected items after confirmation."),
             new("Alt+Enter", "Open Properties for the selection."),

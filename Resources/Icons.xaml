@@ -1,0 +1,43 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <StreamGeometry x:Key="IconBack">M19 12H5 M12 5L5 12L12 19</StreamGeometry>
+    <StreamGeometry x:Key="IconUp">M12 19V5 M5 12L12 5L19 12</StreamGeometry>
+    <StreamGeometry x:Key="IconRefresh">M20 11A8 8 0 0 0 6 5.5L3 8 M3 3V8H8 M4 13A8 8 0 0 0 18 18.5L21 16 M21 21V16H16</StreamGeometry>
+    <StreamGeometry x:Key="IconPrevious">M15 18L9 12L15 6 M6 6V18</StreamGeometry>
+    <StreamGeometry x:Key="IconNext">M9 6L15 12L9 18 M18 6V18</StreamGeometry>
+    <StreamGeometry x:Key="IconZoomIn">M10.5 3.5A7 7 0 1 1 10.5 17.5A7 7 0 1 1 10.5 3.5Z M16 16L21 21 M10.5 7V14 M7 10.5H14</StreamGeometry>
+    <StreamGeometry x:Key="IconZoomOut">M10.5 3.5A7 7 0 1 1 10.5 17.5A7 7 0 1 1 10.5 3.5Z M16 16L21 21 M7 10.5H14</StreamGeometry>
+    <StreamGeometry x:Key="IconFitToWindow">M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15 M8 8H16V16H8Z</StreamGeometry>
+    <StreamGeometry x:Key="IconActualSize">M4 4H20V20H4Z M8 9V15 M12 15V9H15V15 M18 9H20</StreamGeometry>
+    <StreamGeometry x:Key="IconSlideshow">M4 3H20V17H4Z M9 6.5L16 10L9 13.5Z M8 21H16</StreamGeometry>
+    <StreamGeometry x:Key="IconRotateLeft">M3 12A9 9 0 1 0 6 5.3 M3 8L6 5L9 8</StreamGeometry>
+    <StreamGeometry x:Key="IconRotateRight">M21 12A9 9 0 1 1 18 5.3 M21 8L18 5L15 8</StreamGeometry>
+    <StreamGeometry x:Key="IconDelete">M4 7H20 M9 7V4H15V7 M6 7L7 21H17L18 7 M10 11V17 M14 11V17</StreamGeometry>
+    <StreamGeometry x:Key="IconCopyImage">M6 3H20V17H6Z M3 7V21H16 M9 13L12 9L15 13L17 11 M15.5 7.5A1.5 1.5 0 1 1 12.5 7.5A1.5 1.5 0 1 1 15.5 7.5Z</StreamGeometry>
+    <StreamGeometry x:Key="IconFullscreen">M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15</StreamGeometry>
+    <StreamGeometry x:Key="IconDetails">M4 4H8V8H4Z M12 6H21 M4 10H8V14H4Z M12 12H21 M4 16H8V20H4Z M12 18H21</StreamGeometry>
+    <StreamGeometry x:Key="IconDescriptions">M4 4H8V8H4Z M12 5H21 M12 8H18 M4 11H8V15H4Z M12 12H21 M12 15H17 M4 18H8V22H4Z M12 19H21</StreamGeometry>
+    <StreamGeometry x:Key="IconThumbnails">M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z</StreamGeometry>
+    <StreamGeometry x:Key="IconOpenFolder">M3 7V5A2 2 0 0 1 5 3H10L12 6H19A2 2 0 0 1 21 8V18A2 2 0 0 1 19 20H5A2 2 0 0 1 3 18V7Z M3 8H21</StreamGeometry>
+
+    <Style x:Key="ToolbarIconPathStyle" TargetType="{x:Type Path}">
+        <Setter Property="Width" Value="16" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="Stretch" Value="Uniform" />
+        <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
+        <Setter Property="StrokeThickness" Value="1.7" />
+        <Setter Property="StrokeStartLineCap" Value="Round" />
+        <Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+        <Setter Property="Fill" Value="Transparent" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsEnabled, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" Value="False">
+                <Setter Property="Opacity" Value="0.4" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+</ResourceDictionary>

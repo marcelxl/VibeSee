@@ -1,7 +1,7 @@
 <Window x:Class="VibeSee.ViewerWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="VibeSee Viewer 1.3.0"
+        Title="VibeSee Viewer 1.4.0"
         Width="1000"
         Height="700"
         MinWidth="400"
@@ -191,23 +191,23 @@
                 Background="{DynamicResource ChromeSurfaceBrush}">
             <StackPanel Orientation="Horizontal">
                 <Button Style="{StaticResource ToolbarButtonStyle}" ToolTip="Previous image (Backspace / Left Arrow / Page Up / mouse wheel up)" Click="Previous_Click">
-                    <Image Source="{StaticResource IconPrevious}" Style="{StaticResource ToolbarIconImageStyle}" />
+                    <Path Data="{StaticResource IconPrevious}" Style="{StaticResource ToolbarIconPathStyle}" />
                 </Button>
                 <Button Style="{StaticResource ToolbarButtonStyle}" ToolTip="Next image (Space / Right Arrow / Page Down / mouse wheel down)" Click="Next_Click">
-                    <Image Source="{StaticResource IconNext}" Style="{StaticResource ToolbarIconImageStyle}" />
+                    <Path Data="{StaticResource IconNext}" Style="{StaticResource ToolbarIconPathStyle}" />
                 </Button>
                 <Border Style="{StaticResource ToolbarSeparatorStyle}" />
                 <Button Style="{StaticResource ToolbarButtonStyle}" ToolTip="Zoom in (+ / Ctrl+mouse wheel up)" Click="ZoomIn_Click">
-                    <Image Source="{StaticResource IconZoomIn}" Style="{StaticResource ToolbarIconImageStyle}" />
+                    <Path Data="{StaticResource IconZoomIn}" Style="{StaticResource ToolbarIconPathStyle}" />
                 </Button>
                 <Button Style="{StaticResource ToolbarButtonStyle}" ToolTip="Zoom out (- / Ctrl+mouse wheel down)" Click="ZoomOut_Click">
-                    <Image Source="{StaticResource IconZoomOut}" Style="{StaticResource ToolbarIconImageStyle}" />
+                    <Path Data="{StaticResource IconZoomOut}" Style="{StaticResource ToolbarIconPathStyle}" />
                 </Button>
                 <Button Style="{StaticResource ToolbarButtonStyle}" ToolTip="Fit to window (*)" Click="Fit_Click">
-                    <Image Source="{StaticResource IconFitToWindow}" Style="{StaticResource ToolbarIconImageStyle}" />
+                    <Path Data="{StaticResource IconFitToWindow}" Style="{StaticResource ToolbarIconPathStyle}" />
                 </Button>
                 <Button Style="{StaticResource ToolbarButtonStyle}" ToolTip="Actual size (/)" Click="ActualSize_Click">
-                    <Image Source="{StaticResource IconActualSize}" Style="{StaticResource ToolbarIconImageStyle}" />
+                    <Path Data="{StaticResource IconActualSize}" Style="{StaticResource ToolbarIconPathStyle}" />
                 </Button>
                 <Border Style="{StaticResource ToolbarSeparatorStyle}" />
                 <Button x:Name="SlideshowButton"
@@ -215,25 +215,25 @@
                         ToolTip="Start Slideshow (F5 / S / Shift+F5 / Pause)"
                         Click="Slideshow_Click"
                         IsEnabled="False">
-                    <Image Source="{StaticResource IconSlideshow}" Style="{StaticResource ToolbarIconImageStyle}" />
+                    <Path Data="{StaticResource IconSlideshow}" Style="{StaticResource ToolbarIconPathStyle}" />
                 </Button>
                 <Button x:Name="CopyImageButton"
                         Style="{StaticResource ToolbarButtonStyle}"
                         ToolTip="Copy Image to Clipboard (Ctrl+C)"
                         Click="CopyImage_Click"
                         IsEnabled="False">
-                    <Image Source="{StaticResource IconCopyImage}" Style="{StaticResource ToolbarIconImageStyle}" />
+                    <Path Data="{StaticResource IconCopyImage}" Style="{StaticResource ToolbarIconPathStyle}" />
                 </Button>
                 <Border Style="{StaticResource ToolbarSeparatorStyle}" />
                 <Button x:Name="RotateLeftButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Rotate left (Ctrl+Shift+Left)" Click="RotateLeft_Click">
-                    <Image Source="{StaticResource IconRotateLeft}" Style="{StaticResource ToolbarIconImageStyle}" />
+                    <Path Data="{StaticResource IconRotateLeft}" Style="{StaticResource ToolbarIconPathStyle}" />
                 </Button>
                 <Button x:Name="RotateRightButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Rotate right (Ctrl+Shift+Right)" Click="RotateRight_Click">
-                    <Image Source="{StaticResource IconRotateRight}" Style="{StaticResource ToolbarIconImageStyle}" />
+                    <Path Data="{StaticResource IconRotateRight}" Style="{StaticResource ToolbarIconPathStyle}" />
                 </Button>
                 <Border Style="{StaticResource ToolbarSeparatorStyle}" />
                 <Button Style="{StaticResource ToolbarButtonStyle}" ToolTip="Toggle Full Screen (Enter / Ctrl+F / F11)" Click="Fullscreen_Click">
-                    <Image Source="{StaticResource IconFullscreen}" Style="{StaticResource ToolbarIconImageStyle}" />
+                    <Path Data="{StaticResource IconFullscreen}" Style="{StaticResource ToolbarIconPathStyle}" />
                 </Button>
             </StackPanel>
         </Border>
