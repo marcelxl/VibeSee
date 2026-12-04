@@ -1529,6 +1529,7 @@ public partial class ViewerWindow : Window
         SystemThemeMenuItem.IsEnabled = !_slideshowActive;
         LightThemeMenuItem.IsEnabled = !_slideshowActive;
         DarkThemeMenuItem.IsEnabled = !_slideshowActive;
+        WarmThemeMenuItem.IsEnabled = !_slideshowActive;
         UpdateContextMenuCommands();
     }
 
@@ -2144,6 +2145,7 @@ public partial class ViewerWindow : Window
         SystemThemeMenuItem.IsChecked = selectedMode == AppThemeMode.System;
         LightThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Light;
         DarkThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Dark;
+        WarmThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Warm;
     }
 
     private void ApplyViewerSettings(AppSettings settings)

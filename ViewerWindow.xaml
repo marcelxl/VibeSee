@@ -88,6 +88,11 @@
                               Tag="Dark"
                               IsCheckable="True"
                               Click="ThemeMenuItem_Click" />
+                    <MenuItem x:Name="WarmThemeMenuItem"
+                              Header="_Warm"
+                              Tag="Warm"
+                              IsCheckable="True"
+                              Click="ThemeMenuItem_Click" />
                 </MenuItem>
                 <Separator />
                 <MenuItem x:Name="FullscreenMenuItem"

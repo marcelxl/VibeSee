@@ -3,11 +3,13 @@
     <SolidColorBrush x:Key="ChromeSurfaceBrush" Color="#F5F7FA" />
     <SolidColorBrush x:Key="PrimarySurfaceBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="SecondarySurfaceBrush" Color="#F3F5F8" />
+    <SolidColorBrush x:Key="InputSurfaceBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="SubtleBorderBrush" Color="#E2E8F0" />
     <SolidColorBrush x:Key="PrimaryTextBrush" Color="#0F172A" />
     <SolidColorBrush x:Key="SecondaryTextBrush" Color="#64748B" />
     <SolidColorBrush x:Key="HoverBrush" Color="#EEF2F7" />
     <SolidColorBrush x:Key="SelectionBackgroundBrush" Color="#DBEAFE" />
+    <SolidColorBrush x:Key="SelectionForegroundBrush" Color="#0F172A" />
     <SolidColorBrush x:Key="AccentBrush" Color="#2563EB" />
     <SolidColorBrush x:Key="AccentTextBrush" Color="#1D4ED8" />
     <SolidColorBrush x:Key="PrimaryButtonBrush" Color="#0D1628" />
@@ -26,6 +28,15 @@
     <SolidColorBrush x:Key="DisabledSurfaceBrush" Color="#EDF0F4" />
     <SolidColorBrush x:Key="DisabledTextBrush" Color="#94A3B8" />
     <SolidColorBrush x:Key="MenuPopupBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="TabSelectedBackgroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="TabSelectedForegroundBrush" Color="#0F172A" />
+    <LinearGradientBrush x:Key="DialogHeaderBackgroundBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#0D1628" Offset="0" />
+        <GradientStop Color="#162642" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="DialogHeaderSubtleTextBrush" Color="#CBD5E1" />
+    <SolidColorBrush x:Key="BadgeBackgroundBrush" Color="#1E3A5F" />
+    <SolidColorBrush x:Key="BadgeForegroundBrush" Color="#38BDF8" />
     <SolidColorBrush x:Key="ValidationTextBrush" Color="#B91C1C" />
     <SolidColorBrush x:Key="SuccessTextBrush" Color="#166534" />
     <SolidColorBrush x:Key="PreviewMatteBrush" Color="#E8ECF2" />

@@ -30,7 +30,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <Border Grid.Row="0" Padding="20,14" Background="{DynamicResource BrandHeaderBrush}">
+        <Border Grid.Row="0" Padding="20,14" Background="{DynamicResource DialogHeaderBackgroundBrush}">
             <StackPanel>
                 <TextBlock x:Name="DialogTitleText"
                            Foreground="#FFFFFF"
@@ -38,7 +38,7 @@
                            FontWeight="SemiBold" />
                 <TextBlock x:Name="ContextText"
                            Margin="0,4,0,0"
-                           Foreground="#CBD5E1"
+                           Foreground="{DynamicResource DialogHeaderSubtleTextBrush}"
                            FontSize="12"
                            TextTrimming="CharacterEllipsis" />
             </StackPanel>

@@ -23,7 +23,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Padding="20,14" Background="{DynamicResource BrandHeaderBrush}">
+        <Border Grid.Row="0" Padding="20,14" Background="{DynamicResource DialogHeaderBackgroundBrush}">
             <TextBlock Text="Save Rotation"
                        Foreground="#FFFFFF"
                        FontSize="17"

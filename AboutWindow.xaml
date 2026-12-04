@@ -35,7 +35,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Padding="24,20" Background="{DynamicResource BrandHeaderBrush}">
+        <Border Grid.Row="0" Padding="24,20" Background="{DynamicResource DialogHeaderBackgroundBrush}">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="72" />
@@ -67,18 +67,18 @@
                                    VerticalAlignment="Center" />
                         <Border Margin="12,0,0,0"
                                 Padding="8,4"
-                                Background="#1E3A5F"
+                                Background="{DynamicResource BadgeBackgroundBrush}"
                                 CornerRadius="4"
                                 VerticalAlignment="Center">
                             <TextBlock x:Name="VersionBadge"
-                                       Foreground="#38BDF8"
+                                       Foreground="{DynamicResource BadgeForegroundBrush}"
                                        FontSize="10.5"
                                        FontWeight="SemiBold" />
                         </Border>
                     </StackPanel>
                     <TextBlock Margin="0,5,0,0"
                                Text="Fast, lightweight 64-bit image viewer for Windows 11."
-                               Foreground="#CBD5E1"
+                               Foreground="{DynamicResource DialogHeaderSubtleTextBrush}"
                                FontSize="12"
                                TextWrapping="Wrap" />
                 </StackPanel>

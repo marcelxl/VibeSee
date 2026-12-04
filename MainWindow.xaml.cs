@@ -3589,6 +3589,7 @@ public partial class MainWindow : Window
         SystemThemeMenuItem.IsChecked = selectedMode == AppThemeMode.System;
         LightThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Light;
         DarkThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Dark;
+        WarmThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Warm;
     }
 
     private void SetStatusMessage(string message)

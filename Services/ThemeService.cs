@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.IO;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using VibeSee.Models;
@@ -12,6 +13,8 @@ public sealed class ThemeService
 {
     private const int DwmwaUseImmersiveDarkMode = 20;
     private const int DwmwaUseImmersiveDarkModeLegacy = 19;
+    private const int DwmwaCaptionColor = 35;
+    private const int DwmwaTextColor = 36;
     private static readonly Lazy<ThemeService> LazyInstance = new(() => new());
     private readonly AppSettingsService _settingsService = AppSettingsService.Instance;
     private readonly HashSet<Window> _registeredWindows = [];
@@ -84,10 +87,6 @@ public sealed class ThemeService
     public void SetTheme(AppThemeMode mode)
     {
         ApplyTheme(mode);
-        foreach (var window in Application.Current.Windows.OfType<Window>().ToArray())
-        {
-            ApplyWindowTitleBarTheme(window);
-        }
     }
 
     public static void ApplyWindowTitleBarTheme(Window window)
@@ -100,6 +99,23 @@ public sealed class ThemeService
         }
 
         var useDarkMode = Instance.IsDarkTheme ? 1 : 0;
+        ApplyImmersiveDarkMode(handle, useDarkMode);
+
+        var captionBrush = Application.Current.TryFindResource("ChromeSurfaceBrush") as SolidColorBrush;
+        var textBrush = Application.Current.TryFindResource("PrimaryTextBrush") as SolidColorBrush;
+        if (captionBrush is null || textBrush is null)
+        {
+            return;
+        }
+
+        var captionColor = ToColorRef(captionBrush.Color);
+        var textColor = ToColorRef(textBrush.Color);
+        ApplyCaptionColor(handle, DwmwaCaptionColor, captionColor);
+        ApplyCaptionColor(handle, DwmwaTextColor, textColor);
+    }
+
+    private static void ApplyImmersiveDarkMode(IntPtr handle, int useDarkMode)
+    {
         try
         {
             if (DwmSetWindowAttribute(
@@ -121,6 +137,21 @@ public sealed class ThemeService
         }
     }
 
+    private static void ApplyCaptionColor(IntPtr handle, int attribute, uint color)
+    {
+        try
+        {
+            DwmSetWindowAttribute(handle, attribute, ref color, Marshal.SizeOf<uint>());
+        }
+        catch (Exception exception) when (exception is DllNotFoundException or
+                                         EntryPointNotFoundException)
+        {
+        }
+    }
+
+    private static uint ToColorRef(Color color) =>
+        (uint)(color.R | (color.G << 8) | (color.B << 16));
+
     public static bool IsWindowsDarkTheme()
     {
         try
@@ -139,13 +170,15 @@ public sealed class ThemeService
         }
     }
 
-    private void ApplyTheme(AppThemeMode mode)
+    public void ApplyTheme(AppThemeMode mode)
     {
         var normalizedMode = Enum.IsDefined(mode) ? mode : AppThemeMode.System;
-        IsDarkTheme = normalizedMode switch
+        var resolvedMode = normalizedMode == AppThemeMode.System
+            ? IsWindowsDarkTheme() ? AppThemeMode.Dark : AppThemeMode.Light
+            : normalizedMode;
+        IsDarkTheme = resolvedMode switch
         {
             AppThemeMode.Dark => true,
-            AppThemeMode.System => IsWindowsDarkTheme(),
             _ => false
         };
 
@@ -159,7 +192,9 @@ public sealed class ThemeService
                          dictionary.Source?.OriginalString.EndsWith(
                              "Themes/LightTheme.xaml", StringComparison.OrdinalIgnoreCase) == true ||
                          dictionary.Source?.OriginalString.EndsWith(
-                             "Themes/DarkTheme.xaml", StringComparison.OrdinalIgnoreCase) == true)
+                             "Themes/DarkTheme.xaml", StringComparison.OrdinalIgnoreCase) == true ||
+                         dictionary.Source?.OriginalString.EndsWith(
+                             "Themes/WarmTheme.xaml", StringComparison.OrdinalIgnoreCase) == true)
                      .ToArray())
         {
             dictionaries.Remove(existingThemeDictionary);
@@ -168,7 +203,12 @@ public sealed class ThemeService
         _activeThemeDictionary = new ResourceDictionary
         {
             Source = new Uri(
-                IsDarkTheme ? "Themes/DarkTheme.xaml" : "Themes/LightTheme.xaml",
+                resolvedMode switch
+                {
+                    AppThemeMode.Dark => "Themes/DarkTheme.xaml",
+                    AppThemeMode.Warm => "Themes/WarmTheme.xaml",
+                    _ => "Themes/LightTheme.xaml"
+                },
                 UriKind.Relative)
         };
 
@@ -186,6 +226,11 @@ public sealed class ThemeService
         else
         {
             dictionaries.Add(_activeThemeDictionary);
+        }
+
+        foreach (var window in Application.Current.Windows.OfType<Window>().ToArray())
+        {
+            ApplyWindowTitleBarTheme(window);
         }
     }
 
@@ -252,5 +297,12 @@ public sealed class ThemeService
         IntPtr hwnd,
         int attribute,
         ref int value,
+        int valueSize);
+
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    private static extern int DwmSetWindowAttribute(
+        IntPtr hwnd,
+        int attribute,
+        ref uint value,
         int valueSize);
 }

@@ -12,12 +12,14 @@ namespace VibeSee;
 public partial class OptionsDialog : Window
 {
     private AppSettings _draft;
+    private readonly AppThemeMode _initialThemeMode;
     private bool _isInitialized;
 
     public OptionsDialog(OptionsTab initialTab = OptionsTab.General)
     {
         InitializeComponent();
         ThemeService.Instance.RegisterWindow(this);
+        _initialThemeMode = AppSettingsService.Instance.Current.ThemeMode;
         _draft = AppSettingsService.Instance.Current.Clone();
         PopulateControls();
         OptionsTabs.SelectedItem = initialTab switch
@@ -28,6 +30,7 @@ public partial class OptionsDialog : Window
         };
         _isInitialized = true;
         ValidateInputs();
+        Closing += OptionsDialog_Closing;
         Loaded += (_, _) => ((TabItem)OptionsTabs.SelectedItem).Focus();
     }
 
@@ -98,6 +101,7 @@ public partial class OptionsDialog : Window
             Enum.TryParse<AppThemeMode>(tag, out var mode))
         {
             _draft.ThemeMode = mode;
+            ThemeService.Instance.ApplyTheme(mode);
         }
     }
 
@@ -152,6 +156,7 @@ public partial class OptionsDialog : Window
         PopulateControls();
         _isInitialized = true;
         ValidateInputs();
+        ThemeService.Instance.ApplyTheme(_draft.ThemeMode);
     }
 
     private void OkButton_Click(object sender, RoutedEventArgs e)
@@ -185,6 +190,14 @@ public partial class OptionsDialog : Window
         if (_isInitialized && OptionsTabs.SelectedItem is TabItem tab)
         {
             Dispatcher.BeginInvoke(() => tab.Focus());
+        }
+    }
+
+    private void OptionsDialog_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (DialogResult != true)
+        {
+            ThemeService.Instance.ApplyTheme(_initialThemeMode);
         }
     }
 

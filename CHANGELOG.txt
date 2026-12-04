@@ -1,6 +1,8 @@
 VibeSee - Changelog
 
 Version 1.3.0 (in development)
+- Overhauled the Dark theme with a neutral Windows 11 palette and added a soft Warm theme with an alabaster and warm stone palette.
+- Added instant live Theme preview in Options, with safe automatic reversion on Cancel, Esc, or the dialog close button.
 - Added asynchronous, direction-aware neighbor image pre-fetching for the Viewer with a bounded in-memory cache, in-flight decode deduplication, stale-file validation, cancellation, and immediate invalidation after Viewer file changes.
 - Added the Options -> Viewer toggle "Pre-fetch adjacent images for faster browsing" to enable or disable neighbor image pre-fetching for the current system.
 

@@ -17,7 +17,9 @@
         Icon="pack://application:,,,/Assets/VibeSee.ico"
         Background="{DynamicResource PrimarySurfaceBrush}">
     <Window.Resources>
-        <Style x:Key="ShortcutTabStyle" TargetType="{x:Type TabItem}">
+        <Style x:Key="ShortcutTabStyle"
+               TargetType="{x:Type TabItem}"
+               BasedOn="{StaticResource {x:Type TabItem}}">
             <Setter Property="Padding" Value="16,9" />
             <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -75,7 +77,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Padding="20,14" Background="{DynamicResource BrandHeaderBrush}">
+        <Border Grid.Row="0" Padding="20,14" Background="{DynamicResource DialogHeaderBackgroundBrush}">
             <StackPanel>
                 <TextBlock Text="Keyboard Shortcuts"
                            Foreground="#FFFFFF"
@@ -83,7 +85,7 @@
                            FontWeight="SemiBold" />
                 <TextBlock Margin="0,4,0,0"
                            Text="Implemented shortcuts audited from the current VibeSee controls and handlers."
-                           Foreground="#CBD5E1"
+                           Foreground="{DynamicResource DialogHeaderSubtleTextBrush}"
                            FontSize="12"
                            TextWrapping="Wrap" />
             </StackPanel>

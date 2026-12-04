@@ -20,7 +20,8 @@ VibeSee is a focused Windows 11 image browser that reads the filesystem directly
 - Asynchronous, direction-aware Viewer neighbor image pre-fetching backed by a bounded in-memory cache, with in-flight decode deduplication, stale-file validation, cancellation, and immediate invalidation after file changes.
 - An Options -> Viewer toggle for enabling or disabling adjacent-image pre-fetching on systems with different performance or memory needs.
 - Keyboard-first Browser and Viewer workflows with an in-app `F1` shortcut catalog.
-- System, Light, and Dark themes, including live Windows theme tracking and native Windows 11 dark title bars.
+- System, Light, neutral Windows 11 Dark, and Warm themes, with a live Theme preview in Options and safe revert when canceled.
+- Four-way live theme selection across the Browser and Viewer, including Windows theme tracking and native Windows 11 title bars.
 - A polished Browser with slim scrollbars, refined toolbars and address bar, rounded rows, a Quick Preview card, and improved status information.
 - Optional hidden and system file visibility across the folder tree, file list, and Viewer sequence.
 - Details and thumbnail views, type-ahead selection, parent navigation, a virtual Computer view, and direct filesystem enumeration.
@@ -31,7 +32,7 @@ VibeSee is a focused Windows 11 image browser that reads the filesystem directly
 - Canvas-based Viewer zoom and pan, no-upscale Fit to Window, 1:1 viewing, visual and lossless JPEG orientation, and support for saving pending JPEG rotation.
 - Fullscreen slideshow with configurable interval, loop, shuffle, pause/resume, cursor hiding, and keyboard navigation.
 - Clipboard support for files and full-resolution pixels, including the visual rotation currently shown in the Viewer.
-- Persistent Options for theme, window bounds, last-folder startup, Viewer background and zoom defaults, hidden files, and an external editor.
+- Persistent Options for Theme, window bounds, last-folder startup, Viewer background and zoom defaults, hidden files, and an external editor.
 - JPEG, PNG, BMP, GIF, TIFF, WebP, and ICO display support.
 
 See [CHANGELOG.txt](CHANGELOG.txt) for the full release history.

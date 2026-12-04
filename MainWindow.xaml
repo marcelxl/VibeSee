@@ -90,6 +90,11 @@
                               Tag="Dark"
                               IsCheckable="True"
                               Click="ThemeMenuItem_Click" />
+                    <MenuItem x:Name="WarmThemeMenuItem"
+                              Header="_Warm"
+                              Tag="Warm"
+                              IsCheckable="True"
+                              Click="ThemeMenuItem_Click" />
                 </MenuItem>
                 <MenuItem x:Name="ShowHiddenAndSystemFilesMenuItem"
                           Header="Show Hidden and System Files"
@@ -382,6 +387,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Quick Preview"
+                                           Foreground="{DynamicResource PrimaryTextBrush}"
                                            FontSize="12"
                                            FontWeight="SemiBold" />
                                 <TextBlock x:Name="QuickPreviewCaption"

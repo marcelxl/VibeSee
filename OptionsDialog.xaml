@@ -23,7 +23,7 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <Border Grid.Row="0" Padding="20,14" Background="{DynamicResource BrandHeaderBrush}">
+        <Border Grid.Row="0" Padding="20,14" Background="{DynamicResource DialogHeaderBackgroundBrush}">
             <StackPanel>
                 <TextBlock Text="Options"
                            Foreground="#FFFFFF"
@@ -31,7 +31,7 @@
                            FontWeight="SemiBold" />
                 <TextBlock Margin="0,4,0,0"
                            Text="Configure VibeSee browsing, viewing, and shell integration."
-                           Foreground="#CBD5E1"
+                           Foreground="{DynamicResource DialogHeaderSubtleTextBrush}"
                            FontSize="12" />
             </StackPanel>
         </Border>
@@ -65,12 +65,12 @@
                                   Checked="OptionChanged"
                                   Unchecked="OptionChanged"
                                   Margin="0,0,0,18" />
-                        <TextBlock Text="Appearance"
+                        <TextBlock Text="Theme"
                                    FontSize="14"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource PrimaryTextBrush}"
                                    Margin="0,0,0,8" />
-                        <TextBlock Text="Theme"
+                        <TextBlock Text="Select theme"
                                    Margin="0,0,0,6" />
                         <ComboBox x:Name="ThemeModeComboBox"
                                   Width="230"
@@ -79,6 +79,7 @@
                             <ComboBoxItem Content="System (Match Windows)" Tag="System" />
                             <ComboBoxItem Content="Light" Tag="Light" />
                             <ComboBoxItem Content="Dark" Tag="Dark" />
+                            <ComboBoxItem Content="Warm" Tag="Warm" />
                         </ComboBox>
                     </StackPanel>
                 </ScrollViewer>
