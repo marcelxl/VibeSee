@@ -229,3 +229,5 @@
 - Be concise. Skip step-by-step narration between tool calls.
 - Do not repeat unchanged code or restate the prompt.
 - End with max 3 bullet points: what changed, files touched, and `dotnet build` result.
+- Be terse. Do not narrate steps or explain obvious changes.
+- Report only: modified files (bullet list), build/test result, and any errors.

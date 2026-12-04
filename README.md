@@ -18,13 +18,15 @@ VibeSee is a focused Windows 11 image browser that reads the filesystem directly
 ## Highlights in v1.4.0
 
 - Replaced legacy Browser and Viewer toolbar artwork with crisp, theme-aware vector icons.
+- Modernized the Windows installer wizard with custom VibeSee artwork and an optional desktop shortcut.
 - Asynchronous, direction-aware Viewer neighbor image pre-fetching backed by a bounded in-memory cache, with in-flight decode deduplication, stale-file validation, cancellation, and immediate invalidation after file changes.
 - An Options -> Viewer toggle for enabling or disabling adjacent-image pre-fetching on systems with different performance or memory needs.
 - Non-blocking, cancellable large-folder loading: directory enumeration and active-column sorting run off the UI thread, and the Browser updates in one collection swap.
 - Progressive, header-only image metadata enrichment with bounded concurrency and batched UI updates, keeping keyboard navigation and recycling-virtualized Details scrolling fluid in folders with thousands of files.
 - Debounced, cancellable Quick Preview updates with lock-free 512-pixel decoding, EXIF orientation, background-thread freezing, and a small 50-entry signature-validated LRU cache for fluid arrow-key browsing.
 - Explorer-style Browser address navigation with Back, Up, Refresh, Browse, editable path navigation, folder history, `Alt+Left`, `File -> Open folder...`, and synchronized TreeView selection.
-- `F5` folder refresh and persistent Details/Thumbnail view cycling with `Ctrl+Shift+M` or `Ctrl+Mouse Wheel`.
+- `F5` folder refresh and persistent Details, Descriptions, and Thumbnail view cycling with `Ctrl+Shift+M` or `Ctrl+Mouse Wheel`.
+- 4DOS/ACDSee-compatible `descript.ion` descriptions, a persistent Descriptions view, status and tooltip display, and keyboard-friendly inline editing.
 - Direct Browser slideshow launch with `Pause`, selected-image launch with `Shift+F5`, and `Ctrl+L` access to Slideshow settings; Options also provides a Start Slideshow action.
 - Keyboard-first Browser and Viewer workflows with an in-app `F1` shortcut catalog.
 - Seven fixed themes: Light, neutral Windows 11 Dark, Warm, High Contrast, Nord, Midnight, and Classic, plus a System mode that tracks Windows.
@@ -33,7 +35,7 @@ VibeSee is a focused Windows 11 image browser that reads the filesystem directly
 - Reusable themed information, warning, error, and confirmation dialogs instead of native message boxes.
 - A polished Browser with slim scrollbars, refined toolbars and address bar, rounded rows, a Quick Preview card, and improved status information.
 - Optional hidden and system file visibility across the folder tree, file list, and Viewer sequence.
-- Details and thumbnail views, type-ahead selection, parent navigation, a virtual Computer view, and direct filesystem enumeration.
+- Details, Descriptions, and thumbnail views, type-ahead selection, parent navigation, a virtual Computer view, and direct filesystem enumeration.
 - Copy to Folder and Move to Folder with recent destinations, conflict handling, and multi-selection support.
 - Properties with General, EXIF & Metadata, and Timestamps tabs; batch timestamp updates support specific dates, relative shifts, and EXIF Date Taken.
 - Tools and shell actions for File Explorer, an external editor, the default application, Windows Properties, and wallpaper control.
@@ -80,7 +82,9 @@ VibeSee is an independent, modern WPF implementation.
 | `Ctrl + L` | Open Options on the Slideshow tab |
 | `Ctrl + E` | Open the single selected image in the configured external editor |
 | `Ctrl + Shift + E` | Show the single selected item in File Explorer |
-| `F2` / `Delete` / `Shift + Delete` | Rename, move to the Recycle Bin, or confirm permanent deletion |
+| `F2` / slow second click on a Name cell | Rename inline in Details or Descriptions view; `F2` opens the rename dialog in Thumbnails view |
+| `Ctrl + D` in Descriptions view | Edit the selected item's `descript.ion` description inline |
+| `Delete` / `Shift + Delete` | Move to the Recycle Bin or confirm permanent deletion |
 | `Alt + Enter` / `Ctrl + T` | Open Properties on General or Timestamps |
 | `Ctrl + Shift + Left` / `Ctrl + Shift + Right` | Rotate the selected JPEG left or right |
 | `F5` | Refresh the current folder and preserve the selected item when it still exists; ignored while a text box has focus |

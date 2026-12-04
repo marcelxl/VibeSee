@@ -18,6 +18,7 @@
     <StreamGeometry x:Key="IconCopyImage">M6 3H20V17H6Z M3 7V21H16 M9 13L12 9L15 13L17 11 M15.5 7.5A1.5 1.5 0 1 1 12.5 7.5A1.5 1.5 0 1 1 15.5 7.5Z</StreamGeometry>
     <StreamGeometry x:Key="IconFullscreen">M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15</StreamGeometry>
     <StreamGeometry x:Key="IconDetails">M4 4H8V8H4Z M12 6H21 M4 10H8V14H4Z M12 12H21 M4 16H8V20H4Z M12 18H21</StreamGeometry>
+    <StreamGeometry x:Key="IconDescriptions">M4 4H8V8H4Z M12 5H21 M12 8H18 M4 11H8V15H4Z M12 12H21 M12 15H17 M4 18H8V22H4Z M12 19H21</StreamGeometry>
     <StreamGeometry x:Key="IconThumbnails">M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z</StreamGeometry>
     <StreamGeometry x:Key="IconOpenFolder">M3 7V5A2 2 0 0 1 5 3H10L12 6H19A2 2 0 0 1 21 8V18A2 2 0 0 1 19 20H5A2 2 0 0 1 3 18V7Z M3 8H21</StreamGeometry>
 

@@ -18,6 +18,12 @@ public enum BrowserEntryKind
 
 public sealed class BrowserEntry : INotifyPropertyChanged
 {
+    private string _description;
+    private string _descriptionEditText = string.Empty;
+    private string _nameEditText = string.Empty;
+    private bool _isEditingDescription;
+    private bool _isEditingName;
+
     private BrowserEntry(
         BrowserEntryKind kind,
         string fullPath,
@@ -28,7 +34,8 @@ public sealed class BrowserEntry : INotifyPropertyChanged
         ImageEntry? image,
         string? lengthDisplay,
         ImageSource? icon,
-        bool isDriveReady = true)
+        bool isDriveReady = true,
+        string description = "")
     {
         Kind = kind;
         FullPath = fullPath;
@@ -41,6 +48,7 @@ public sealed class BrowserEntry : INotifyPropertyChanged
         Image = image;
         Icon = icon;
         IsDriveReady = isDriveReady;
+        _description = description;
         if (image is not null)
         {
             image.PropertyChanged += Image_PropertyChanged;
@@ -67,6 +75,80 @@ public sealed class BrowserEntry : INotifyPropertyChanged
     public bool IsParentDirectory => Kind == BrowserEntryKind.ParentDirectory;
     public bool IsDirectory => Kind is BrowserEntryKind.ParentDirectory or BrowserEntryKind.Directory;
     public bool IsDrive => Kind == BrowserEntryKind.Drive;
+    public string Description
+    {
+        get => _description;
+        set
+        {
+            if (_description == value)
+            {
+                return;
+            }
+
+            _description = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string DescriptionEditText
+    {
+        get => _descriptionEditText;
+        set
+        {
+            if (_descriptionEditText == value)
+            {
+                return;
+            }
+
+            _descriptionEditText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string NameEditText
+    {
+        get => _nameEditText;
+        set
+        {
+            if (_nameEditText == value)
+            {
+                return;
+            }
+
+            _nameEditText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool IsEditingDescription
+    {
+        get => _isEditingDescription;
+        set
+        {
+            if (_isEditingDescription == value)
+            {
+                return;
+            }
+
+            _isEditingDescription = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool IsEditingName
+    {
+        get => _isEditingName;
+        set
+        {
+            if (_isEditingName == value)
+            {
+                return;
+            }
+
+            _isEditingName = value;
+            OnPropertyChanged();
+        }
+    }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -74,20 +156,30 @@ public sealed class BrowserEntry : INotifyPropertyChanged
         new(BrowserEntryKind.ParentDirectory, path, "..", "Folder", null, null, null,
             null, ShellIconService.GetParentDirectoryIcon());
 
-    public static BrowserEntry Directory(string path, DateTime lastWriteTimeUtc) =>
+    public static BrowserEntry Directory(
+        string path,
+        DateTime lastWriteTimeUtc,
+        string description = "") =>
         new(BrowserEntryKind.Directory, Path.GetFullPath(path),
             Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)),
-            "Folder", null, lastWriteTimeUtc, null, null, ShellIconService.GetFolderIcon());
+            "Folder", null, lastWriteTimeUtc, null, null, ShellIconService.GetFolderIcon(),
+            description: description);
 
-    public static BrowserEntry ImageFile(ImageEntry image) =>
+    public static BrowserEntry ImageFile(ImageEntry image, string description = "") =>
         new(BrowserEntryKind.Image, image.FullPath, image.Name, image.Extension,
             image.Length, image.LastWriteTimeUtc, image, null,
-            ShellIconService.GetFileIcon(Path.GetExtension(image.FullPath)));
+            ShellIconService.GetFileIcon(Path.GetExtension(image.FullPath)),
+            description: description);
 
-    public static BrowserEntry File(string path, long length, DateTime lastWriteTimeUtc) =>
+    public static BrowserEntry File(
+        string path,
+        long length,
+        DateTime lastWriteTimeUtc,
+        string description = "") =>
         new(BrowserEntryKind.File, Path.GetFullPath(path), Path.GetFileName(path),
             Path.GetExtension(path).ToUpperInvariant(), length, lastWriteTimeUtc, null, null,
-            ShellIconService.GetFileIcon(Path.GetExtension(path)));
+            ShellIconService.GetFileIcon(Path.GetExtension(path)),
+            description: description);
 
     public static BrowserEntry Drive(
         string path,

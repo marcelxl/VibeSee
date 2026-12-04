@@ -102,6 +102,8 @@ try {
         }
 
         Copy-Item -LiteralPath $installerScript -Destination (Join-Path $stagedInstallerDirectory 'VibeSee.iss')
+        Copy-Item -LiteralPath (Join-Path $repositoryRoot 'installer\wizard-sidebar.bmp') -Destination $stagedInstallerDirectory
+        Copy-Item -LiteralPath (Join-Path $repositoryRoot 'installer\wizard-small.bmp') -Destination $stagedInstallerDirectory
         Copy-Item -LiteralPath $applicationIcon -Destination (Join-Path $stagedAssetsDirectory 'VibeSee.ico')
 
         $installerPath = Join-Path $installerOutputDirectory "VibeSee-Setup-$version.exe"

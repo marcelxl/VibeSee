@@ -2,6 +2,8 @@ VibeSee - Changelog
 
 Version 1.4.0 (in development)
 - Replaced legacy Browser and Viewer toolbar artwork with crisp, theme-aware vector icons that share foreground, hover, active, and disabled states across all themes.
+- Modernized the Windows installer wizard with custom VibeSee artwork and an optional desktop shortcut.
+- Added 4DOS/ACDSee descript.ion descriptions with a persistent Descriptions file-list view, description status and tooltips, Ctrl+D and inline filename editing, and description cleanup during rename and delete.
 
 Version 1.3.0 (2026-12-04)
 - Added an Explorer-style Browser address bar with Back, Up, Refresh, Browse, typed-path navigation, folder-history navigation with Alt+Left, File -> Open folder..., and automatic folder-tree synchronization.

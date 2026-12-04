@@ -71,13 +71,29 @@ public sealed class FileSystemImageSource
             _ = ShellIconService.GetFolderIcon();
             var entries = new List<BrowserEntry>();
             var errors = new List<string>();
+            IReadOnlyDictionary<string, string> descriptions =
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                descriptions = DescriptIonService.LoadDescriptions(path);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                               System.Security.SecurityException or ArgumentException or
+                                               NotSupportedException)
+            {
+                errors.Add($"{DescriptionFileName(path)}: {exception.Message}");
+            }
+
             foreach (var directory in Directory.EnumerateDirectories(
                          path, "*", CreateEnumerationOptions(showHiddenAndSystemFiles, skipReparsePoints: true)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
-                    entries.Add(BrowserEntry.Directory(directory, Directory.GetLastWriteTimeUtc(directory)));
+                    entries.Add(BrowserEntry.Directory(
+                        directory,
+                        Directory.GetLastWriteTimeUtc(directory),
+                        GetDescription(descriptions, directory)));
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                                    System.Security.SecurityException or Win32Exception)
@@ -102,11 +118,17 @@ public sealed class FileSystemImageSource
                     if (SupportedExtensions.Contains(info.Extension))
                     {
                         var image = new ImageEntry(info.FullName, info.Length, info.LastWriteTimeUtc);
-                        entries.Add(BrowserEntry.ImageFile(image));
+                        entries.Add(BrowserEntry.ImageFile(
+                            image,
+                            GetDescription(descriptions, info.FullName)));
                     }
                     else
                     {
-                        entries.Add(BrowserEntry.File(info.FullName, info.Length, info.LastWriteTimeUtc));
+                        entries.Add(BrowserEntry.File(
+                            info.FullName,
+                            info.Length,
+                            info.LastWriteTimeUtc,
+                            GetDescription(descriptions, info.FullName)));
                     }
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
@@ -186,6 +208,21 @@ public sealed class FileSystemImageSource
         }, cancellationToken);
 
     public bool IsSupportedImage(string path) => SupportedExtensions.Contains(Path.GetExtension(path));
+
+    private static string GetDescription(
+        IReadOnlyDictionary<string, string> descriptions,
+        string path)
+    {
+        var name = Path.GetFileName(path.TrimEnd(
+            Path.DirectorySeparatorChar,
+            Path.AltDirectorySeparatorChar));
+        return descriptions.TryGetValue(name, out var description)
+            ? description
+            : string.Empty;
+    }
+
+    private static string DescriptionFileName(string folderPath) =>
+        Path.Combine(folderPath, "descript.ion");
 
     private static EnumerationOptions CreateEnumerationOptions(
         bool showHiddenAndSystemFiles,

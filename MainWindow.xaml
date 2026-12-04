@@ -72,6 +72,11 @@
                           ToolTip="Rename the selected file or folder (F2)"
                           Click="Rename_Click"
                           IsEnabled="False" />
+                <MenuItem x:Name="EditDescriptionMenuItem"
+                          Header="Edit _Description..."
+                          InputGestureText="Ctrl+D"
+                          Click="EditDescription_Click"
+                          IsEnabled="False" />
                 <MenuItem x:Name="DeleteMenuItem" Header="_Delete" InputGestureText="Delete" Click="Delete_Click" IsEnabled="False" />
                 <MenuItem x:Name="DeletePermanentlyMenuItem"
                           Header="Delete _Permanently"
@@ -113,8 +118,18 @@
                           InputGestureText="F5"
                           Click="Refresh_Click" />
                 <Separator />
-                <MenuItem Header="_Details" Click="DetailsView_Click" />
-                <MenuItem Header="_Thumbnails" Click="ThumbnailsView_Click" />
+                <MenuItem x:Name="DetailsViewMenuItem"
+                          Header="_Details"
+                          IsCheckable="True"
+                          Click="DetailsView_Click" />
+                <MenuItem x:Name="DescriptionsViewMenuItem"
+                          Header="D_escriptions"
+                          IsCheckable="True"
+                          Click="DescriptionsView_Click" />
+                <MenuItem x:Name="ThumbnailsViewMenuItem"
+                          Header="_Thumbnails"
+                          IsCheckable="True"
+                          Click="ThumbnailsView_Click" />
                 <MenuItem Header="_Theme">
                     <MenuItem x:Name="SystemThemeMenuItem"
                               Header="_System (Match Windows)"
@@ -366,6 +381,9 @@
                     <Button x:Name="DetailsViewButton" Style="{StaticResource ToolbarButtonStyle}" Tag="Active" ToolTip="Details view (cycle view mode: Ctrl+Shift+M or Ctrl+Scroll)" Click="DetailsView_Click">
                         <Path Data="{StaticResource IconDetails}" Style="{StaticResource ToolbarIconPathStyle}" />
                     </Button>
+                    <Button x:Name="DescriptionsViewButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Descriptions view (cycle view mode: Ctrl+Shift+M or Ctrl+Scroll)" Click="DescriptionsView_Click">
+                        <Path Data="{StaticResource IconDescriptions}" Style="{StaticResource ToolbarIconPathStyle}" />
+                    </Button>
                     <Button x:Name="ThumbnailViewButton" Style="{StaticResource ToolbarButtonStyle}" ToolTip="Thumbnail view (cycle view mode: Ctrl+Shift+M or Ctrl+Scroll)" Click="ThumbnailsView_Click">
                         <Path Data="{StaticResource IconThumbnails}" Style="{StaticResource ToolbarIconPathStyle}" />
                     </Button>
@@ -492,8 +510,20 @@
                           VirtualizingPanel.IsVirtualizing="True"
                           VirtualizingPanel.VirtualizationMode="Recycling"
                           ContextMenuOpening="FileList_ContextMenuOpening">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="{x:Type ListViewItem}"
+                               BasedOn="{StaticResource {x:Type ListViewItem}}">
+                            <Setter Property="ToolTip" Value="{Binding Description}" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
                     <ListView.ContextMenu>
                         <ContextMenu>
+                            <MenuItem x:Name="EditDescriptionContextMenuItem"
+                                      Header="Edit _Description..."
+                                      InputGestureText="Ctrl+D"
+                                      Click="EditDescription_Click"
+                                      IsEnabled="False" />
+                            <Separator />
                             <MenuItem x:Name="CopyImageContextMenuItem"
                                       Header="Copy Image"
                                       InputGestureText="Ctrl+Shift+C"
@@ -553,7 +583,7 @@
                         </ContextMenu>
                     </ListView.ContextMenu>
                     <ListView.View>
-                        <GridView>
+                        <GridView x:Name="DetailsGridView">
                             <GridViewColumn Width="280">
                                 <GridViewColumn.Header>
                                     <GridViewColumnHeader x:Name="NameColumnHeader"
@@ -563,13 +593,46 @@
                                 </GridViewColumn.Header>
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
-                                        <StackPanel Orientation="Horizontal">
-                                            <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,7,0"
-                                                   Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
-                                                   SnapsToDevicePixels="True" />
-                                            <TextBlock Text="{Binding Name}"
-                                                       Foreground="{DynamicResource PrimaryTextBrush}" />
-                                        </StackPanel>
+                                        <Grid MinWidth="220"
+                                              Background="Transparent"
+                                              MouseLeftButtonDown="NameCell_MouseLeftButtonDown">
+                                            <StackPanel Orientation="Horizontal">
+                                                <StackPanel.Style>
+                                                    <Style TargetType="{x:Type StackPanel}">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsEditingName}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </StackPanel.Style>
+                                                <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,7,0"
+                                                       Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                                                       SnapsToDevicePixels="True" />
+                                                <TextBlock Text="{Binding Name}"
+                                                           Foreground="{DynamicResource PrimaryTextBrush}"
+                                                           ToolTip="{Binding Description}" />
+                                            </StackPanel>
+                                            <TextBox Text="{Binding NameEditText, UpdateSourceTrigger=PropertyChanged}"
+                                                     MinWidth="160"
+                                                     VerticalAlignment="Center"
+                                                     IsVisibleChanged="InlineEditor_IsVisibleChanged"
+                                                     PreviewKeyDown="InlineNameEditor_PreviewKeyDown"
+                                                     LostKeyboardFocus="InlineNameEditor_LostKeyboardFocus">
+                                                <TextBox.Style>
+                                                    <Style TargetType="{x:Type TextBox}"
+                                                           BasedOn="{StaticResource {x:Type TextBox}}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsEditingName}" Value="True">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBox.Style>
+                                            </TextBox>
+                                        </Grid>
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
@@ -612,6 +675,53 @@
                                     <DataTemplate>
                                         <TextBlock Text="{Binding ImageProperties}"
                                                    Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                            <GridViewColumn x:Name="DescriptionColumn" Width="260">
+                                <GridViewColumn.Header>
+                                    <GridViewColumnHeader x:Name="DescriptionColumnHeader"
+                                                          Content="Description"
+                                                          HorizontalContentAlignment="Left" />
+                                </GridViewColumn.Header>
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Grid MinWidth="210"
+                                              Background="Transparent"
+                                              MouseLeftButtonDown="DescriptionCell_MouseLeftButtonDown">
+                                            <TextBlock Text="{Binding Description}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="{x:Type TextBlock}">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsEditingDescription}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBox Text="{Binding DescriptionEditText, UpdateSourceTrigger=PropertyChanged}"
+                                                     MinWidth="200"
+                                                     VerticalAlignment="Center"
+                                                     IsVisibleChanged="InlineEditor_IsVisibleChanged"
+                                                     PreviewKeyDown="InlineDescriptionEditor_PreviewKeyDown"
+                                                     LostKeyboardFocus="InlineDescriptionEditor_LostKeyboardFocus">
+                                                <TextBox.Style>
+                                                    <Style TargetType="{x:Type TextBox}"
+                                                           BasedOn="{StaticResource {x:Type TextBox}}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsEditingDescription}" Value="True">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBox.Style>
+                                            </TextBox>
+                                        </Grid>
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
@@ -716,6 +826,7 @@
                             <Setter Property="Padding" Value="4" />
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                             <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                            <Setter Property="ToolTip" Value="{Binding Description}" />
                         </Style>
                     </ListBox.ItemContainerStyle>
                     <ListBox.ItemTemplate>
@@ -802,6 +913,14 @@
                 </Style>
             </StatusBar.Resources>
             <StatusBarItem><TextBlock x:Name="StatusName" Text="No image selected" /></StatusBarItem>
+            <Border x:Name="StatusDescriptionSeparator"
+                    Style="{StaticResource StatusSeparatorStyle}"
+                    Visibility="Collapsed" />
+            <StatusBarItem x:Name="StatusDescriptionItem" Visibility="Collapsed">
+                <TextBlock x:Name="StatusDescription"
+                           MaxWidth="420"
+                           TextTrimming="CharacterEllipsis" />
+            </StatusBarItem>
             <Border Style="{StaticResource StatusSeparatorStyle}" />
             <StatusBarItem><TextBlock x:Name="StatusPosition" Text="0 / 0" /></StatusBarItem>
             <Border Style="{StaticResource StatusSeparatorStyle}" />

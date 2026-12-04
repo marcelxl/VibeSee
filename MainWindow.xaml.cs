@@ -70,6 +70,9 @@ public partial class MainWindow : Window
     private string _sortProperty = nameof(BrowserEntry.Name);
     private ListSortDirection _sortDirection = ListSortDirection.Ascending;
     private string _statusBeforeTransient = "Ready";
+    private BrowserEntry? _lastNameCellClickEntry;
+    private long _lastNameCellClickTimestamp;
+    private BrowserEntry? _inlineNameCommitEntry;
 
     public MainWindow(string? startPath = null, bool startFullscreen = false)
     {
@@ -1292,6 +1295,7 @@ public partial class MainWindow : Window
                     ? $"0 / {GetNavigableEntryCount()}"
                     : $"{GetNavigableEntryIndex(selected) + 1} / {GetNavigableEntryCount()}";
                 StatusSize.Text = selected.LengthDisplay;
+                UpdateDescriptionStatus(selected);
             }
 
             return;
@@ -1428,6 +1432,7 @@ public partial class MainWindow : Window
         StatusSize.Text = entry.LengthDisplay;
         StatusResolution.Text = "Loading...";
         StatusDepth.Text = "Loading...";
+        UpdateDescriptionStatus(browserEntry);
     }
 
     private void ClearSelectionStatus()
@@ -1437,6 +1442,18 @@ public partial class MainWindow : Window
         StatusResolution.Text = "—";
         StatusDepth.Text = "—";
         StatusSize.Text = "—";
+        UpdateDescriptionStatus(null);
+    }
+
+    private void UpdateDescriptionStatus(BrowserEntry? entry)
+    {
+        var description = entry?.Description ?? string.Empty;
+        var visible = !string.IsNullOrWhiteSpace(description);
+        StatusDescription.Text = visible ? description : string.Empty;
+        StatusDescription.ToolTip = visible ? description : null;
+        StatusName.ToolTip = visible ? description : null;
+        StatusDescriptionItem.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        StatusDescriptionSeparator.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void SelectImage(ImageEntry entry)
@@ -1469,6 +1486,14 @@ public partial class MainWindow : Window
     {
         try
         {
+            if (Keyboard.FocusedElement is TextBox ||
+                e.OriginalSource is DependencyObject origin &&
+                (FindVisualAncestor<TextBox>(origin) is not null ||
+                 FindVisualAncestor<MenuItem>(origin) is not null))
+            {
+                return;
+            }
+
             if (GetSelectedEntries().FirstOrDefault() is { } entry)
             {
                 await OpenBrowserEntryAsync(entry);
@@ -1788,6 +1813,7 @@ public partial class MainWindow : Window
                 {
                     StatusName.Text = selectedEntry.Name;
                     StatusSize.Text = selectedEntry.LengthDisplay;
+                    UpdateDescriptionStatus(selectedEntry);
                 }
             }
 
@@ -1809,7 +1835,7 @@ public partial class MainWindow : Window
         foreach (var header in new[]
                  {
                      NameColumnHeader, TypeColumnHeader, SizeColumnHeader,
-                     ImagePropertiesColumnHeader, ModifiedColumnHeader
+                     ImagePropertiesColumnHeader, DescriptionColumnHeader, ModifiedColumnHeader
                  })
         {
             header.Tag = ReferenceEquals(header, activeHeader)
@@ -1861,6 +1887,8 @@ public partial class MainWindow : Window
                     "Size" => Nullable.Compare(left.Length, right.Length),
                     "Image Properties" => StringComparer.OrdinalIgnoreCase.Compare(
                         left.ImageProperties, right.ImageProperties),
+                    "Description" => StringComparer.OrdinalIgnoreCase.Compare(
+                        left.Description, right.Description),
                     "Modified" => Nullable.Compare(left.LastWriteTimeUtc, right.LastWriteTimeUtc),
                     _ => StringComparer.OrdinalIgnoreCase.Compare(left.Name, right.Name)
                 };
@@ -2090,6 +2118,17 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (Keyboard.Modifiers == ModifierKeys.Control &&
+            e.Key == Key.D &&
+            _browserViewMode == BrowserViewMode.Descriptions)
+        {
+            if (BeginDescriptionEdit())
+            {
+                e.Handled = true;
+                return;
+            }
+        }
+
         if (e.Key == Key.Delete &&
             Keyboard.Modifiers == ModifierKeys.Shift &&
             IsFileListFocused())
@@ -2212,7 +2251,15 @@ public partial class MainWindow : Window
             case Key.F2 when Keyboard.Modifiers == ModifierKeys.None:
                 if (IsFileListFocused())
                 {
-                    Rename_Click(sender, e);
+                    if (_thumbnailMode)
+                    {
+                        Rename_Click(sender, e);
+                    }
+                    else
+                    {
+                        BeginNameEdit();
+                    }
+
                     e.Handled = true;
                 }
 
@@ -2423,6 +2470,41 @@ public partial class MainWindow : Window
             {
                 return descendant;
             }
+        }
+
+        return null;
+    }
+
+    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent)
+        where T : DependencyObject
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is T match)
+            {
+                yield return match;
+            }
+
+            foreach (var descendant in FindVisualChildren<T>(child))
+            {
+                yield return descendant;
+            }
+        }
+    }
+
+    private static T? FindVisualAncestor<T>(DependencyObject child)
+        where T : DependencyObject
+    {
+        var current = VisualTreeHelper.GetParent(child);
+        while (current is not null)
+        {
+            if (current is T match)
+            {
+                return match;
+            }
+
+            current = VisualTreeHelper.GetParent(current);
         }
 
         return null;
@@ -2675,6 +2757,305 @@ public partial class MainWindow : Window
         }
     }
 
+    private void EditDescription_Click(object sender, RoutedEventArgs e)
+    {
+        BeginDescriptionEdit();
+    }
+
+    private bool BeginDescriptionEdit()
+    {
+        if (_browserViewMode != BrowserViewMode.Descriptions ||
+            _isComputerView ||
+            GetSelectedEntries() is not { Count: 1 } selected ||
+            selected[0].IsParentDirectory ||
+            selected[0].IsDrive)
+        {
+            return false;
+        }
+
+        var entry = selected[0];
+        CancelInlineEditors();
+        entry.DescriptionEditText = entry.Description;
+        entry.IsEditingDescription = true;
+        return true;
+    }
+
+    private bool BeginNameEdit()
+    {
+        if (_thumbnailMode ||
+            _isComputerView ||
+            GetSelectedEntries() is not { Count: 1 } selected ||
+            selected[0].IsParentDirectory ||
+            selected[0].IsDrive)
+        {
+            return false;
+        }
+
+        var entry = selected[0];
+        CancelInlineEditors();
+        entry.NameEditText = entry.IsDirectory
+            ? entry.Name
+            : Path.GetFileNameWithoutExtension(entry.Name);
+        entry.IsEditingName = true;
+        return true;
+    }
+
+    private void CancelInlineEditors()
+    {
+        foreach (var entry in _browserEntries.ToList())
+        {
+            entry.IsEditingDescription = false;
+            entry.IsEditingName = false;
+        }
+    }
+
+    private void DescriptionCell_MouseLeftButtonDown(
+        object sender,
+        MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left ||
+            sender is not FrameworkElement { DataContext: BrowserEntry entry } ||
+            entry.IsEditingDescription ||
+            entry.IsParentDirectory ||
+            entry.IsDrive ||
+            _browserViewMode != BrowserViewMode.Descriptions)
+        {
+            return;
+        }
+
+        DetailsList.SelectedItems.Clear();
+        DetailsList.SelectedItems.Add(entry);
+        BeginDescriptionEdit();
+        e.Handled = true;
+    }
+
+    private void NameCell_MouseLeftButtonDown(
+        object sender,
+        MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left ||
+            _thumbnailMode ||
+            sender is not FrameworkElement { DataContext: BrowserEntry entry } ||
+            entry.IsEditingName ||
+            entry.IsParentDirectory ||
+            entry.IsDrive)
+        {
+            return;
+        }
+
+        var now = Stopwatch.GetTimestamp();
+        if (ReferenceEquals(_lastNameCellClickEntry, entry) &&
+            DetailsList.SelectedItems.Contains(entry))
+        {
+            var elapsed = Stopwatch.GetElapsedTime(_lastNameCellClickTimestamp, now);
+            if (elapsed >= TimeSpan.FromMilliseconds(500) &&
+                elapsed <= TimeSpan.FromMilliseconds(2500) &&
+                BeginNameEdit())
+            {
+                e.Handled = true;
+                return;
+            }
+        }
+
+        _lastNameCellClickEntry = entry;
+        _lastNameCellClickTimestamp = now;
+    }
+
+    private void InlineEditor_IsVisibleChanged(
+        object sender,
+        DependencyPropertyChangedEventArgs e)
+    {
+        if (sender is not TextBox editor || e.NewValue is not true)
+        {
+            return;
+        }
+
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+        {
+            if (!editor.IsVisible)
+            {
+                return;
+            }
+
+            editor.Focus();
+            Keyboard.Focus(editor);
+            editor.SelectAll();
+        }));
+    }
+
+    private void InlineDescriptionEditor_PreviewKeyDown(
+        object sender,
+        KeyEventArgs e)
+    {
+        if (sender is not TextBox { DataContext: BrowserEntry entry })
+        {
+            return;
+        }
+
+        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            e.Handled = true;
+            CommitDescriptionEdit(entry, restoreFocus: true);
+        }
+        else if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            e.Handled = true;
+            entry.IsEditingDescription = false;
+            FocusFileList();
+        }
+    }
+
+    private void InlineDescriptionEditor_LostKeyboardFocus(
+        object sender,
+        KeyboardFocusChangedEventArgs e)
+    {
+        if (sender is TextBox { DataContext: BrowserEntry entry })
+        {
+            CommitDescriptionEdit(entry, restoreFocus: false);
+        }
+    }
+
+    private void CommitDescriptionEdit(BrowserEntry entry, bool restoreFocus)
+    {
+        if (!entry.IsEditingDescription)
+        {
+            return;
+        }
+
+        try
+        {
+            DescriptIonService.SetDescription(entry.FullPath, entry.DescriptionEditText);
+            entry.Description = entry.DescriptionEditText
+                .Replace("\r", " ", StringComparison.Ordinal)
+                .Replace("\n", " ", StringComparison.Ordinal)
+                .Replace("\x04", string.Empty, StringComparison.Ordinal)
+                .Trim();
+            entry.IsEditingDescription = false;
+            UpdateDescriptionStatus(
+                GetSelectedEntries().FirstOrDefault(item =>
+                    ReferenceEquals(item, entry)));
+            if (restoreFocus)
+            {
+                FocusFileList();
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or NotSupportedException or
+                                           System.Security.SecurityException)
+        {
+            ShowError("Could not save description", exception);
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+                FocusInlineEditor(entry)));
+        }
+    }
+
+    private void InlineNameEditor_PreviewKeyDown(
+        object sender,
+        KeyEventArgs e)
+    {
+        if (sender is not TextBox { DataContext: BrowserEntry entry })
+        {
+            return;
+        }
+
+        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            e.Handled = true;
+            _ = CommitNameEditAsync(entry);
+        }
+        else if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            e.Handled = true;
+            entry.IsEditingName = false;
+            FocusFileList();
+        }
+    }
+
+    private async void InlineNameEditor_LostKeyboardFocus(
+        object sender,
+        KeyboardFocusChangedEventArgs e)
+    {
+        if (sender is not TextBox { DataContext: BrowserEntry entry } ||
+            !entry.IsEditingName)
+        {
+            return;
+        }
+
+        await CommitNameEditAsync(entry);
+    }
+
+    private async Task CommitNameEditAsync(BrowserEntry entry)
+    {
+        if (!entry.IsEditingName ||
+            ReferenceEquals(_inlineNameCommitEntry, entry))
+        {
+            return;
+        }
+
+        var extension = entry.IsDirectory ? string.Empty : Path.GetExtension(entry.Name);
+        var newName = entry.NameEditText + extension;
+        var validationError = FileRenameService.ValidateName(
+            entry.FullPath,
+            newName,
+            entry.IsDirectory);
+        if (validationError is not null)
+        {
+            ShowTransientStatus(validationError);
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+                FocusInlineEditor(entry)));
+            return;
+        }
+
+        if (newName.Equals(entry.Name, StringComparison.Ordinal))
+        {
+            entry.IsEditingName = false;
+            FocusFileList();
+            return;
+        }
+
+        _inlineNameCommitEntry = entry;
+        try
+        {
+            entry.IsEditingName = false;
+            await RenameEntryAndRefreshAsync(entry, newName);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or NotSupportedException or
+                                           System.Security.SecurityException)
+        {
+            entry.IsEditingName = true;
+            ShowError("Could not rename the selected item", exception);
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+                FocusInlineEditor(entry)));
+        }
+        finally
+        {
+            _inlineNameCommitEntry = null;
+        }
+    }
+
+    private void FocusInlineEditor(BrowserEntry entry)
+    {
+        if (!entry.IsEditingName && !entry.IsEditingDescription)
+        {
+            return;
+        }
+
+        if (DetailsList.ItemContainerGenerator.ContainerFromItem(entry) is ListViewItem container)
+        {
+            var editor = FindVisualChildren<TextBox>(container)
+                .FirstOrDefault(textBox =>
+                        textBox.IsVisible &&
+                        ReferenceEquals(textBox.DataContext, entry) &&
+                        (entry.IsEditingName || entry.IsEditingDescription));
+            if (editor is not null)
+            {
+                editor.Focus();
+                editor.SelectAll();
+            }
+        }
+    }
+
     private async void Rename_Click(object sender, RoutedEventArgs e)
     {
         var selectedEntries = GetSelectedEntries();
@@ -2694,30 +3075,56 @@ public partial class MainWindow : Window
 
         try
         {
-            var target = FileRenameService.Rename(
-                selected.FullPath, dialog.NewName, selected.IsDirectory, _imageCache, _imageProperties);
-            if (selected.IsDirectory)
-            {
-                _quickPreviewCache.InvalidateDirectory(selected.FullPath);
-                _quickPreviewCache.InvalidateDirectory(target);
-            }
-            else
-            {
-                _quickPreviewCache.Invalidate(selected.FullPath);
-                _quickPreviewCache.Invalidate(target);
-            }
-            _folderRefreshDebounceTimer.Stop();
-            await RefreshFolderAsync(selectNextIfMissing: false, target);
-            if (selected.IsDirectory)
-            {
-                await RefreshExpandedTreeChildrenAsync(_currentDirectory);
-            }
+            await RenameEntryAndRefreshAsync(selected, dialog.NewName);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                            ArgumentException or NotSupportedException or
                                            System.Security.SecurityException)
         {
             ShowError("Could not rename the selected item", exception);
+        }
+    }
+
+    private async Task RenameEntryAndRefreshAsync(BrowserEntry selected, string newName)
+    {
+        var oldPath = selected.FullPath;
+        var target = FileRenameService.Rename(
+            oldPath, newName, selected.IsDirectory, _imageCache, _imageProperties);
+        Exception? descriptionException = null;
+        try
+        {
+            DescriptIonService.RenameEntry(oldPath, target);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or NotSupportedException or
+                                           System.Security.SecurityException)
+        {
+            descriptionException = exception;
+        }
+
+        if (selected.IsDirectory)
+        {
+            _quickPreviewCache.InvalidateDirectory(oldPath);
+            _quickPreviewCache.InvalidateDirectory(target);
+        }
+        else
+        {
+            _quickPreviewCache.Invalidate(oldPath);
+            _quickPreviewCache.Invalidate(target);
+        }
+
+        _folderRefreshDebounceTimer.Stop();
+        await RefreshFolderAsync(selectNextIfMissing: false, target);
+        if (selected.IsDirectory)
+        {
+            await RefreshExpandedTreeChildrenAsync(_currentDirectory);
+        }
+
+        if (descriptionException is not null)
+        {
+            ShowError(
+                "Description could not be renamed",
+                descriptionException);
         }
     }
 
@@ -2841,6 +3248,7 @@ public partial class MainWindow : Window
                         _imageCache.Invalidate(imagePath);
                         _imageProperties.Invalidate(imagePath);
                     }
+                    RemoveDescriptionAfterDelete(entry.FullPath, entry.Name, errors);
                 }
                 else
                 {
@@ -2849,6 +3257,7 @@ public partial class MainWindow : Window
                     _quickPreviewCache.Invalidate(entry.FullPath);
                     _imageCache.Invalidate(entry.FullPath);
                     _imageProperties.Invalidate(entry.FullPath);
+                    RemoveDescriptionAfterDelete(entry.FullPath, entry.Name, errors);
                 }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
@@ -2913,6 +3322,7 @@ public partial class MainWindow : Window
                         _imageCache.InvalidateDirectory(entry.FullPath);
                         _imageProperties.InvalidateDirectory(entry.FullPath);
                         deletedDirectory = true;
+                        RemoveDescriptionAfterDelete(entry.FullPath, entry.Name, errors);
                     }
                     else
                     {
@@ -2920,6 +3330,7 @@ public partial class MainWindow : Window
                         _quickPreviewCache.Invalidate(entry.FullPath);
                         _imageCache.Invalidate(entry.FullPath);
                         _imageProperties.Invalidate(entry.FullPath);
+                        RemoveDescriptionAfterDelete(entry.FullPath, entry.Name, errors);
                     }
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
@@ -2954,6 +3365,24 @@ public partial class MainWindow : Window
             ConfirmDialog.ShowError(this, "Some items could not be permanently deleted",
                 string.Join(Environment.NewLine, errors));
             FocusFileList();
+        }
+    }
+
+    private static void RemoveDescriptionAfterDelete(
+        string path,
+        string name,
+        ICollection<string> errors)
+    {
+        try
+        {
+            DescriptIonService.RemoveEntry(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or NotSupportedException or
+                                           System.Security.SecurityException)
+        {
+            errors.Add(
+                $"\"{name}\" was deleted, but its description could not be removed: {exception.Message}");
         }
     }
 
@@ -3517,6 +3946,8 @@ public partial class MainWindow : Window
 
     private void DetailsView_Click(object sender, RoutedEventArgs e) =>
         SetBrowserViewMode(BrowserViewMode.Details);
+    private void DescriptionsView_Click(object sender, RoutedEventArgs e) =>
+        SetBrowserViewMode(BrowserViewMode.Descriptions);
     private void ThumbnailsView_Click(object sender, RoutedEventArgs e) =>
         SetBrowserViewMode(BrowserViewMode.Thumbnails);
     private void CycleViewMode_Click(object sender, RoutedEventArgs e) => CycleViewMode();
@@ -3565,13 +3996,17 @@ public partial class MainWindow : Window
     private void ApplyBrowserViewMode(BrowserViewMode mode)
     {
         var enabled = mode == BrowserViewMode.Thumbnails;
+        var descriptionsEnabled = mode == BrowserViewMode.Descriptions;
+        var descriptionColumnPresent = DetailsGridView.Columns.Contains(DescriptionColumn);
         if (_browserViewMode == mode &&
             DetailsList.Visibility == (enabled ? Visibility.Collapsed : Visibility.Visible) &&
-            ThumbnailList.Visibility == (enabled ? Visibility.Visible : Visibility.Collapsed))
+            ThumbnailList.Visibility == (enabled ? Visibility.Visible : Visibility.Collapsed) &&
+            descriptionColumnPresent == descriptionsEnabled)
         {
             return;
         }
 
+        CancelInlineEditors();
         var source = _thumbnailMode ? ThumbnailList : DetailsList;
         var selected = GetSelectedEntries();
         var focusItem = source.SelectedItem;
@@ -3579,8 +4014,23 @@ public partial class MainWindow : Window
         _thumbnailMode = enabled;
         DetailsList.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
         ThumbnailList.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
-        DetailsViewButton.Tag = enabled ? null : "Active";
+        if (descriptionsEnabled && !descriptionColumnPresent)
+        {
+            DetailsGridView.Columns.Insert(
+                Math.Max(0, DetailsGridView.Columns.Count - 1),
+                DescriptionColumn);
+        }
+        else if (!descriptionsEnabled && descriptionColumnPresent)
+        {
+            DetailsGridView.Columns.Remove(DescriptionColumn);
+        }
+
+        DetailsViewButton.Tag = mode == BrowserViewMode.Details ? "Active" : null;
+        DescriptionsViewButton.Tag = descriptionsEnabled ? "Active" : null;
         ThumbnailViewButton.Tag = enabled ? "Active" : null;
+        DetailsViewMenuItem.IsChecked = mode == BrowserViewMode.Details;
+        DescriptionsViewMenuItem.IsChecked = descriptionsEnabled;
+        ThumbnailsViewMenuItem.IsChecked = enabled;
         var target = enabled ? ThumbnailList : DetailsList;
         _syncingSelection = true;
         try
@@ -3603,6 +4053,7 @@ public partial class MainWindow : Window
         }
 
         FocusFileList(focusItem: focusItem);
+        UpdateBrowserCommands();
     }
 
     private bool HasVisibleOwnedWindow() =>
@@ -3890,6 +4341,13 @@ public partial class MainWindow : Window
                            selected[0].Image is not null;
         RenameMenuItem.IsEnabled = !_isComputerView && selected.Count == 1 &&
                                    !selected[0].IsParentDirectory && !selected[0].IsDrive;
+        var canEditDescription = _browserViewMode == BrowserViewMode.Descriptions &&
+                                 !_isComputerView &&
+                                 selected.Count == 1 &&
+                                 !selected[0].IsParentDirectory &&
+                                 !selected[0].IsDrive;
+        EditDescriptionMenuItem.IsEnabled = canEditDescription;
+        EditDescriptionContextMenuItem.IsEnabled = canEditDescription;
         DeleteMenuItem.IsEnabled = hasMutableSelection;
         DeletePermanentlyMenuItem.IsEnabled = hasMutableSelection;
         DeleteButton.IsEnabled = hasMutableSelection;
