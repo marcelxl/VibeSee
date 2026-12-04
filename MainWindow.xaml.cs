@@ -4157,6 +4157,7 @@ public partial class MainWindow : Window
         var enabled = mode == BrowserViewMode.Thumbnails;
         var descriptionsEnabled = mode == BrowserViewMode.Descriptions;
         var descriptionColumnPresent = DetailsGridView.Columns.Contains(DescriptionColumn);
+        UpdateViewMenuChecks(mode, descriptionsEnabled, enabled);
         if (_browserViewMode == mode &&
             DetailsList.Visibility == (enabled ? Visibility.Collapsed : Visibility.Visible) &&
             ThumbnailList.Visibility == (enabled ? Visibility.Visible : Visibility.Collapsed) &&
@@ -4187,9 +4188,6 @@ public partial class MainWindow : Window
         DetailsViewButton.Tag = mode == BrowserViewMode.Details ? "Active" : null;
         DescriptionsViewButton.Tag = descriptionsEnabled ? "Active" : null;
         ThumbnailViewButton.Tag = enabled ? "Active" : null;
-        DetailsViewMenuItem.IsChecked = mode == BrowserViewMode.Details;
-        DescriptionsViewMenuItem.IsChecked = descriptionsEnabled;
-        ThumbnailsViewMenuItem.IsChecked = enabled;
         var target = enabled ? ThumbnailList : DetailsList;
         _syncingSelection = true;
         try
@@ -4213,6 +4211,20 @@ public partial class MainWindow : Window
 
         FocusFileList(focusItem: focusItem);
         UpdateBrowserCommands();
+    }
+
+    private void UpdateViewMenuChecks(BrowserViewMode mode, bool descriptionsEnabled, bool thumbnailsEnabled)
+    {
+        var detailsEnabled = mode == BrowserViewMode.Details;
+        DetailsViewMenuItem.IsChecked = detailsEnabled;
+        DescriptionsViewMenuItem.IsChecked = descriptionsEnabled;
+        ThumbnailsViewMenuItem.IsChecked = thumbnailsEnabled;
+        DetailsDetailsViewContextMenuItem.IsChecked = detailsEnabled;
+        DetailsDescriptionsViewContextMenuItem.IsChecked = descriptionsEnabled;
+        DetailsThumbnailsViewContextMenuItem.IsChecked = thumbnailsEnabled;
+        ThumbnailDetailsViewContextMenuItem.IsChecked = detailsEnabled;
+        ThumbnailDescriptionsViewContextMenuItem.IsChecked = descriptionsEnabled;
+        ThumbnailThumbnailsViewContextMenuItem.IsChecked = thumbnailsEnabled;
     }
 
     private bool HasVisibleOwnedWindow() =>

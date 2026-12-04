@@ -518,6 +518,21 @@
                     </ListView.ItemContainerStyle>
                     <ListView.ContextMenu>
                         <ContextMenu>
+                            <MenuItem Header="_View">
+                                <MenuItem x:Name="DetailsDetailsViewContextMenuItem"
+                                          Header="_Details"
+                                          IsCheckable="True"
+                                          Click="DetailsView_Click" />
+                                <MenuItem x:Name="DetailsDescriptionsViewContextMenuItem"
+                                          Header="D_escriptions"
+                                          IsCheckable="True"
+                                          Click="DescriptionsView_Click" />
+                                <MenuItem x:Name="DetailsThumbnailsViewContextMenuItem"
+                                          Header="_Thumbnails"
+                                          IsCheckable="True"
+                                          Click="ThumbnailsView_Click" />
+                            </MenuItem>
+                            <Separator />
                             <MenuItem x:Name="EditDescriptionContextMenuItem"
                                       Header="Edit _Description..."
                                       InputGestureText="Ctrl+D"
@@ -755,6 +770,21 @@
                          ContextMenuOpening="FileList_ContextMenuOpening">
                     <ListBox.ContextMenu>
                         <ContextMenu>
+                            <MenuItem Header="_View">
+                                <MenuItem x:Name="ThumbnailDetailsViewContextMenuItem"
+                                          Header="_Details"
+                                          IsCheckable="True"
+                                          Click="DetailsView_Click" />
+                                <MenuItem x:Name="ThumbnailDescriptionsViewContextMenuItem"
+                                          Header="D_escriptions"
+                                          IsCheckable="True"
+                                          Click="DescriptionsView_Click" />
+                                <MenuItem x:Name="ThumbnailThumbnailsViewContextMenuItem"
+                                          Header="_Thumbnails"
+                                          IsCheckable="True"
+                                          Click="ThumbnailsView_Click" />
+                            </MenuItem>
+                            <Separator />
                             <MenuItem x:Name="CopyImageThumbnailContextMenuItem"
                                       Header="Copy Image"
                                       InputGestureText="Ctrl+Shift+C"
