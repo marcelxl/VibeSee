@@ -219,19 +219,30 @@ public partial class MainWindow : Window
         _folderTreeNodes.Add(computer);
         try
         {
-            var drives = await Task.Run(() => _imageSource.GetRoots()
-                .Select(path =>
-                {
-                    var driveType = new DriveInfo(path).DriveType;
-                    return (Path: path, DriveType: driveType, Icon: ShellIconService.GetDriveFallbackIcon(driveType));
-                })
-                .ToArray());
+            var roots = await Task.Run(() =>
+            {
+                var specialFolders = GetOneDriveTreeRoots();
+                var drives = _imageSource.GetRoots()
+                    .Select(path =>
+                    {
+                        var driveType = new DriveInfo(path).DriveType;
+                        return (Path: path, DriveType: driveType,
+                            Icon: ShellIconService.GetDriveFallbackIcon(driveType));
+                    })
+                    .ToArray();
+                return (SpecialFolders: specialFolders, Drives: drives);
+            });
             if (_isClosing || treeVersion != Volatile.Read(ref _folderTreeVersion))
             {
                 return;
             }
 
-            foreach (var drive in drives)
+            foreach (var specialFolder in roots.SpecialFolders)
+            {
+                computer.Children.Add(CreateFolderItem(specialFolder));
+            }
+
+            foreach (var drive in roots.Drives)
             {
                 var item = CreateFolderItem(drive.Path, drive.Icon);
                 computer.Children.Add(item);
@@ -250,6 +261,38 @@ public partial class MainWindow : Window
         catch (ObjectDisposedException) when (_isClosing || treeVersion != Volatile.Read(ref _folderTreeVersion))
         {
         }
+    }
+
+    private static IReadOnlyList<string> GetOneDriveTreeRoots()
+    {
+        var roots = new List<string>();
+        var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var variable in new[] { "OneDrive", "OneDriveCommercial", "OneDriveConsumer" })
+        {
+            var candidate = Environment.GetEnvironmentVariable(variable);
+            if (string.IsNullOrWhiteSpace(candidate))
+            {
+                continue;
+            }
+
+            try
+            {
+                var path = NormalizeFolderTreePath(candidate);
+                var comparisonPath = ResolveFolderTreePath(path);
+                if (Directory.Exists(path) && seenPaths.Add(comparisonPath))
+                {
+                    roots.Add(path);
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                               ArgumentException or NotSupportedException or
+                                               System.Security.SecurityException)
+            {
+            }
+        }
+
+        roots.Sort(StringComparer.OrdinalIgnoreCase);
+        return roots;
     }
 
     private FolderTreeNode CreateFolderItem(string path, ImageSource? icon = null)
@@ -762,20 +805,24 @@ public partial class MainWindow : Window
                 return;
             }
 
-            var current = computer.Children.ToList().FirstOrDefault(item =>
-                !item.IsPlaceholder && item.Path is { } itemPath &&
-                AreTreePathsEqual(itemPath, rootPath));
-            if (current is null && IsUncShareRoot(rootPath))
+            var rootMatch = FindFolderTreeRoot(computer.Children, path);
+            if (rootMatch is null && IsUncShareRoot(rootPath))
             {
-                current = CreateFolderItem(rootPath);
-                computer.Children.Add(current);
+                var uncRoot = CreateFolderItem(rootPath);
+                var relativePath = GetRelativeFolderPath(rootPath, path);
+                if (relativePath is not null)
+                {
+                    computer.Children.Add(uncRoot);
+                    rootMatch = (uncRoot, rootPath, relativePath);
+                }
             }
 
-            if (current is null)
+            if (rootMatch is null)
             {
                 return;
             }
 
+            var current = rootMatch.Value.Node;
             var currentContainer = await ExpandFolderTreeNodeAsync(
                 computerContainer, current, path, syncVersion);
             if (currentContainer is null)
@@ -783,16 +830,22 @@ public partial class MainWindow : Window
                 return;
             }
 
-            var relative = path[rootPath.Length..];
+            var relative = rootMatch.Value.RelativePath;
             var parts = relative.Split(
                 [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
                 StringSplitOptions.RemoveEmptyEntries);
-            var expectedPath = rootPath;
+            var expectedPath = rootMatch.Value.RootPath;
             foreach (var part in parts)
             {
                 expectedPath = Path.Combine(expectedPath, part);
                 var next = current.Children.ToList().FirstOrDefault(item =>
                     MatchesFolderTreeNode(item, expectedPath, part));
+                if (next is null && Directory.Exists(expectedPath))
+                {
+                    next = CreateFolderItem(expectedPath);
+                    current.Children.Add(next);
+                }
+
                 if (next is null)
                 {
                     return;
@@ -848,6 +901,82 @@ public partial class MainWindow : Window
 
     private FolderTreeNode? GetFolderTreeComputerNode() =>
         _folderTreeNodes.ToList().FirstOrDefault(item => item.IsComputer);
+
+    private static (FolderTreeNode Node, string RootPath, string RelativePath)? FindFolderTreeRoot(
+        IEnumerable<FolderTreeNode> children,
+        string targetPath)
+    {
+        var candidates = children
+            .Where(item => !item.IsPlaceholder && item.Path is not null)
+            .ToList();
+        var specialMatch = FindBestFolderTreeRoot(
+            candidates.Where(item => item.Path is { } path && !IsPathRoot(path)), targetPath);
+        if (specialMatch is not null)
+        {
+            return specialMatch;
+        }
+
+        return FindBestFolderTreeRoot(
+            candidates.Where(item => item.Path is { } path && IsPathRoot(path)), targetPath);
+    }
+
+    private static (FolderTreeNode Node, string RootPath, string RelativePath)? FindBestFolderTreeRoot(
+        IEnumerable<FolderTreeNode> candidates,
+        string targetPath)
+    {
+        foreach (var item in candidates
+                     .OrderByDescending(item => item.Path!.Length))
+        {
+            var rootPath = NormalizeFolderTreePath(item.Path!);
+            var relativePath = GetRelativeFolderPath(rootPath, targetPath);
+            if (relativePath is not null)
+            {
+                return (item, rootPath, relativePath);
+            }
+        }
+
+        return null;
+    }
+
+    private static string? GetRelativeFolderPath(string rootPath, string targetPath)
+    {
+        if (TryGetRelativeFolderPath(rootPath, targetPath, out var relativePath))
+        {
+            return relativePath;
+        }
+
+        var resolvedRoot = ResolveFolderTreePath(rootPath);
+        var resolvedTarget = ResolveFolderTreePath(targetPath);
+        return TryGetRelativeFolderPath(resolvedRoot, resolvedTarget, out relativePath)
+            ? relativePath
+            : null;
+    }
+
+    private static bool TryGetRelativeFolderPath(
+        string rootPath,
+        string targetPath,
+        out string relativePath)
+    {
+        var normalizedRoot = NormalizeFolderTreePath(rootPath);
+        var normalizedTarget = NormalizeFolderTreePath(targetPath);
+        if (AreTreePathsEqual(normalizedRoot, normalizedTarget))
+        {
+            relativePath = string.Empty;
+            return true;
+        }
+
+        var rootPrefix = normalizedRoot.TrimEnd(
+            Path.DirectorySeparatorChar,
+            Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        if (!normalizedTarget.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            relativePath = string.Empty;
+            return false;
+        }
+
+        relativePath = normalizedTarget[rootPrefix.Length..];
+        return true;
+    }
 
     private async Task<TreeViewItem?> ExpandFolderTreeNodeAsync(
         ItemsControl parent,
@@ -1042,6 +1171,36 @@ public partial class MainWindow : Window
                trimmedPath.Equals(rootPath.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
             ? rootPath
             : trimmedPath;
+    }
+
+    private static string ResolveFolderTreePath(string folderPath)
+    {
+        var normalizedPath = NormalizeFolderTreePath(folderPath);
+        var rootPath = Path.GetPathRoot(normalizedPath);
+        if (string.IsNullOrEmpty(rootPath) || !Directory.Exists(normalizedPath))
+        {
+            return normalizedPath;
+        }
+
+        var currentPath = rootPath;
+        var relativePath = normalizedPath[rootPath.Length..];
+        foreach (var part in relativePath.Split(
+                     [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+                     StringSplitOptions.RemoveEmptyEntries))
+        {
+            currentPath = Path.Combine(currentPath, part);
+            var directory = new DirectoryInfo(currentPath);
+            if (!directory.Exists ||
+                !directory.Attributes.HasFlag(FileAttributes.ReparsePoint) ||
+                directory.ResolveLinkTarget(true) is not { } linkTarget)
+            {
+                continue;
+            }
+
+            currentPath = NormalizeFolderTreePath(linkTarget.FullName);
+        }
+
+        return NormalizeFolderTreePath(currentPath);
     }
 
     private static TreeViewItem? FindFolderTreeContainer(

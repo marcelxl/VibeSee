@@ -32,6 +32,7 @@ public static class ShellIconService
         LoadIcon("folder", FileAttributeDirectory, ShgfiUseFileAttributes | ShgfiOpenIcon));
     private static readonly Lazy<ImageSource?> ComputerIcon = new(() => LoadStockIcon(SiidDesktopPc));
     private static readonly Lazy<ImageSource?> NetworkShareIcon = new(() => LoadStockIcon(SiidServerShare));
+    private static readonly Lazy<ImageSource?> SupportedImageIcon = new(LoadSupportedImageIcon);
     private static readonly ConcurrentDictionary<string, Lazy<ImageSource?>> FileIcons =
         new(StringComparer.Ordinal);
     private static readonly ConcurrentDictionary<string, Lazy<ImageSource?>> DriveIcons =
@@ -63,6 +64,11 @@ public static class ShellIconService
     public static ImageSource? GetFileIcon(string extension)
     {
         var key = extension.ToLowerInvariant();
+        if (FileSystemImageSource.IsSupportedImageExtension(key))
+        {
+            return SupportedImageIcon.Value;
+        }
+
         return FileIcons.GetOrAdd(key, value => new Lazy<ImageSource?>(() =>
             LoadIcon("file" + value, FileAttributeNormal, ShgfiUseFileAttributes))).Value;
     }
@@ -110,6 +116,38 @@ public static class ShellIconService
             {
                 DestroyIcon(fileInfo.Icon);
             }
+        }
+    }
+
+    private static ImageSource? LoadSupportedImageIcon()
+    {
+        var resource = Application.GetResourceStream(
+            new Uri("pack://application:,,,/Assets/VibeSee.ico", UriKind.Absolute));
+        if (resource is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+            bitmap.DecodePixelWidth = (int)(16 * Math.Max(96u, GetDpiForSystem()) / 96u);
+            bitmap.StreamSource = resource.Stream;
+            bitmap.EndInit();
+            bitmap.Freeze();
+            return bitmap;
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException or
+                                           NotSupportedException or UriFormatException)
+        {
+            return null;
+        }
+        finally
+        {
+            resource.Stream.Dispose();
         }
     }
 
@@ -202,4 +240,7 @@ public static class ShellIconService
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool DestroyIcon(IntPtr icon);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForSystem();
 }
