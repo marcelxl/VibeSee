@@ -37,6 +37,7 @@ public partial class KeyboardShortcutsDialog : Window
             new("Up / Down", "Move the file-list selection one item."),
             new("PageUp / PageDown", "Move the file-list selection by one visible page."),
             new("Home / End", "Select the first or last file-list item."),
+            new("Alt+Left", "Go back to the previous folder."),
             new("Backspace / Alt+Up", "Go to the parent folder, or from a drive root to Computer."),
             new("Letter or digit", "Type ahead to the next matching file, folder, or drive letter.")
         ]),

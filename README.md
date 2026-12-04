@@ -60,6 +60,7 @@ VibeSee is an independent, modern WPF implementation.
 | `Up` / `Down`, `PageUp` / `PageDown`, `Home` / `End` | Move the file-list selection |
 | `Shift + navigation key` | Extend the current multi-selection |
 | Letter or digit | Type ahead to a matching item or drive |
+| `Alt + Left` | Go back to the previous folder |
 | `Alt + Up` / `Backspace` | Go to the parent folder, or from a drive root to Computer |
 | `Ctrl + A` | Select all entries |
 | `Ctrl + C` / `Ctrl + X` / `Ctrl + V` | Copy, cut, or paste files |

@@ -14,11 +14,45 @@
         Background="{DynamicResource ChromeSurfaceBrush}"
         Loaded="MainWindow_Loaded"
         PreviewKeyDown="Window_PreviewKeyDown">
+    <Window.Resources>
+        <Style x:Key="NavigationStripButtonStyle" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SelectionBackgroundBrush}" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.42" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="2" />
+            <RowDefinition Height="1" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -201,29 +235,43 @@
             </MenuItem>
         </Menu>
 
-        <Grid Grid.Row="1" Margin="8,5">
+        <Grid Grid.Row="1" Margin="8,4">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <DockPanel Grid.Row="0" LastChildFill="True">
+                <Button x:Name="BackButton"
+                        DockPanel.Dock="Left"
+                        Width="28"
+                        Height="28"
+                        MinWidth="0"
+                        Margin="0,0,2,0"
+                        Padding="0"
+                        Style="{StaticResource NavigationStripButtonStyle}"
+                        ToolTip="Back (Alt+Left)"
+                        Click="Back_Click"
+                        IsEnabled="False">←</Button>
                 <Button x:Name="UpButton"
                         DockPanel.Dock="Left"
-                        Width="30"
-                        Height="30"
-                        Margin="0,0,6,0"
+                        Width="28"
+                        Height="28"
+                        MinWidth="0"
+                        Margin="0,0,2,0"
                         Padding="0"
-                        ToolTip="Up one level (Alt+Up / Backspace)"
+                        Style="{StaticResource NavigationStripButtonStyle}"
+                        ToolTip="Up (Alt+Up)"
                         Click="UpOneLevel_Click"
                         IsEnabled="False">↑</Button>
-                <Button x:Name="GoButton"
-                        DockPanel.Dock="Right"
-                        Width="42"
-                        Height="30"
-                        Margin="6,0,0,0"
+                <Button DockPanel.Dock="Left"
+                        Width="28"
+                        Height="28"
+                        MinWidth="0"
+                        Margin="0,0,6,0"
                         Padding="0"
-                        ToolTip="Go to path (Enter)"
-                        Click="GoToPath_Click">Go</Button>
+                        Style="{StaticResource NavigationStripButtonStyle}"
+                        ToolTip="Refresh (F5)"
+                        Click="Refresh_Click">↻</Button>
                 <Border x:Name="AddressBar"
                         Height="30"
                         CornerRadius="5">
@@ -248,7 +296,7 @@
                 </Border>
             </DockPanel>
             <Border Grid.Row="1"
-                    Margin="0,5,0,0"
+                    Margin="0,4,0,0"
                     Padding="2"
                     Background="{DynamicResource ChromeSurfaceBrush}">
                 <StackPanel Orientation="Horizontal">
@@ -272,11 +320,6 @@
                         <Image Source="{StaticResource IconActualSize}" Style="{StaticResource ToolbarIconImageStyle}" />
                     </Button>
                     <Border Style="{StaticResource ToolbarSeparatorStyle}" />
-                    <Button Style="{StaticResource ToolbarButtonStyle}"
-                            ToolTip="Refresh (F5)"
-                            Click="Refresh_Click">
-                        <Image Source="{StaticResource IconRefresh}" Style="{StaticResource ToolbarIconImageStyle}" />
-                    </Button>
                     <Button x:Name="SlideshowButton"
                             Style="{StaticResource ToolbarButtonStyle}"
                             ToolTip="Start Slideshow (Pause)"
@@ -352,7 +395,9 @@
             </Border>
         </Grid>
 
-        <Border Grid.Row="2" Height="2" Background="{DynamicResource BrandAccentBrush}" />
+        <Border Grid.Row="2"
+                Height="1"
+                Background="{DynamicResource SubtleBorderBrush}" />
 
         <Grid Grid.Row="3" Margin="6">
             <Grid.ColumnDefinitions>
@@ -368,6 +413,7 @@
                 </Grid.RowDefinitions>
                 <TreeView x:Name="FolderTree"
                           Grid.Row="0"
+                          BorderThickness="0"
                           SelectedItemChanged="FolderTree_SelectedItemChanged"
                           ToolTip="Folders">
                     <TreeView.Resources>
@@ -398,7 +444,7 @@
                 </TreeView>
                 <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
                 <Border Grid.Row="2"
-                        Margin="0,3,0,0"
+                        Margin="0"
                         Background="{DynamicResource PrimarySurfaceBrush}"
                         BorderBrush="{DynamicResource SubtleBorderBrush}"
                         BorderThickness="1"
@@ -453,6 +499,7 @@
             <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch" />
             <Grid Grid.Column="2">
                 <ListView x:Name="DetailsList"
+                          BorderThickness="0"
                           SelectionMode="Extended"
                           SelectionChanged="ImageList_SelectionChanged"
                           MouseDoubleClick="ImageList_MouseDoubleClick"
@@ -528,7 +575,10 @@
                         <GridView>
                             <GridViewColumn Width="280">
                                 <GridViewColumn.Header>
-                                    <GridViewColumnHeader x:Name="NameColumnHeader" Content="Name" Tag="Ascending" />
+                                    <GridViewColumnHeader x:Name="NameColumnHeader"
+                                                          Content="Name"
+                                                          Tag="Ascending"
+                                                          HorizontalContentAlignment="Left" />
                                 </GridViewColumn.Header>
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
@@ -544,7 +594,9 @@
                             </GridViewColumn>
                             <GridViewColumn Width="72">
                                 <GridViewColumn.Header>
-                                    <GridViewColumnHeader x:Name="TypeColumnHeader" Content="Type" />
+                                    <GridViewColumnHeader x:Name="TypeColumnHeader"
+                                                          Content="Type"
+                                                          HorizontalContentAlignment="Left" />
                                 </GridViewColumn.Header>
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
@@ -571,7 +623,9 @@
                             </GridViewColumn>
                             <GridViewColumn Width="160">
                                 <GridViewColumn.Header>
-                                    <GridViewColumnHeader x:Name="ImagePropertiesColumnHeader" Content="Image Properties" />
+                                    <GridViewColumnHeader x:Name="ImagePropertiesColumnHeader"
+                                                          Content="Image Properties"
+                                                          HorizontalContentAlignment="Left" />
                                 </GridViewColumn.Header>
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
@@ -582,7 +636,9 @@
                             </GridViewColumn>
                             <GridViewColumn Width="150">
                                 <GridViewColumn.Header>
-                                    <GridViewColumnHeader x:Name="ModifiedColumnHeader" Content="Modified" />
+                                    <GridViewColumnHeader x:Name="ModifiedColumnHeader"
+                                                          Content="Modified"
+                                                          HorizontalContentAlignment="Left" />
                                 </GridViewColumn.Header>
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
@@ -595,6 +651,7 @@
                     </ListView.View>
                 </ListView>
                 <ListBox x:Name="ThumbnailList"
+                         BorderThickness="0"
                          Visibility="Collapsed"
                          SelectionMode="Extended"
                          SelectionChanged="ImageList_SelectionChanged"

@@ -40,6 +40,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _folderRefreshDebounceTimer;
     private readonly DispatcherTimer _typeAheadResetTimer;
     private readonly DispatcherTimer _statusResetTimer;
+    private readonly Stack<string> _folderHistory = new();
     private readonly string? _startPath;
     private readonly bool _startFullscreen;
     private FileSystemWatcher? _folderWatcher;
@@ -486,7 +487,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task NavigateToFolderAsync(string path, bool synchronizeTree, string? selectPathAfterNavigation = null)
+    private async Task NavigateToFolderAsync(
+        string path,
+        bool synchronizeTree,
+        string? selectPathAfterNavigation = null,
+        bool recordHistory = true)
     {
         var navigationVersion = Interlocked.Increment(ref _navigationVersion);
         Interlocked.Increment(ref _sortVersion);
@@ -494,6 +499,11 @@ public partial class MainWindow : Window
         CancelThumbnailLoad();
         CancelQuickPreviewLoad();
         var fullPath = Path.GetFullPath(path);
+        if (recordHistory)
+        {
+            RecordFolderHistory(fullPath);
+        }
+
         var folderLoadCancellation = ReplaceCancellationSource(ref _folderLoadCancellation);
         var folderLoadToken = folderLoadCancellation.Token;
 
@@ -605,7 +615,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task NavigateToComputerAsync(string? selectDrivePath = null)
+    private async Task NavigateToComputerAsync(string? selectDrivePath = null, bool recordHistory = true)
     {
         var navigationVersion = Interlocked.Increment(ref _navigationVersion);
         Interlocked.Increment(ref _sortVersion);
@@ -613,6 +623,11 @@ public partial class MainWindow : Window
         CancelThumbnailLoad();
         CancelQuickPreviewLoad();
         DisposeFolderWatcher();
+        if (recordHistory)
+        {
+            RecordFolderHistory(ComputerPath);
+        }
+
         var folderLoadCancellation = ReplaceCancellationSource(ref _folderLoadCancellation);
         var folderLoadToken = folderLoadCancellation.Token;
         try
@@ -1793,8 +1808,14 @@ public partial class MainWindow : Window
             return;
         }
 
-        if ((e.Key == Key.System && e.SystemKey == Key.Up || e.Key == Key.Up) &&
-            Keyboard.Modifiers == ModifierKeys.Alt)
+        if (Keyboard.Modifiers == ModifierKeys.Alt && effectiveKey == Key.Left)
+        {
+            await NavigateBackAsync();
+            e.Handled = true;
+            return;
+        }
+
+        if (Keyboard.Modifiers == ModifierKeys.Alt && effectiveKey == Key.Up)
         {
             await NavigateUpAsync();
             e.Handled = true;
@@ -1913,6 +1934,24 @@ public partial class MainWindow : Window
     }
 
     private bool IsFileListFocused() => DetailsList.IsKeyboardFocusWithin || ThumbnailList.IsKeyboardFocusWithin;
+
+    private async Task NavigateBackAsync()
+    {
+        if (!_folderHistory.TryPop(out var previousLocation))
+        {
+            return;
+        }
+
+        if (previousLocation.Equals(ComputerPath, StringComparison.OrdinalIgnoreCase))
+        {
+            await NavigateToComputerAsync(recordHistory: false);
+        }
+        else
+        {
+            await NavigateToFolderAsync(
+                previousLocation, synchronizeTree: true, recordHistory: false);
+        }
+    }
 
     private async Task NavigateUpAsync()
     {
@@ -2117,11 +2156,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void GoToPath_Click(object sender, RoutedEventArgs e)
+    private async void Back_Click(object sender, RoutedEventArgs e)
     {
         try
         {
-            await NavigateToPathAsync(PathBox.Text);
+            await NavigateBackAsync();
         }
         catch (OperationCanceledException)
         {
@@ -3538,6 +3577,7 @@ public partial class MainWindow : Window
         CopyImageThumbnailContextMenuItem.IsEnabled = canCopyImage;
         CutMenuItem.IsEnabled = hasMutableSelection;
         PasteMenuItem.IsEnabled = !_isComputerView && _currentDirectory is not null;
+        BackButton.IsEnabled = _folderHistory.Count > 0;
         UpButton.IsEnabled = !_isComputerView && _currentDirectory is not null;
         ChangeTimestampMenuItem.IsEnabled = canChangeTimestamp;
         ChangeTimestampContextMenuItem.IsEnabled = canChangeTimestamp;
@@ -3567,6 +3607,18 @@ public partial class MainWindow : Window
         WindowsPropertiesMenuItem.IsEnabled = hasSingleShellTarget;
         WindowsPropertiesContextMenuItem.IsEnabled = hasSingleShellTarget;
         WindowsPropertiesThumbnailContextMenuItem.IsEnabled = hasSingleShellTarget;
+    }
+
+    private void RecordFolderHistory(string destination)
+    {
+        var currentLocation = _isComputerView ? ComputerPath : _currentDirectory;
+        if (currentLocation is not null &&
+            !currentLocation.Equals(destination, StringComparison.OrdinalIgnoreCase))
+        {
+            _folderHistory.Push(currentLocation);
+        }
+
+        BackButton.IsEnabled = _folderHistory.Count > 0;
     }
 
     private void UpdateSlideshowCommands()
