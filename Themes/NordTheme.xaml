@@ -35,6 +35,9 @@
     <SolidColorBrush x:Key="BadgeBackgroundBrush" Color="#3B4252" />
     <SolidColorBrush x:Key="BadgeForegroundBrush" Color="#88C0D0" />
     <SolidColorBrush x:Key="ValidationTextBrush" Color="#BF616A" />
+    <SolidColorBrush x:Key="InfoAccentBrush" Color="#88C0D0" />
+    <SolidColorBrush x:Key="WarningAccentBrush" Color="#EBCB8B" />
+    <SolidColorBrush x:Key="ErrorAccentBrush" Color="#BF616A" />
     <SolidColorBrush x:Key="SuccessTextBrush" Color="#A3BE8C" />
     <SolidColorBrush x:Key="PreviewMatteBrush" Color="#242933" />
     <SolidColorBrush x:Key="ScrollBarThumbBrush" Color="#4C566A" />

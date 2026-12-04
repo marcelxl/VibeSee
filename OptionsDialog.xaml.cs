@@ -221,12 +221,10 @@ public partial class OptionsDialog : Window
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                            System.Security.SecurityException or InvalidOperationException)
         {
-            MessageBox.Show(
+            ConfirmDialog.ShowError(
                 this,
-                $"Could not save settings: {exception.Message}",
                 "Options",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+                $"Could not save settings: {exception.Message}");
         }
     }
 

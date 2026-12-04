@@ -2533,9 +2533,8 @@ public partial class MainWindow : Window
         await RefreshFolderAsync();
         if (errors.Count > 0)
         {
-            MessageBox.Show(this, string.Join(Environment.NewLine, errors),
-                "Some items could not be deleted or refreshed",
-                MessageBoxButton.OK, MessageBoxImage.Error);
+            ConfirmDialog.ShowError(this, "Some items could not be deleted or refreshed",
+                string.Join(Environment.NewLine, errors));
         }
     }
 
@@ -2623,9 +2622,8 @@ public partial class MainWindow : Window
 
         if (errors.Count > 0)
         {
-            MessageBox.Show(this, string.Join(Environment.NewLine, errors),
-                "Some items could not be permanently deleted",
-                MessageBoxButton.OK, MessageBoxImage.Error);
+            ConfirmDialog.ShowError(this, "Some items could not be permanently deleted",
+                string.Join(Environment.NewLine, errors));
             FocusFileList();
         }
     }
@@ -2789,8 +2787,8 @@ public partial class MainWindow : Window
 
         if (errors.Count > 0)
         {
-            MessageBox.Show(this, string.Join(Environment.NewLine, errors), "Some items could not be transferred",
-                MessageBoxButton.OK, MessageBoxImage.Error);
+            ConfirmDialog.ShowError(this, "Some items could not be transferred",
+                string.Join(Environment.NewLine, errors));
         }
 
         FocusFileList();
@@ -3086,8 +3084,8 @@ public partial class MainWindow : Window
         await RefreshFolderAsync();
         if (errors.Count > 0)
         {
-            MessageBox.Show(this, string.Join(Environment.NewLine, errors), "Some files could not be pasted",
-                MessageBoxButton.OK, MessageBoxImage.Error);
+            ConfirmDialog.ShowError(this, "Some files could not be pasted",
+                string.Join(Environment.NewLine, errors));
         }
     }
 
@@ -3916,12 +3914,11 @@ public partial class MainWindow : Window
             var message = status == ShellOperationStatus.EditorNotConfigured
                 ? "No external editor is configured. Open Options to choose one?"
                 : "The configured external editor no longer exists. Open Options to choose another?";
-            if (MessageBox.Show(
+            if (ConfirmDialog.ShowConfirm(
                     this,
-                    message,
                     "External Editor",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Question) == MessageBoxResult.Yes)
+                    message,
+                    ConfirmDialogSeverity.Info))
             {
                 ShowOptions(OptionsTab.ExternalEditor);
             }
@@ -4034,7 +4031,7 @@ public partial class MainWindow : Window
     }
 
     private void ShowError(string title, Exception exception) =>
-        MessageBox.Show(this, exception.Message, title, MessageBoxButton.OK, MessageBoxImage.Error);
+        ConfirmDialog.ShowError(this, title, exception.Message);
 
     private void MainWindow_Closing(object? sender, CancelEventArgs e)
     {
@@ -4071,12 +4068,10 @@ public partial class MainWindow : Window
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                            System.Security.SecurityException or InvalidOperationException)
         {
-            MessageBox.Show(
+            ConfirmDialog.ShowError(
                 this,
-                $"Could not save settings: {exception.Message}",
                 "Options",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+                $"Could not save settings: {exception.Message}");
         }
     }
 

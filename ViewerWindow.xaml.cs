@@ -1052,13 +1052,11 @@ public partial class ViewerWindow : Window
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                            ArgumentException or NotSupportedException or SecurityException)
         {
-            MessageBox.Show(
+            ConfirmDialog.ShowError(
                 this,
-                $"Could not {(permanently ? "permanently delete" : "delete")} \"{Path.GetFileName(path)}\". " +
-                "The item may be in use or you may not have permission.",
                 permanently ? "Delete Permanently" : "Delete Image",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+                $"Could not {(permanently ? "permanently delete" : "delete")} \"{Path.GetFileName(path)}\". " +
+                "The item may be in use or you may not have permission.");
         }
         finally
         {
@@ -1100,12 +1098,10 @@ public partial class ViewerWindow : Window
             if (!new FileSystemImageSource().IsSupportedImage(newPath))
             {
                 _images.RemoveAt(_index);
-                MessageBox.Show(
+                ConfirmDialog.ShowInfo(
                     this,
-                    $"\"{Path.GetFileName(newPath)}\" is no longer a supported image format and will be removed from the viewer.",
                     "Rename Image",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
+                    $"\"{Path.GetFileName(newPath)}\" is no longer a supported image format and will be removed from the viewer.");
                 if (_images.Count == 0)
                 {
                     _index = 0;
@@ -1155,12 +1151,10 @@ public partial class ViewerWindow : Window
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                            ArgumentException or NotSupportedException or SecurityException)
         {
-            MessageBox.Show(
+            ConfirmDialog.ShowError(
                 this,
-                $"Could not rename the image: {exception.Message}",
                 "Rename Image",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+                $"Could not rename the image: {exception.Message}");
         }
         finally
         {
@@ -1204,12 +1198,10 @@ public partial class ViewerWindow : Window
         }
         catch (Exception exception)
         {
-            MessageBox.Show(
+            ConfirmDialog.ShowError(
                 this,
-                $"Could not save rotation changes: {exception.Message}",
                 "Save Rotation",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+                $"Could not save rotation changes: {exception.Message}");
             return false;
         }
         finally
@@ -1971,12 +1963,11 @@ public partial class ViewerWindow : Window
             var message = status == ShellOperationStatus.EditorNotConfigured
                 ? "No external editor is configured. Open Options to choose one?"
                 : "The configured external editor no longer exists. Open Options to choose another?";
-            if (MessageBox.Show(
+            if (ConfirmDialog.ShowConfirm(
                     this,
-                    message,
                     "External Editor",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Question) == MessageBoxResult.Yes)
+                    message,
+                    ConfirmDialogSeverity.Info))
             {
                 ShowOptions(OptionsTab.ExternalEditor);
             }
@@ -2121,8 +2112,8 @@ public partial class ViewerWindow : Window
 
             if (errors.Count > 0)
             {
-                MessageBox.Show(this, string.Join(Environment.NewLine, errors), "The item could not be transferred",
-                    MessageBoxButton.OK, MessageBoxImage.Error);
+                ConfirmDialog.ShowError(this, "The item could not be transferred",
+                    string.Join(Environment.NewLine, errors));
             }
         }
         finally
@@ -2187,12 +2178,10 @@ public partial class ViewerWindow : Window
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                            SecurityException or InvalidOperationException)
         {
-            MessageBox.Show(
+            ConfirmDialog.ShowError(
                 this,
-                $"Could not save the theme: {exception.Message}",
                 "Options",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+                $"Could not save the theme: {exception.Message}");
         }
 
         UpdateThemeMenuChecks();
@@ -2327,12 +2316,10 @@ public partial class ViewerWindow : Window
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                            System.Security.SecurityException or InvalidOperationException)
         {
-            MessageBox.Show(
+            ConfirmDialog.ShowError(
                 this,
-                $"Could not save settings: {exception.Message}",
                 "Options",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+                $"Could not save settings: {exception.Message}");
         }
     }
 }
