@@ -751,9 +751,10 @@ public partial class MainWindow : Window
             }
 
             computer.IsExpanded = true;
-            FolderTree.UpdateLayout();
-            await Dispatcher.Yield(DispatcherPriority.Loaded);
-            if (!IsCurrentFolderTreeSync(path, syncVersion))
+            var computerContainer = await GenerateFolderTreeItemContainerAsync(
+                FolderTree, computer, path, syncVersion);
+            if (computerContainer is null ||
+                !IsCurrentFolderTreeSync(path, syncVersion))
             {
                 return;
             }
@@ -772,7 +773,9 @@ public partial class MainWindow : Window
                 return;
             }
 
-            if (!await ExpandFolderTreeNodeAsync(current, path, syncVersion))
+            var currentContainer = await ExpandFolderTreeNodeAsync(
+                computerContainer, current, path, syncVersion);
+            if (currentContainer is null)
             {
                 return;
             }
@@ -787,13 +790,20 @@ public partial class MainWindow : Window
                 expectedPath = Path.Combine(expectedPath, part);
                 var next = current.Children.ToList().FirstOrDefault(item =>
                     MatchesFolderTreeNode(item, expectedPath, part));
-                if (next is null ||
-                    !await ExpandFolderTreeNodeAsync(next, path, syncVersion))
+                if (next is null)
+                {
+                    return;
+                }
+
+                var nextContainer = await ExpandFolderTreeNodeAsync(
+                    currentContainer, next, path, syncVersion);
+                if (nextContainer is null)
                 {
                     return;
                 }
 
                 current = next;
+                currentContainer = nextContainer;
             }
 
             if (!IsCurrentFolderTreeSync(path, syncVersion))
@@ -836,7 +846,8 @@ public partial class MainWindow : Window
     private FolderTreeNode? GetFolderTreeComputerNode() =>
         _folderTreeNodes.ToList().FirstOrDefault(item => item.IsComputer);
 
-    private async Task<bool> ExpandFolderTreeNodeAsync(
+    private async Task<TreeViewItem?> ExpandFolderTreeNodeAsync(
+        ItemsControl parent,
         FolderTreeNode item,
         string path,
         long syncVersion)
@@ -845,12 +856,51 @@ public partial class MainWindow : Window
         await LoadFolderChildrenAsync(item);
         if (!IsCurrentFolderTreeSync(path, syncVersion))
         {
-            return false;
+            return null;
         }
 
-        FolderTree.UpdateLayout();
-        await Dispatcher.Yield(DispatcherPriority.Loaded);
-        return IsCurrentFolderTreeSync(path, syncVersion);
+        return await GenerateFolderTreeItemContainerAsync(
+            parent, item, path, syncVersion);
+    }
+
+    private async Task<TreeViewItem?> GenerateFolderTreeItemContainerAsync(
+        ItemsControl parent,
+        FolderTreeNode item,
+        string path,
+        long syncVersion)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            ForceFolderTreeContainerGeneration(parent);
+            await Dispatcher.Yield(DispatcherPriority.Loaded);
+            if (!IsCurrentFolderTreeSync(path, syncVersion))
+            {
+                return null;
+            }
+
+            ForceFolderTreeContainerGeneration(parent);
+            if (parent.ItemContainerGenerator.ContainerFromItem(item) is TreeViewItem container)
+            {
+                container.UpdateLayout();
+                return container;
+            }
+        }
+
+        return null;
+    }
+
+    private static void ForceFolderTreeContainerGeneration(ItemsControl parent)
+    {
+        parent.ApplyTemplate();
+        parent.UpdateLayout();
+        var itemsPresenter = FindVisualChild<ItemsPresenter>(parent);
+        if (itemsPresenter is not null)
+        {
+            itemsPresenter.ApplyTemplate();
+            itemsPresenter.UpdateLayout();
+        }
+
+        parent.UpdateLayout();
     }
 
     private static bool MatchesFolderTreeNode(
@@ -3567,7 +3617,20 @@ public partial class MainWindow : Window
         };
         if (dialog.ShowDialog(this) == true)
         {
-            await NavigateToPathAsync(dialog.FileName);
+            if (!_imageSource.IsSupportedImage(dialog.FileName))
+            {
+                SetStatusMessage($"Unsupported image format: {Path.GetExtension(dialog.FileName)}");
+                return;
+            }
+
+            var parentDirectory = Path.GetDirectoryName(dialog.FileName);
+            if (string.IsNullOrWhiteSpace(parentDirectory))
+            {
+                SetStatusMessage($"Cannot open image: {dialog.FileName}");
+                return;
+            }
+
+            await NavigateToFolderFromOpenDialogAsync(parentDirectory, dialog.FileName);
             OpenViewer(dialog.FileName);
         }
     }
@@ -3586,8 +3649,16 @@ public partial class MainWindow : Window
 
         if (dialog.ShowDialog(this) == true)
         {
-            await NavigateToPathAsync(dialog.FolderName);
+            await NavigateToFolderFromOpenDialogAsync(dialog.FolderName);
         }
+    }
+
+    private async Task NavigateToFolderFromOpenDialogAsync(
+        string folderPath,
+        string? selectPathAfterNavigation = null)
+    {
+        await Dispatcher.Yield(DispatcherPriority.Loaded);
+        await NavigateToFolderAsync(folderPath, selectPathAfterNavigation);
     }
 
     private void FullscreenViewer_Click(object sender, RoutedEventArgs e) => OpenViewer(fullscreen: true);
