@@ -1,9 +1,10 @@
 VibeSee - Changelog
 
 Version 1.4.0 (in development)
-- Replaced legacy Browser and Viewer toolbar artwork with crisp, theme-aware vector icons that share foreground, hover, active, and disabled states across all themes.
-- Modernized the Windows installer wizard with custom VibeSee artwork and an optional desktop shortcut.
-- Added 4DOS/ACDSee descript.ion descriptions with a persistent Descriptions file-list view, description status and tooltips, Ctrl+D and inline filename editing, and description cleanup during rename and delete.
+- Added modern theme-aware vector toolbar icons from Resources/Icons.xaml across all seven themes.
+- Added 4DOS/ACDSee descript.ion support, a Descriptions file-list view, Ctrl+D inline description editing, and F2 inline filename renaming in Details and Descriptions views.
+- Fixed left TreeView horizontal scrolling to reset and locally synchronize the folder tree after Open folder..., Browse, and Open image...
+- Modernized the Inno Setup installer with VibeSee branding, an optional desktop shortcut, and per-format file association selection.
 
 Version 1.3.0 (2026-12-04)
 - Added an Explorer-style Browser address bar with Back, Up, Refresh, Browse, typed-path navigation, folder-history navigation with Alt+Left, File -> Open folder..., and automatic folder-tree synchronization.

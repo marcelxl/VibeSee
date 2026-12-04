@@ -17,8 +17,8 @@ VibeSee is a focused Windows 11 image browser that reads the filesystem directly
 
 ## Highlights in v1.4.0
 
-- Replaced legacy Browser and Viewer toolbar artwork with crisp, theme-aware vector icons.
-- Modernized the Windows installer wizard with custom VibeSee artwork and an optional desktop shortcut.
+- Replaced legacy Browser and Viewer toolbar artwork with modern, theme-aware vector icons across all seven themes.
+- Modernized the Inno Setup installer with VibeSee branding, an optional desktop shortcut, and per-format file association selection.
 - Asynchronous, direction-aware Viewer neighbor image pre-fetching backed by a bounded in-memory cache, with in-flight decode deduplication, stale-file validation, cancellation, and immediate invalidation after file changes.
 - An Options -> Viewer toggle for enabling or disabling adjacent-image pre-fetching on systems with different performance or memory needs.
 - Non-blocking, cancellable large-folder loading: directory enumeration and active-column sorting run off the UI thread, and the Browser updates in one collection swap.
@@ -26,7 +26,7 @@ VibeSee is a focused Windows 11 image browser that reads the filesystem directly
 - Debounced, cancellable Quick Preview updates with lock-free 512-pixel decoding, EXIF orientation, background-thread freezing, and a small 50-entry signature-validated LRU cache for fluid arrow-key browsing.
 - Explorer-style Browser address navigation with Back, Up, Refresh, Browse, editable path navigation, folder history, `Alt+Left`, `File -> Open folder...`, and synchronized TreeView selection.
 - `F5` folder refresh and persistent Details, Descriptions, and Thumbnail view cycling with `Ctrl+Shift+M` or `Ctrl+Mouse Wheel`.
-- 4DOS/ACDSee-compatible `descript.ion` descriptions, a persistent Descriptions view, status and tooltip display, and keyboard-friendly inline editing.
+- 4DOS/ACDSee-compatible `descript.ion` descriptions, a persistent Descriptions file-list view, and inline description editing with `Ctrl+D`; `F2` renames filenames inline in Details and Descriptions views.
 - Direct Browser slideshow launch with `Pause`, selected-image launch with `Shift+F5`, and `Ctrl+L` access to Slideshow settings; Options also provides a Start Slideshow action.
 - Keyboard-first Browser and Viewer workflows with an in-app `F1` shortcut catalog.
 - Seven fixed themes: Light, neutral Windows 11 Dark, Warm, High Contrast, Nord, Midnight, and Classic, plus a System mode that tracks Windows.
@@ -150,13 +150,13 @@ Drag inside a zoomed image to pan it. A middle-button click closes the Viewer.
 Portable and installer artifacts do not require a separately installed .NET runtime.
 
 1. Open this repository's [Releases](../../releases) page.
-2. Download `VibeSee-v1.3.0-win-x64.zip` for the portable build, or `VibeSee-Setup-1.3.0.exe` for installation.
+2. Download `VibeSee-v1.4.0-win-x64.zip` for the portable build, or `VibeSee-Setup-1.4.0.exe` for installation.
 3. Download `SHA256SUMS.txt` from the same release and verify the selected artifact.
 
 VibeSee is independently published without a commercially trusted code-signing certificate. Windows SmartScreen or your browser may display a warning for a new release. You can verify the SHA-256 checksum before choosing to run it.
 
 ```powershell
-$artifact = '.\VibeSee-v1.3.0-win-x64.zip'
+$artifact = '.\VibeSee-v1.4.0-win-x64.zip'
 $artifactName = Split-Path -Leaf $artifact
 $checksumLine = Select-String -Path .\SHA256SUMS.txt -Pattern ([regex]::Escape($artifactName) + '$')
 if (-not $checksumLine) { throw 'Artifact not found in SHA256SUMS.txt.' }
