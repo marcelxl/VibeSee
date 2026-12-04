@@ -32,13 +32,15 @@ VibeSee is a focused Windows 11 image browser that reads the filesystem directly
 - Persistent Options for theme, window bounds, last-folder startup, Viewer background and zoom defaults, hidden files, and an external editor.
 - JPEG, PNG, BMP, GIF, TIFF, WebP, and ICO display support.
 
+See [CHANGELOG.txt](CHANGELOG.txt) for the full release history.
+
 ## Inspiration
 
 VibeSee is inspired by the speed, simplicity, and keyboard-first workflow of classic **ACDSee32 v2.4** (1999) — an era when image viewers opened instantly and stayed completely out of your way.
 
-- [ACDSee32 2.4 in action (YouTube)](https://www.youtube.com/watch?v=3ZfGoQ23UiY)
+- [ACDSee32 2.4 in action on Windows 95 (YouTube)](https://www.youtube.com/watch?v=3ZfGoQ23UiY)
 
-VibeSee is an independent, modern WPF implementation and does not copy or redistribute ACDSee source code or assets.
+VibeSee is an independent, modern WPF implementation. 
 
 ## Keyboard Shortcuts
 
@@ -161,9 +163,6 @@ The portable ZIP and checksums can be produced from the repository root:
 ```powershell
 .\scripts\package-release.ps1
 ```
-
-See [CHANGELOG.txt](CHANGELOG.txt) for the full release history.
-
 ## Disclaimer
 
 VibeSee is provided **"AS IS"**, without warranty of any kind, express or implied. Back up important files before performing destructive or file-modifying operations, including Delete, Move, timestamp changes, metadata operations, and lossless JPEG rotation. You are responsible for verifying the result of those operations.

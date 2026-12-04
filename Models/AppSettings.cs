@@ -45,6 +45,7 @@ public sealed class AppSettings
     public string? LastVisitedFolder { get; set; }
     public string ViewerBackgroundColor { get; set; } = "#FF000000";
     public ViewerZoomMode DefaultViewerZoomMode { get; set; } = ViewerZoomMode.FitToWindow;
+    public bool EnableImagePrefetching { get; set; } = true;
     public string ExternalEditorPath { get; set; } = string.Empty;
     public string ExternalEditorArguments { get; set; } = "{file}";
 
@@ -60,6 +61,7 @@ public sealed class AppSettings
             LastVisitedFolder = LastVisitedFolder,
             ViewerBackgroundColor = ViewerBackgroundColor,
             DefaultViewerZoomMode = DefaultViewerZoomMode,
+            EnableImagePrefetching = EnableImagePrefetching,
             ExternalEditorPath = ExternalEditorPath,
             ExternalEditorArguments = ExternalEditorArguments
         };

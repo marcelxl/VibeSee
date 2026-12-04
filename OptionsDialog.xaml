@@ -227,6 +227,11 @@
                             <ComboBoxItem Content="Fit Height" Tag="FitHeight" />
                             <ComboBoxItem Content="Actual Size (1:1)" Tag="ActualSize" />
                         </ComboBox>
+                        <CheckBox x:Name="EnableImagePrefetchingCheckBox"
+                                  Content="Pre-fetch adjacent images for faster browsing"
+                                  Checked="OptionChanged"
+                                  Unchecked="OptionChanged"
+                                  Margin="0,18,0,0" />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

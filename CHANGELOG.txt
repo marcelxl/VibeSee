@@ -1,5 +1,9 @@
 VibeSee - Changelog
 
+Version 1.3.0 (in development)
+- Added asynchronous, direction-aware neighbor pre-fetching for the Viewer with a bounded in-memory cache, in-flight decode deduplication, stale-file validation, cancellation, and immediate invalidation after Viewer file changes.
+- Added a Viewer option to disable adjacent-image pre-fetching on low-memory systems.
+
 Version 1.2.0 (2026-12-03)
 - Added a polished Windows 11 Browser layout with theme-aware slim scrollbars, refined toolbars and address bar, rounded file rows, an improved Quick Preview card, richer file metadata, and a clearer status bar.
 - Added complete System, Light, and Dark themes with live Windows appearance tracking and native dark title bars across windows and dialogs.

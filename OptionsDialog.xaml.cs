@@ -40,6 +40,7 @@ public partial class OptionsDialog : Window
         CustomColorTextBox.Text = _draft.ViewerBackgroundColor;
         SelectColorPreset(_draft.ViewerBackgroundColor);
         SelectZoomMode(_draft.DefaultViewerZoomMode);
+        EnableImagePrefetchingCheckBox.IsChecked = _draft.EnableImagePrefetching;
         ExternalEditorPathTextBox.Text = _draft.ExternalEditorPath;
         ExternalEditorArgumentsTextBox.Text = _draft.ExternalEditorArguments;
     }
@@ -51,6 +52,7 @@ public partial class OptionsDialog : Window
             _draft.RememberWindowBounds = RememberBoundsCheckBox.IsChecked == true;
             _draft.StartInLastFolder = StartInLastFolderCheckBox.IsChecked == true;
             _draft.ShowHiddenAndSystemFiles = ShowHiddenAndSystemFilesCheckBox.IsChecked == true;
+            _draft.EnableImagePrefetching = EnableImagePrefetchingCheckBox.IsChecked == true;
         }
     }
 

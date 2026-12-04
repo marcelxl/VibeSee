@@ -25,6 +25,7 @@ public partial class ViewerWindow : Window
     private readonly List<ImageEntry> _images;
     private readonly AppSettingsService _settingsService = AppSettingsService.Instance;
     private readonly ImageCacheService _cache;
+    private readonly ImagePrefetchCacheService _prefetchCache = new();
     private readonly ImagePropertiesService _imageProperties;
     private readonly Func<string, Task>? _imageDeletedCallback;
     private readonly DispatcherTimer _slideshowTimer;
@@ -34,9 +35,10 @@ public partial class ViewerWindow : Window
     private readonly bool _startSlideshow;
     private readonly List<int> _slideshowOrder = [];
     private CancellationTokenSource? _loadCancellation;
-    private CancellationTokenSource? _prefetchCancellation;
     private int _index;
     private long _loadGeneration;
+    private long _navigationRequest;
+    private int _navigationDirection = 1;
     private double _scale = 1;
     private double _fitScale = 1;
     private ViewerZoomMode _zoomMode = ViewerZoomMode.FitToWindow;
@@ -50,6 +52,7 @@ public partial class ViewerWindow : Window
     private string? _currentPath;
     private ViewerZoomMode? _configuredZoomMode;
     private bool _navigationPending;
+    private bool _navigationInProgress;
     private bool _closePromptActive;
     private bool _allowClose;
     private bool _settingsPersisted;
@@ -103,7 +106,7 @@ public partial class ViewerWindow : Window
         _overlayTimer.Tick += OverlayTimer_Tick;
         _statusResetTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2500) };
         _statusResetTimer.Tick += StatusResetTimer_Tick;
-        _cache.BackgroundDecodeFailed += Cache_BackgroundDecodeFailed;
+        _prefetchCache.BackgroundDecodeFailed += Cache_BackgroundDecodeFailed;
 
         Loaded += ViewerWindow_Loaded;
         StateChanged += ViewerWindow_StateChanged;
@@ -149,10 +152,11 @@ public partial class ViewerWindow : Window
 
         UpdateRotationCommands(entry.FullPath);
         var generation = ++_loadGeneration;
-        _loadCancellation?.Cancel();
-        _loadCancellation?.Dispose();
-        _loadCancellation = new CancellationTokenSource();
-        var token = _loadCancellation.Token;
+        var previousCancellation = _loadCancellation;
+        var loadCancellation = new CancellationTokenSource();
+        _loadCancellation = loadCancellation;
+        previousCancellation?.Cancel();
+        var token = loadCancellation.Token;
         var rotation = _rotation;
         ViewerFileName.Text = entry.Name;
         ViewerFileIcon.Source = ShellIconService.GetFileIcon(Path.GetExtension(entry.FullPath));
@@ -164,11 +168,17 @@ public partial class ViewerWindow : Window
         ViewerMessage.Text = "Loading image...";
         Title = $"{entry.Name} - {_windowTitle}";
         var propertiesTask = Task.Run(() => _imageProperties.GetProperties(entry.FullPath, rotation));
+        _prefetchCache.SetCurrentWindow(_images, _index, _navigationDirection);
 
         try
         {
             var stopwatch = Stopwatch.StartNew();
-            var image = await _cache.GetImageAsync(entry, token);
+            var cacheHit = _prefetchCache.TryGetCachedImage(entry.FullPath, out var image);
+            if (!cacheHit)
+            {
+                image = await _prefetchCache.GetImageAsync(entry, token);
+            }
+
             if (generation != _loadGeneration || token.IsCancellationRequested)
             {
                 return;
@@ -184,16 +194,12 @@ public partial class ViewerWindow : Window
             ImageTranslation.Y = 0;
             ApplyViewerZoomMode(_zoomMode);
             UpdateSlideshowCommands();
+            PrefetchNeighbors();
             var properties = await propertiesTask;
             if (generation == _loadGeneration && _rotation == rotation)
             {
                 ViewerProperties.Text = string.IsNullOrEmpty(properties) ? "Unavailable" : properties;
             }
-
-            _prefetchCancellation?.Cancel();
-            _prefetchCancellation?.Dispose();
-            _prefetchCancellation = new CancellationTokenSource();
-            _ = _cache.PrefetchAroundAsync(_images, _index, _prefetchCancellation.Token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -208,6 +214,15 @@ public partial class ViewerWindow : Window
                 ViewerLoadTime.Text = "Unavailable";
                 UpdateSlideshowCommands();
             }
+        }
+        finally
+        {
+            if (ReferenceEquals(_loadCancellation, loadCancellation))
+            {
+                _loadCancellation = null;
+            }
+
+            loadCancellation.Dispose();
         }
     }
 
@@ -762,10 +777,10 @@ public partial class ViewerWindow : Window
                 }
                 break;
             case Key.Home:
-                await NavigateToAsync(0);
+                await NavigateToAsync(0, -1);
                 break;
             case Key.End:
-                await NavigateToAsync(_images.Count - 1);
+                await NavigateToAsync(_images.Count - 1, 1);
                 break;
             case Key.Delete:
                 if (Keyboard.Modifiers == ModifierKeys.Shift)
@@ -818,12 +833,12 @@ public partial class ViewerWindow : Window
         }
 
         var next = (_index + delta + _images.Count) % _images.Count;
-        _ = NavigateToAsync(next);
+        _ = NavigateToAsync(next, Math.Sign(delta));
     }
 
-    private async Task NavigateToAsync(int index)
+    private async Task NavigateToAsync(int index, int direction)
     {
-        if (_images.Count == 0 || _navigationPending)
+        if (_images.Count == 0 || _navigationPending && !_navigationInProgress)
         {
             return;
         }
@@ -834,7 +849,10 @@ public partial class ViewerWindow : Window
             return;
         }
 
+        var request = ++_navigationRequest;
+        _navigationDirection = direction >= 0 ? 1 : -1;
         _navigationPending = true;
+        _navigationInProgress = true;
         try
         {
             if (!await ResolvePendingRotationAsync())
@@ -856,8 +874,29 @@ public partial class ViewerWindow : Window
         }
         finally
         {
-            _navigationPending = false;
+            if (request == _navigationRequest)
+            {
+                _navigationPending = false;
+                _navigationInProgress = false;
+                UpdateSlideshowCommands();
+            }
         }
+    }
+
+    private void PrefetchNeighbors()
+    {
+        if (!_settingsService.Current.EnableImagePrefetching ||
+            _images.Count < 2)
+        {
+            return;
+        }
+
+        var wrap = !_slideshowActive || SlideshowOptions.Current.Loop;
+        _ = _prefetchCache.PrefetchAroundAsync(
+            _images,
+            _index,
+            _navigationDirection,
+            wrap);
     }
 
     private async Task DeleteCurrentImageAsync(bool permanently = false)
@@ -911,6 +950,7 @@ public partial class ViewerWindow : Window
             }
 
             _cache.Invalidate(path);
+            _prefetchCache.Invalidate(path);
             _imageProperties.Invalidate(path);
             _images.RemoveAt(deletedIndex);
             if (_imageDeletedCallback is not null)
@@ -987,15 +1027,11 @@ public partial class ViewerWindow : Window
 
             var newPath = FileRenameService.Rename(
                 oldPath, dialog.NewName, isDirectory: false, _cache, _imageProperties);
+            _prefetchCache.Invalidate(oldPath);
+            _prefetchCache.Invalidate(newPath);
             var oldEntry = _images[_index];
             _loadGeneration++;
             _loadCancellation?.Cancel();
-            _loadCancellation?.Dispose();
-            _loadCancellation = null;
-            _prefetchCancellation?.Cancel();
-            _prefetchCancellation?.Dispose();
-            _prefetchCancellation = null;
-
             if (!new FileSystemImageSource().IsSupportedImage(newPath))
             {
                 _images.RemoveAt(_index);
@@ -1026,7 +1062,6 @@ public partial class ViewerWindow : Window
             var renamedEntry = new ImageEntry(newPath, oldEntry.Length, oldEntry.LastWriteTimeUtc);
             _images[_index] = renamedEntry;
             _currentPath = newPath;
-            _prefetchCancellation = new CancellationTokenSource();
 
             ViewerFileName.Text = renamedEntry.Name;
             ViewerFileIcon.Source = ShellIconService.GetFileIcon(Path.GetExtension(newPath));
@@ -1049,7 +1084,8 @@ public partial class ViewerWindow : Window
             }
 
             _ = UpdateImagePropertiesAsync(renamedEntry, _loadGeneration, _rotation);
-            _ = _cache.PrefetchAroundAsync(_images, _index, _prefetchCancellation.Token);
+            _prefetchCache.SetCurrentWindow(_images, _index, _navigationDirection);
+            PrefetchNeighbors();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                            ArgumentException or NotSupportedException or SecurityException)
@@ -1095,6 +1131,7 @@ public partial class ViewerWindow : Window
             var degrees = _rotation;
             await Task.Run(() => LosslessJpegOrientationService.SaveRotation(path, degrees));
             _cache.Invalidate(path);
+            _prefetchCache.Invalidate(path);
             _imageProperties.Invalidate(path);
             ResetRotation();
             await LoadCurrentImageAsync();
@@ -1308,7 +1345,7 @@ public partial class ViewerWindow : Window
         _slideshowAdvancePending = true;
         try
         {
-            await NavigateToAsync(nextIndex.Value);
+            await NavigateToAsync(nextIndex.Value, 1);
         }
         finally
         {
@@ -1366,7 +1403,7 @@ public partial class ViewerWindow : Window
 
         ResetSlideshowInterval();
         var nextIndex = (_index + direction + _images.Count) % _images.Count;
-        await NavigateToAsync(nextIndex);
+        await NavigateToAsync(nextIndex, direction);
     }
 
     private void ResetSlideshowInterval()
@@ -1568,7 +1605,7 @@ public partial class ViewerWindow : Window
         try
         {
             var entry = _images[_index];
-            var image = await _cache.GetImageAsync(entry, CancellationToken.None);
+            var image = await _prefetchCache.GetImageAsync(entry, CancellationToken.None);
             if (!entry.FullPath.Equals(CurrentPath, StringComparison.OrdinalIgnoreCase))
             {
                 return;
@@ -1641,6 +1678,13 @@ public partial class ViewerWindow : Window
 
     private void ShowViewerTimestampResult(TimestampApplyResult result)
     {
+        if (result.UpdatedCount > 0 && !string.IsNullOrEmpty(CurrentPath))
+        {
+            _prefetchCache.Invalidate(CurrentPath);
+            _imageProperties.Invalidate(CurrentPath);
+            PrefetchNeighbors();
+        }
+
         if (result.FailedCount > 0)
         {
             ShowTransientStatus(
@@ -1721,7 +1765,7 @@ public partial class ViewerWindow : Window
         try
         {
             var entry = _images[_index];
-            var image = await _cache.GetImageAsync(entry, CancellationToken.None);
+            var image = await _prefetchCache.GetImageAsync(entry, CancellationToken.None);
             if (!entry.FullPath.Equals(CurrentPath, StringComparison.OrdinalIgnoreCase))
             {
                 return;
@@ -1809,6 +1853,7 @@ public partial class ViewerWindow : Window
             var status = ShellService.OpenInExternalEditor(path, _settingsService.Current);
             if (status == ShellOperationStatus.Started)
             {
+                _prefetchCache.Invalidate(path);
                 return;
             }
 
@@ -1922,7 +1967,7 @@ public partial class ViewerWindow : Window
                 var movedIndex = _index;
                 _loadGeneration++;
                 _loadCancellation?.Cancel();
-                _prefetchCancellation?.Cancel();
+                _prefetchCache.Invalidate(sourcePath);
                 _images.RemoveAt(movedIndex);
                 if (_imageDeletedCallback is not null)
                 {
@@ -2080,10 +2125,9 @@ public partial class ViewerWindow : Window
         RestoreCursor();
         _loadGeneration++;
         _loadCancellation?.Cancel();
-        _loadCancellation?.Dispose();
-        _prefetchCancellation?.Cancel();
-        _prefetchCancellation?.Dispose();
-        _cache.BackgroundDecodeFailed -= Cache_BackgroundDecodeFailed;
+        _prefetchCache.BackgroundDecodeFailed -= Cache_BackgroundDecodeFailed;
+        _prefetchCache.Dispose();
+        ViewerImage.Source = null;
         _settingsService.SettingsChanged -= SettingsService_SettingsChanged;
     }
 
@@ -2104,6 +2148,15 @@ public partial class ViewerWindow : Window
 
     private void ApplyViewerSettings(AppSettings settings)
     {
+        _prefetchCache.SetEnabled(settings.EnableImagePrefetching);
+        if (settings.EnableImagePrefetching &&
+            _images.Count > 0 &&
+            ViewerImage.Source is not null)
+        {
+            _prefetchCache.SetCurrentWindow(_images, _index, _navigationDirection);
+            PrefetchNeighbors();
+        }
+
         if (AppSettingsService.IsValidColor(settings.ViewerBackgroundColor))
         {
             var background = (Brush)new BrushConverter().ConvertFromString(settings.ViewerBackgroundColor)!;
