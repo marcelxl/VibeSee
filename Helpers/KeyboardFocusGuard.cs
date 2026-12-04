@@ -42,7 +42,7 @@ internal static class KeyboardFocusGuard
     {
         for (var current = source; current is not null; current = GetParent(current))
         {
-            if (current is ListView or ListViewItem or TreeView or TreeViewItem)
+            if (current is ListBox or ListBoxItem or TreeView or TreeViewItem)
             {
                 return true;
             }
