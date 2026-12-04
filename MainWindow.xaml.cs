@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections;
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -12,6 +13,7 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using VibeSee.Models;
@@ -29,10 +31,10 @@ public partial class MainWindow : Window
     private readonly AppSettingsService _settingsService = AppSettingsService.Instance;
     private readonly ImageCacheService _imageCache = new();
     private readonly ImagePropertiesService _imageProperties = new();
-    private readonly ObservableCollection<ImageEntry> _images = [];
-    private readonly ObservableCollection<BrowserEntry> _browserEntries = [];
+    private List<ImageEntry> _images = [];
+    private ObservableCollection<BrowserEntry> _browserEntries = [];
     private readonly ObservableCollection<FolderTreeNode> _folderTreeNodes = [];
-    private readonly ListCollectionView _browserView;
+    private ListCollectionView _browserView;
     private readonly DispatcherTimer _folderRefreshDebounceTimer;
     private readonly DispatcherTimer _typeAheadResetTimer;
     private readonly DispatcherTimer _statusResetTimer;
@@ -48,6 +50,7 @@ public partial class MainWindow : Window
     private long _navigationVersion;
     private long _folderTreeVersion;
     private long _previewGeneration;
+    private long _sortVersion;
     private bool _syncingSelection;
     private bool _syncingTree;
     private bool _thumbnailMode;
@@ -70,8 +73,7 @@ public partial class MainWindow : Window
         Title = $"VibeSee {version.ToString(3)}";
         _startPath = startPath;
         _startFullscreen = startFullscreen;
-        _browserView = (ListCollectionView)CollectionViewSource.GetDefaultView(_browserEntries);
-        _browserView.CustomSort = new BrowserEntryComparer(_sortProperty, _sortDirection);
+        _browserView = new ListCollectionView(_browserEntries);
         _folderRefreshDebounceTimer = new DispatcherTimer
         {
             Interval = TimeSpan.FromMilliseconds(300)
@@ -413,14 +415,33 @@ public partial class MainWindow : Window
 
         if (path.Equals(ComputerPath, StringComparison.OrdinalIgnoreCase))
         {
+            CancelActiveNavigation();
             await NavigateToComputerAsync();
             return;
         }
 
+        var pathNavigationVersion = CancelActiveNavigation();
         try
         {
-            var fullPath = Path.GetFullPath(path);
-            if (File.Exists(fullPath))
+            var target = await Task.Run(() =>
+            {
+                var fullPath = Path.GetFullPath(path);
+                if (File.Exists(fullPath))
+                {
+                    return (FullPath: fullPath, IsFile: true);
+                }
+
+                return Directory.Exists(fullPath)
+                    ? (FullPath: fullPath, IsFile: false)
+                    : throw new DirectoryNotFoundException($"The path does not exist: {fullPath}");
+            });
+            if (!IsCurrentNavigation(pathNavigationVersion))
+            {
+                return;
+            }
+
+            var fullPath = target.FullPath;
+            if (target.IsFile)
             {
                 if (!_imageSource.IsSupportedImage(fullPath))
                 {
@@ -447,24 +468,23 @@ public partial class MainWindow : Window
                 return;
             }
 
-            if (!Directory.Exists(fullPath))
-            {
-                throw new DirectoryNotFoundException($"The path does not exist: {fullPath}");
-            }
-
             await NavigateToFolderAsync(fullPath, synchronizeTree: true);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                            ArgumentException or NotSupportedException or
                                            System.Security.SecurityException)
         {
-            SetStatusMessage($"Cannot open path: {exception.Message}");
+            if (IsCurrentNavigation(pathNavigationVersion))
+            {
+                SetStatusMessage($"Cannot open path: {exception.Message}");
+            }
         }
     }
 
     private async Task NavigateToFolderAsync(string path, bool synchronizeTree, string? selectPathAfterNavigation = null)
     {
         var navigationVersion = Interlocked.Increment(ref _navigationVersion);
+        Interlocked.Increment(ref _sortVersion);
         CancelImagePropertiesScan();
         CancelThumbnailLoad();
         CancelPreviewLoad();
@@ -488,39 +508,26 @@ public partial class MainWindow : Window
             PreviewImage.Source = null;
             PreviewMessage.Text = "Select an image to preview";
             QuickPreviewCaption.Text = string.Empty;
-            _browserEntries.Clear();
-            _images.Clear();
+            ReplaceBrowserEntries([], navigationVersion);
             UpdateBrowserCommands();
             UpdateImageCommands(null);
             UpdateSlideshowCommands();
 
+            var parentPath = IsPathRoot(fullPath)
+                ? ComputerPath
+                : Directory.GetParent(fullPath)?.FullName;
             var contents = await _imageSource.GetFolderContentsAsync(
-                fullPath, _settingsService.Current.ShowHiddenAndSystemFiles, folderLoadToken);
+                fullPath,
+                _settingsService.Current.ShowHiddenAndSystemFiles,
+                new BrowserEntryComparer(_sortProperty, _sortDirection),
+                parentPath,
+                folderLoadToken);
             if (!IsCurrentFolderNavigation(fullPath, folderLoadToken, navigationVersion))
             {
                 return;
             }
 
-            var parent = Directory.GetParent(fullPath)?.FullName;
-            if (IsPathRoot(fullPath))
-            {
-                _browserEntries.Add(BrowserEntry.ParentDirectory(ComputerPath));
-            }
-            else if (parent is not null)
-            {
-                _browserEntries.Add(BrowserEntry.ParentDirectory(parent));
-            }
-
-            foreach (var entry in contents.Entries)
-            {
-                _browserEntries.Add(entry);
-                if (entry.Image is not null)
-                {
-                    _images.Add(entry.Image);
-                }
-            }
-
-            _browserView.Refresh();
+            ReplaceBrowserEntries(contents.Entries, navigationVersion);
             UpdateSlideshowCommands();
             StatusPosition.Text = $"0 / {GetNavigableEntryCount()}";
             if (_images.Count == 0)
@@ -532,7 +539,11 @@ public partial class MainWindow : Window
             else
             {
                 PreviewMessage.Text = string.Empty;
-                StartThumbnailLoad(_images.ToArray(), navigationVersion);
+                if (_thumbnailMode)
+                {
+                    StartThumbnailLoad(_images.ToArray(), navigationVersion);
+                }
+
                 StartImagePropertiesScan(navigationVersion);
             }
 
@@ -567,8 +578,7 @@ public partial class MainWindow : Window
                 return;
             }
 
-            _browserEntries.Clear();
-            _images.Clear();
+            ReplaceBrowserEntries([], navigationVersion);
             UpdateBrowserCommands();
             UpdateSlideshowCommands();
             UpdateImageCommands(null);
@@ -593,6 +603,7 @@ public partial class MainWindow : Window
     private async Task NavigateToComputerAsync(string? selectDrivePath = null)
     {
         var navigationVersion = Interlocked.Increment(ref _navigationVersion);
+        Interlocked.Increment(ref _sortVersion);
         CancelImagePropertiesScan();
         CancelThumbnailLoad();
         CancelPreviewLoad();
@@ -608,25 +619,20 @@ public partial class MainWindow : Window
 
             PreviewImage.Source = null;
             PreviewMessage.Text = string.Empty;
-            _browserEntries.Clear();
-            _images.Clear();
+            ReplaceBrowserEntries([], navigationVersion);
             UpdateBrowserCommands();
             UpdateImageCommands(null);
             UpdateSlideshowCommands();
 
-            var drives = await _imageSource.GetComputerEntriesAsync(folderLoadToken);
+            var drives = await _imageSource.GetComputerEntriesAsync(
+                new BrowserEntryComparer(_sortProperty, _sortDirection), folderLoadToken);
             if (folderLoadToken.IsCancellationRequested || !IsCurrentNavigation(navigationVersion) ||
                 !_isComputerView)
             {
                 return;
             }
 
-            foreach (var drive in drives)
-            {
-                _browserEntries.Add(drive);
-            }
-
-            _browserView.Refresh();
+            ReplaceBrowserEntries(drives, navigationVersion);
             StatusPosition.Text = $"0 / {drives.Count}";
             ClearSelectionStatus();
             PreviewImage.Source = null;
@@ -650,7 +656,7 @@ public partial class MainWindow : Window
                 return;
             }
 
-            _browserEntries.Clear();
+            ReplaceBrowserEntries([], navigationVersion);
             ClearSelectionStatus();
             UpdateBrowserCommands();
             SetStatusMessage($"Could not enumerate drives: {exception.Message}");
@@ -774,6 +780,38 @@ public partial class MainWindow : Window
         !_isComputerView &&
         string.Equals(_currentDirectory, path, StringComparison.OrdinalIgnoreCase);
 
+    private long CancelActiveNavigation()
+    {
+        var navigationVersion = Interlocked.Increment(ref _navigationVersion);
+        Interlocked.Increment(ref _sortVersion);
+        CancelImagePropertiesScan();
+        CancelThumbnailLoad();
+        CancelPreviewLoad();
+        var folderLoadCancellation = _folderLoadCancellation;
+        _folderLoadCancellation = null;
+        CancelWithoutDisposing(folderLoadCancellation);
+        return navigationVersion;
+    }
+
+    private void ReplaceBrowserEntries(
+        IReadOnlyList<BrowserEntry> entries,
+        long navigationVersion)
+    {
+        if (!IsCurrentNavigation(navigationVersion))
+        {
+            return;
+        }
+
+        _browserEntries = new ObservableCollection<BrowserEntry>(entries);
+        _images = _browserEntries
+            .Select(entry => entry.Image)
+            .OfType<ImageEntry>()
+            .ToList();
+        _browserView = new ListCollectionView(_browserEntries);
+        DetailsList.ItemsSource = _browserView;
+        ThumbnailList.ItemsSource = _browserView;
+    }
+
     private static CancellationTokenSource ReplaceCancellationSource(
         ref CancellationTokenSource? current)
     {
@@ -841,56 +879,69 @@ public partial class MainWindow : Window
         CancellationToken cancellationToken,
         long navigationVersion)
     {
-        using var concurrency = new SemaphoreSlim(4, 4);
+        var thumbnails = new ConcurrentQueue<(ImageEntry Entry, BitmapSource Thumbnail)>();
+        var errors = new ConcurrentQueue<(string Name, string Message)>();
         try
         {
-            var tasks = entries.Select(async entry =>
-            {
-                await concurrency.WaitAsync(cancellationToken);
-                try
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background, cancellationToken);
+            var nextIndex = -1;
+            var producer = Task.WhenAll(
+                Enumerable.Range(0, Math.Min(4, entries.Length))
+                .Select(_ => Task.Run(() =>
                 {
-                    var thumbnail = await Task.Run(
-                        () => ImageDecodeService.Decode(entry.FullPath, 120, cancellationToken),
-                        cancellationToken);
-                    if (!cancellationToken.IsCancellationRequested && IsCurrentNavigation(navigationVersion))
+                    while (true)
                     {
-                        await Dispatcher.InvokeAsync(() =>
+                        cancellationToken.ThrowIfCancellationRequested();
+                        var index = Interlocked.Increment(ref nextIndex);
+                        if (index >= entries.Length)
                         {
-                            if (!cancellationToken.IsCancellationRequested &&
-                                IsCurrentNavigation(navigationVersion) &&
-                                _images.Contains(entry))
-                            {
-                                entry.Thumbnail = thumbnail;
-                            }
-                        });
-                    }
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                }
-                catch (ObjectDisposedException) when (_isClosing || !IsCurrentNavigation(navigationVersion))
-                {
-                }
-                catch (Exception exception)
-                {
-                    if (IsCurrentNavigation(navigationVersion) && !cancellationToken.IsCancellationRequested)
-                    {
-                        await Dispatcher.InvokeAsync(() =>
-                        {
-                            if (IsCurrentNavigation(navigationVersion))
-                            {
-                                SetStatusMessage($"Thumbnail failed for {entry.Name}: {exception.Message}");
-                            }
-                        });
-                    }
-                }
-                finally
-                {
-                    concurrency.Release();
-                }
-            }).ToArray();
+                            return;
+                        }
 
-            await Task.WhenAll(tasks);
+                        var entry = entries[index];
+                        try
+                        {
+                            var thumbnail = ImageDecodeService.Decode(
+                                entry.FullPath, 120, cancellationToken);
+                            thumbnails.Enqueue((entry, thumbnail));
+                        }
+                        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                        {
+                            throw;
+                        }
+                        catch (Exception exception)
+                        {
+                            errors.Enqueue((entry.Name, exception.Message));
+                        }
+                    }
+                }, cancellationToken)));
+
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                await Task.Delay(50, cancellationToken);
+                if (!IsCurrentNavigation(navigationVersion) ||
+                    !ReferenceEquals(_thumbnailCancellation, cancellation))
+                {
+                    return;
+                }
+
+                for (var count = 0; count < 32 &&
+                     thumbnails.TryDequeue(out var update); count++)
+                {
+                    update.Entry.Thumbnail = update.Thumbnail;
+                }
+
+                if (errors.TryDequeue(out var error))
+                {
+                    SetStatusMessage($"Thumbnail failed for {error.Name}: {error.Message}");
+                }
+
+                if (producer.IsCompleted && thumbnails.IsEmpty)
+                {
+                    await producer;
+                    return;
+                }
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -1286,7 +1337,7 @@ public partial class MainWindow : Window
         _browserView.Cast<BrowserEntry>().TakeWhile(item => !ReferenceEquals(item, entry))
             .Count(item => !item.IsParentDirectory);
 
-    private void DetailsList_ColumnHeader_Click(object sender, RoutedEventArgs e)
+    private async void DetailsList_ColumnHeader_Click(object sender, RoutedEventArgs e)
     {
         if (e.OriginalSource is not GridViewColumnHeader { Role: not GridViewColumnHeaderRole.Padding } header ||
             header.Content is not string property)
@@ -1306,9 +1357,76 @@ public partial class MainWindow : Window
             _sortDirection = ListSortDirection.Ascending;
         }
 
-        _browserView.CustomSort = new BrowserEntryComparer(_sortProperty, _sortDirection);
-        _browserView.Refresh();
         UpdateSortIndicators(header, _sortDirection);
+        var navigationVersion = Volatile.Read(ref _navigationVersion);
+        var sortVersion = Interlocked.Increment(ref _sortVersion);
+        var entries = _browserEntries.ToArray();
+        var comparer = new BrowserEntryComparer(_sortProperty, _sortDirection);
+        var selectedPaths = GetSelectedEntries()
+            .Select(entry => entry.FullPath)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var sortedEntries = await Task.Run(() =>
+            {
+                Array.Sort(entries, comparer);
+                return entries;
+            });
+            if (!IsCurrentNavigation(navigationVersion) ||
+                sortVersion != Volatile.Read(ref _sortVersion))
+            {
+                return;
+            }
+
+            ReplaceBrowserEntries(sortedEntries, navigationVersion);
+            var list = _thumbnailMode ? ThumbnailList : DetailsList;
+            _syncingSelection = true;
+            try
+            {
+                list.SelectedItems.Clear();
+                foreach (var entry in _browserEntries)
+                {
+                    if (selectedPaths.Contains(entry.FullPath))
+                    {
+                        list.SelectedItems.Add(entry);
+                    }
+                }
+            }
+            finally
+            {
+                _syncingSelection = false;
+            }
+
+            UpdateBrowserCommands();
+            var selectedEntry = GetSelectedEntries().FirstOrDefault();
+            UpdateImageCommands(selectedEntry?.Image);
+            if (selectedEntry?.Image is { } selectedImage)
+            {
+                UpdateFileStatus(selectedImage);
+                _ = LoadPreviewAsync(selectedImage);
+            }
+            else
+            {
+                ClearSelectionStatus();
+                ClearQuickPreview();
+                if (selectedEntry is not null)
+                {
+                    StatusName.Text = selectedEntry.Name;
+                    StatusSize.Text = selectedEntry.LengthDisplay;
+                }
+            }
+
+            FocusFileList(navigationVersion);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or
+                                           OutOfMemoryException)
+        {
+            if (IsCurrentNavigation(navigationVersion) &&
+                sortVersion == Volatile.Read(ref _sortVersion))
+            {
+                SetStatusMessage($"Could not sort the file list: {exception.Message}");
+            }
+        }
     }
 
     private void UpdateSortIndicators(GridViewColumnHeader activeHeader, ListSortDirection direction)
@@ -1325,12 +1443,16 @@ public partial class MainWindow : Window
         }
     }
 
-    private sealed class BrowserEntryComparer(string property, ListSortDirection direction) : IComparer
+    private sealed class BrowserEntryComparer(string property, ListSortDirection direction) :
+        IComparer, IComparer<BrowserEntry>
     {
         public int Compare(object? leftValue, object? rightValue)
         {
-            var left = leftValue as BrowserEntry;
-            var right = rightValue as BrowserEntry;
+            return Compare(leftValue as BrowserEntry, rightValue as BrowserEntry);
+        }
+
+        public int Compare(BrowserEntry? left, BrowserEntry? right)
+        {
             if (ReferenceEquals(left, right))
             {
                 return 0;
@@ -2904,6 +3026,12 @@ public partial class MainWindow : Window
             _syncingSelection = false;
         }
 
+        CancelThumbnailLoad();
+        if (enabled && _images.Count > 0)
+        {
+            StartThumbnailLoad(_images.ToArray(), Volatile.Read(ref _navigationVersion));
+        }
+
         FocusFileList();
     }
 
@@ -3267,12 +3395,15 @@ public partial class MainWindow : Window
         CancellationToken token,
         long navigationVersion)
     {
+        var updates = new ConcurrentQueue<(ImageEntry Entry, string Properties)>();
+        var unavailableCount = 0;
         try
         {
             await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background, token);
             var nextIndex = -1;
-            var workers = Enumerable.Range(0, Math.Min(4, entries.Length))
-                .Select(_ => Task.Run(async () =>
+            var producer = Task.WhenAll(
+                Enumerable.Range(0, Math.Min(4, entries.Length))
+                .Select(_ => Task.Run(() =>
                 {
                     while (true)
                     {
@@ -3284,22 +3415,49 @@ public partial class MainWindow : Window
                         }
 
                         var entry = entries[index];
-                        var properties = _imageProperties.GetProperties(entry.FullPath);
-                        await Dispatcher.InvokeAsync(() =>
-                        {
-                            if (!token.IsCancellationRequested &&
-                                IsCurrentNavigation(navigationVersion) &&
-                                ReferenceEquals(_imagePropertiesCancellation, cancellation) &&
-                                _images.Contains(entry))
-                            {
-                                entry.ImageProperties = properties;
-                            }
-                        }, DispatcherPriority.Background, token).Task.ConfigureAwait(false);
+                        var properties = _imageProperties.GetProperties(entry.FullPath, 0, token);
+                        token.ThrowIfCancellationRequested();
+                        updates.Enqueue((entry, properties));
                     }
-                }, token))
-                .ToArray();
+                }, token)));
 
-            await Task.WhenAll(workers);
+            while (!token.IsCancellationRequested)
+            {
+                await Task.Delay(50, token);
+                var batch = new List<(ImageEntry Entry, string Properties)>(64);
+                while (batch.Count < 64 &&
+                       updates.TryDequeue(out var update))
+                {
+                    batch.Add(update);
+                }
+
+                if (!IsCurrentNavigation(navigationVersion) ||
+                    !ReferenceEquals(_imagePropertiesCancellation, cancellation))
+                {
+                    return;
+                }
+
+                foreach (var update in batch)
+                {
+                    update.Entry.ImageProperties = update.Properties;
+                    if (string.IsNullOrEmpty(update.Properties))
+                    {
+                        unavailableCount++;
+                    }
+                }
+
+                if (producer.IsCompleted && updates.IsEmpty)
+                {
+                    await producer;
+                    if (unavailableCount > 0)
+                    {
+                        SetStatusMessage(
+                            $"Image properties unavailable for {unavailableCount} item(s)");
+                    }
+
+                    return;
+                }
+            }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested ||
                                                  !IsCurrentNavigation(navigationVersion))
@@ -3621,6 +3779,15 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closing(object? sender, CancelEventArgs e)
     {
+        _isClosing = true;
+        Interlocked.Increment(ref _navigationVersion);
+        Interlocked.Increment(ref _sortVersion);
+        CancelThumbnailLoad();
+        var folderLoadCancellation = _folderLoadCancellation;
+        _folderLoadCancellation = null;
+        CancelWithoutDisposing(folderLoadCancellation);
+        CancelPreviewLoad();
+        CancelImagePropertiesScan();
         if (_settingsSaved)
         {
             return;
@@ -3659,6 +3826,7 @@ public partial class MainWindow : Window
         _isClosing = true;
         Interlocked.Increment(ref _navigationVersion);
         Interlocked.Increment(ref _folderTreeVersion);
+        Interlocked.Increment(ref _sortVersion);
         DisposeFolderWatcher();
         _typeAheadResetTimer.Stop();
         _statusResetTimer.Stop();

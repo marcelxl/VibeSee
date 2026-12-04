@@ -19,6 +19,8 @@ VibeSee is a focused Windows 11 image browser that reads the filesystem directly
 
 - Asynchronous, direction-aware Viewer neighbor image pre-fetching backed by a bounded in-memory cache, with in-flight decode deduplication, stale-file validation, cancellation, and immediate invalidation after file changes.
 - An Options -> Viewer toggle for enabling or disabling adjacent-image pre-fetching on systems with different performance or memory needs.
+- Non-blocking, cancellable large-folder loading: directory enumeration and active-column sorting run off the UI thread, and the Browser updates in one collection swap.
+- Progressive, header-only image metadata enrichment with bounded concurrency and batched UI updates, keeping keyboard navigation and recycling-virtualized Details scrolling fluid in folders with thousands of files.
 - Keyboard-first Browser and Viewer workflows with an in-app `F1` shortcut catalog.
 - System, Light, neutral Windows 11 Dark, and Warm themes, with a live Theme preview in Options and safe revert when canceled.
 - Four-way live theme selection across the Browser and Viewer, including Windows theme tracking and native Windows 11 title bars.

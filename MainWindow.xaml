@@ -427,6 +427,8 @@
                           PreviewTextInput="FileList_PreviewTextInput"
                           GridViewColumnHeader.Click="DetailsList_ColumnHeader_Click"
                           ScrollViewer.CanContentScroll="True"
+                          VirtualizingPanel.IsVirtualizing="True"
+                          VirtualizingPanel.VirtualizationMode="Recycling"
                           ContextMenuOpening="FileList_ContextMenuOpening">
                     <ListView.ContextMenu>
                         <ContextMenu>
