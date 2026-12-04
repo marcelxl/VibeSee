@@ -1,6 +1,6 @@
 #ifndef AppVersion
   #if GetEnv("VIBESEE_APP_VERSION") == ""
-    #define AppVersion "1.2.0"
+    #define AppVersion "1.4.0"
   #else
     #define AppVersion GetEnv("VIBESEE_APP_VERSION")
   #endif
@@ -23,10 +23,6 @@ OutputBaseFilename=VibeSee-Setup-{#AppVersion}
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
-WizardResizable=no
-WizardImageStretch=no
-WizardImageFile=wizard-sidebar.bmp
-WizardSmallImageFile=wizard-small.bmp
 
 [Tasks]
 Name: "fileassoc"; Description: "Associate image files with VibeSee"; GroupDescription: "File associations:"; Flags: unchecked
