@@ -16,6 +16,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.VisualBasic.FileIO;
 using VisualBasicFileSystem = Microsoft.VisualBasic.FileIO.FileSystem;
+using VibeSee.Helpers;
 using VibeSee.Models;
 using VibeSee.Services;
 
@@ -590,7 +591,9 @@ public partial class ViewerWindow : Window
         if (e.Key == Key.Enter &&
             Keyboard.Modifiers == ModifierKeys.None &&
             (OwnedWindows.Cast<Window>().Any(window => window.IsVisible) ||
-             IsEnterOwnedByFocusedControl()))
+             KeyboardFocusGuard.IsMenuOrInteractiveControlFocused(
+                 this,
+                 e.OriginalSource as DependencyObject)))
         {
             return;
         }
@@ -840,9 +843,6 @@ public partial class ViewerWindow : Window
             e.Handled = true;
         }
     }
-
-    private static bool IsEnterOwnedByFocusedControl() =>
-        Keyboard.FocusedElement is TextBoxBase or PasswordBox or ComboBox or DatePicker or ButtonBase or MenuItem;
 
     private void Navigate(int delta)
     {

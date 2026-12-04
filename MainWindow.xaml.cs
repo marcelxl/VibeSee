@@ -16,6 +16,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using VibeSee.Helpers;
 using VibeSee.Models;
 using VibeSee.Services;
 using VisualBasicFileSystem = Microsoft.VisualBasic.FileIO.FileSystem;
@@ -31,6 +32,7 @@ public partial class MainWindow : Window
     private readonly AppSettingsService _settingsService = AppSettingsService.Instance;
     private readonly ImageCacheService _imageCache = new();
     private readonly ImagePropertiesService _imageProperties = new();
+    private readonly QuickPreviewCacheService _quickPreviewCache = new();
     private List<ImageEntry> _images = [];
     private ObservableCollection<BrowserEntry> _browserEntries = [];
     private readonly ObservableCollection<FolderTreeNode> _folderTreeNodes = [];
@@ -43,13 +45,13 @@ public partial class MainWindow : Window
     private FileSystemWatcher? _folderWatcher;
     private CancellationTokenSource? _thumbnailCancellation;
     private CancellationTokenSource? _folderLoadCancellation;
-    private CancellationTokenSource? _previewCancellation;
+    private CancellationTokenSource? _quickPreviewCancellation;
     private CancellationTokenSource? _imagePropertiesCancellation;
     private string? _currentDirectory;
     private string _typeAheadBuffer = string.Empty;
     private long _navigationVersion;
     private long _folderTreeVersion;
-    private long _previewGeneration;
+    private long _quickPreviewRequestId;
     private long _sortVersion;
     private bool _syncingSelection;
     private bool _syncingTree;
@@ -487,7 +489,7 @@ public partial class MainWindow : Window
         Interlocked.Increment(ref _sortVersion);
         CancelImagePropertiesScan();
         CancelThumbnailLoad();
-        CancelPreviewLoad();
+        CancelQuickPreviewLoad();
         var fullPath = Path.GetFullPath(path);
         var folderLoadCancellation = ReplaceCancellationSource(ref _folderLoadCancellation);
         var folderLoadToken = folderLoadCancellation.Token;
@@ -606,7 +608,7 @@ public partial class MainWindow : Window
         Interlocked.Increment(ref _sortVersion);
         CancelImagePropertiesScan();
         CancelThumbnailLoad();
-        CancelPreviewLoad();
+        CancelQuickPreviewLoad();
         DisposeFolderWatcher();
         var folderLoadCancellation = ReplaceCancellationSource(ref _folderLoadCancellation);
         var folderLoadToken = folderLoadCancellation.Token;
@@ -786,7 +788,7 @@ public partial class MainWindow : Window
         Interlocked.Increment(ref _sortVersion);
         CancelImagePropertiesScan();
         CancelThumbnailLoad();
-        CancelPreviewLoad();
+        CancelQuickPreviewLoad();
         var folderLoadCancellation = _folderLoadCancellation;
         _folderLoadCancellation = null;
         CancelWithoutDisposing(folderLoadCancellation);
@@ -852,12 +854,12 @@ public partial class MainWindow : Window
         CancelWithoutDisposing(cancellation);
     }
 
-    private void CancelPreviewLoad()
+    private void CancelQuickPreviewLoad()
     {
-        var cancellation = _previewCancellation;
-        _previewCancellation = null;
+        var cancellation = _quickPreviewCancellation;
+        _quickPreviewCancellation = null;
         CancelWithoutDisposing(cancellation);
-        _previewGeneration++;
+        Interlocked.Increment(ref _quickPreviewRequestId);
     }
 
     private void StartThumbnailLoad(ImageEntry[] entries, long navigationVersion)
@@ -997,43 +999,64 @@ public partial class MainWindow : Window
         }
 
         UpdateFileStatus(image);
-        _ = LoadPreviewAsync(image);
+        LoadQuickPreview(image);
     }
 
     private void ClearQuickPreview()
     {
-        CancelPreviewLoad();
+        CancelQuickPreviewLoad();
         PreviewImage.Source = null;
         PreviewMessage.Text = string.Empty;
         QuickPreviewCaption.Text = string.Empty;
     }
 
-    private async Task LoadPreviewAsync(ImageEntry entry)
+    private void LoadQuickPreview(ImageEntry entry)
     {
+        CancelQuickPreviewLoad();
+        var requestId = Volatile.Read(ref _quickPreviewRequestId);
         var navigationVersion = Volatile.Read(ref _navigationVersion);
-        var cancellation = ReplaceCancellationSource(ref _previewCancellation);
-        var token = cancellation.Token;
-        var generation = ++_previewGeneration;
-        PreviewMessage.Text = "Loading preview...";
+        if (_quickPreviewCache.TryGet(
+                entry.FullPath,
+                entry.LastWriteTimeUtc,
+                entry.Length,
+                out var cachedPreview) &&
+            cachedPreview is not null)
+        {
+            PublishQuickPreview(
+                entry,
+                cachedPreview,
+                requestId,
+                navigationVersion);
+            return;
+        }
 
+        var cancellation = new CancellationTokenSource();
+        _quickPreviewCancellation = cancellation;
+        _ = LoadQuickPreviewAsync(entry, cancellation, cancellation.Token, requestId, navigationVersion);
+    }
+
+    private async Task LoadQuickPreviewAsync(
+        ImageEntry entry,
+        CancellationTokenSource cancellation,
+        CancellationToken token,
+        long requestId,
+        long navigationVersion)
+    {
         try
         {
-            var metadataTask = Task.Run(() => ImageDecodeService.ReadMetadata(entry.FullPath, token), token);
-            var previewTask = Task.Run(() => ImageDecodeService.Decode(entry.FullPath, 320, token), token);
-            await Task.WhenAll(metadataTask, previewTask);
-            if (generation != _previewGeneration || token.IsCancellationRequested ||
-                !IsCurrentNavigation(navigationVersion) || !_images.Contains(entry))
+            await Task.Delay(50, token);
+            var preview = await QuickPreviewCacheService.DecodeAsync(entry.FullPath, token);
+            if (!IsCurrentQuickPreviewRequest(entry, requestId, navigationVersion, token))
             {
                 return;
             }
 
-            PreviewImage.Source = previewTask.Result;
-            PreviewMessage.Text = string.Empty;
-            var metadata = metadataTask.Result;
-            StatusResolution.Text = $"{metadata.Width}x{metadata.Height}";
-            StatusDepth.Text = $"{metadata.BitsPerPixel}-bit";
-            QuickPreviewCaption.Text =
-                $"{metadata.Width} × {metadata.Height} · {entry.Extension.TrimStart('.').ToUpperInvariant()}";
+            _quickPreviewCache.Add(
+                entry.FullPath,
+                entry.LastWriteTimeUtc,
+                entry.Length,
+                preview);
+            PublishQuickPreview(entry, preview, requestId, navigationVersion);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -1043,9 +1066,10 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            if (generation == _previewGeneration && IsCurrentNavigation(navigationVersion))
+            if (IsCurrentQuickPreviewRequest(entry, requestId, navigationVersion, token))
             {
                 PreviewImage.Source = null;
+                QuickPreviewCaption.Text = string.Empty;
                 if (!File.Exists(entry.FullPath))
                 {
                     PreviewMessage.Text = string.Empty;
@@ -1062,9 +1086,38 @@ public partial class MainWindow : Window
         }
         finally
         {
-            CompleteCancellationSource(ref _previewCancellation, cancellation);
+            CompleteCancellationSource(ref _quickPreviewCancellation, cancellation);
         }
     }
+
+    private void PublishQuickPreview(
+        ImageEntry entry,
+        QuickPreviewResult preview,
+        long requestId,
+        long navigationVersion)
+    {
+        if (!IsCurrentQuickPreviewRequest(entry, requestId, navigationVersion, CancellationToken.None))
+        {
+            return;
+        }
+
+        PreviewImage.Source = preview.Image;
+        PreviewMessage.Text = string.Empty;
+        StatusResolution.Text = $"{preview.OriginalWidth}x{preview.OriginalHeight}";
+        StatusDepth.Text = $"{preview.BitsPerPixel}-bit";
+        QuickPreviewCaption.Text =
+            $"{preview.OriginalWidth} × {preview.OriginalHeight} · {entry.Extension.TrimStart('.').ToUpperInvariant()}";
+    }
+
+    private bool IsCurrentQuickPreviewRequest(
+        ImageEntry entry,
+        long requestId,
+        long navigationVersion,
+        CancellationToken cancellationToken) =>
+        !cancellationToken.IsCancellationRequested &&
+        requestId == Volatile.Read(ref _quickPreviewRequestId) &&
+        IsCurrentNavigation(navigationVersion) &&
+        _images.Contains(entry);
 
     private void UpdateFileStatus(ImageEntry entry)
     {
@@ -1403,7 +1456,7 @@ public partial class MainWindow : Window
             if (selectedEntry?.Image is { } selectedImage)
             {
                 UpdateFileStatus(selectedImage);
-                _ = LoadPreviewAsync(selectedImage);
+                LoadQuickPreview(selectedImage);
             }
             else
             {
@@ -1757,6 +1810,15 @@ public partial class MainWindow : Window
         switch (e.Key)
         {
             case Key.Enter when Keyboard.Modifiers == ModifierKeys.None:
+                if (KeyboardFocusGuard.IsMenuOrInteractiveControlFocused(
+                        this,
+                        e.OriginalSource as DependencyObject) ||
+                    !KeyboardFocusGuard.IsBrowserNavigationFocused(
+                        e.OriginalSource as DependencyObject))
+                {
+                    break;
+                }
+
                 if (IsFileListFocused())
                 {
                     if (GetSelectedEntries().FirstOrDefault() is { } entry)
@@ -1764,9 +1826,16 @@ public partial class MainWindow : Window
                         await OpenBrowserEntryAsync(entry);
                     }
                 }
-                else if (GetSelectedEntries().FirstOrDefault() is not { Image: null })
+                else if (FolderTree.SelectedItem is FolderTreeNode folder)
                 {
-                    OpenViewer();
+                    if (folder.IsComputer)
+                    {
+                        await NavigateToComputerAsync();
+                    }
+                    else if (folder.Path is { } path)
+                    {
+                        await NavigateToFolderAsync(path, synchronizeTree: true);
+                    }
                 }
 
                 e.Handled = true;
@@ -2027,6 +2096,7 @@ public partial class MainWindow : Window
 
     private async Task RefreshFolderAsync(bool selectNextIfMissing, string? selectPathAfterRefresh)
     {
+        _quickPreviewCache.Clear();
         if (_isComputerView)
         {
             var selectedDrive = GetSelectedEntries().FirstOrDefault(entry => entry.IsDrive)?.FullPath;
@@ -2117,6 +2187,7 @@ public partial class MainWindow : Window
     private void FolderWatcher_Changed(object sender, FileSystemEventArgs e)
     {
         _imageProperties.Invalidate(e.FullPath);
+        _quickPreviewCache.Invalidate(e.FullPath);
         if (e.ChangeType == WatcherChangeTypes.Deleted && _imageSource.IsSupportedImage(e.FullPath))
         {
             _imageCache.Invalidate(e.FullPath);
@@ -2129,6 +2200,8 @@ public partial class MainWindow : Window
     {
         _imageProperties.Invalidate(e.OldFullPath);
         _imageProperties.Invalidate(e.FullPath);
+        _quickPreviewCache.Invalidate(e.OldFullPath);
+        _quickPreviewCache.Invalidate(e.FullPath);
         if (_imageSource.IsSupportedImage(e.OldFullPath))
         {
             _imageCache.Invalidate(e.OldFullPath);
@@ -2226,6 +2299,16 @@ public partial class MainWindow : Window
         {
             var target = FileRenameService.Rename(
                 selected.FullPath, dialog.NewName, selected.IsDirectory, _imageCache, _imageProperties);
+            if (selected.IsDirectory)
+            {
+                _quickPreviewCache.InvalidateDirectory(selected.FullPath);
+                _quickPreviewCache.InvalidateDirectory(target);
+            }
+            else
+            {
+                _quickPreviewCache.Invalidate(selected.FullPath);
+                _quickPreviewCache.Invalidate(target);
+            }
             _folderRefreshDebounceTimer.Stop();
             await RefreshFolderAsync(selectNextIfMissing: false, target);
             if (selected.IsDirectory)
@@ -2350,6 +2433,7 @@ public partial class MainWindow : Window
                     var imagePaths = GetImagesUnderDirectory(entry.FullPath, errors);
                     VisualBasicFileSystem.DeleteDirectory(entry.FullPath, VisualBasicUIOption.OnlyErrorDialogs,
                         VisualBasicRecycleOption.SendToRecycleBin);
+                    _quickPreviewCache.InvalidateDirectory(entry.FullPath);
                     foreach (var imagePath in imagePaths)
                     {
                         _imageCache.Invalidate(imagePath);
@@ -2360,6 +2444,7 @@ public partial class MainWindow : Window
                 {
                     VisualBasicFileSystem.DeleteFile(entry.FullPath, VisualBasicUIOption.OnlyErrorDialogs,
                         VisualBasicRecycleOption.SendToRecycleBin);
+                    _quickPreviewCache.Invalidate(entry.FullPath);
                     _imageCache.Invalidate(entry.FullPath);
                     _imageProperties.Invalidate(entry.FullPath);
                 }
@@ -2423,6 +2508,7 @@ public partial class MainWindow : Window
                     if (entry.Kind == BrowserEntryKind.Directory)
                     {
                         PermanentDeleteService.DeleteDirectory(entry.FullPath);
+                        _quickPreviewCache.InvalidateDirectory(entry.FullPath);
                         _imageCache.InvalidateDirectory(entry.FullPath);
                         _imageProperties.InvalidateDirectory(entry.FullPath);
                         deletedDirectory = true;
@@ -2430,6 +2516,7 @@ public partial class MainWindow : Window
                     else
                     {
                         PermanentDeleteService.DeleteFile(entry.FullPath);
+                        _quickPreviewCache.Invalidate(entry.FullPath);
                         _imageCache.Invalidate(entry.FullPath);
                         _imageProperties.Invalidate(entry.FullPath);
                     }
@@ -2557,6 +2644,25 @@ public partial class MainWindow : Window
 
         if (result.TransferredCount > 0 || result.FailedCount > 0)
         {
+            if (mode == FileTransferMode.Move)
+            {
+                foreach (var source in result.TransferredSourcePaths)
+                {
+                    var sourceEntry = selected.FirstOrDefault(entry =>
+                        entry.FullPath.Equals(source, StringComparison.OrdinalIgnoreCase));
+                    if (sourceEntry?.IsDirectory == true)
+                    {
+                        _quickPreviewCache.InvalidateDirectory(source);
+                    }
+                    else
+                    {
+                        _quickPreviewCache.Invalidate(source);
+                    }
+                }
+
+                _quickPreviewCache.InvalidateDirectory(destination);
+            }
+
             _folderRefreshDebounceTimer.Stop();
             await RefreshFolderAsync(selectNextIfMissing: false);
 
@@ -2709,6 +2815,11 @@ public partial class MainWindow : Window
             return;
         }
 
+        foreach (var targetPath in targetPaths)
+        {
+            _quickPreviewCache.Invalidate(targetPath);
+        }
+
         await RefreshFolderAsync(selectNextIfMissing: false);
         var matchingEntries = _browserEntries
             .Where(entry => targetPaths.Contains(entry.FullPath, StringComparer.OrdinalIgnoreCase))
@@ -2852,10 +2963,14 @@ public partial class MainWindow : Window
                     if (Directory.Exists(source))
                     {
                         Directory.Move(source, destination);
+                        _quickPreviewCache.InvalidateDirectory(source);
+                        _quickPreviewCache.InvalidateDirectory(destination);
                     }
                     else
                     {
                         File.Move(source, destination);
+                        _quickPreviewCache.Invalidate(source);
+                        _quickPreviewCache.Invalidate(destination);
                     }
 
                     movedAny = true;
@@ -3359,7 +3474,7 @@ public partial class MainWindow : Window
             if (selected is not null &&
                 selected.FullPath.Equals(path, StringComparison.OrdinalIgnoreCase))
             {
-                await LoadPreviewAsync(entry);
+                LoadQuickPreview(entry);
             }
         }
         catch (OperationCanceledException) when (!IsCurrentNavigation(navigationVersion))
@@ -3493,6 +3608,7 @@ public partial class MainWindow : Window
 
     private void ImageCache_ImageInvalidated(object? sender, ImageInvalidatedEventArgs e)
     {
+        _quickPreviewCache.Invalidate(e.Path);
         _imageProperties.Invalidate(e.Path);
         var navigationVersion = Volatile.Read(ref _navigationVersion);
         if (!Dispatcher.CheckAccess())
@@ -3789,7 +3905,7 @@ public partial class MainWindow : Window
         var folderLoadCancellation = _folderLoadCancellation;
         _folderLoadCancellation = null;
         CancelWithoutDisposing(folderLoadCancellation);
-        CancelPreviewLoad();
+        CancelQuickPreviewLoad();
         CancelImagePropertiesScan();
         if (_settingsSaved)
         {
@@ -3837,8 +3953,9 @@ public partial class MainWindow : Window
         var folderLoadCancellation = _folderLoadCancellation;
         _folderLoadCancellation = null;
         CancelWithoutDisposing(folderLoadCancellation);
-        CancelPreviewLoad();
+        CancelQuickPreviewLoad();
         CancelImagePropertiesScan();
+        _quickPreviewCache.Clear();
         _settingsService.SettingsChanged -= SettingsService_SettingsChanged;
     }
 }
