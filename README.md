@@ -11,12 +11,14 @@
 ![Platform](https://img.shields.io/badge/Platform-Windows%2011%20(x64)-0078D6?style=flat-square&logo=windows)
 ![Runtime](https://img.shields.io/badge/.NET-10.0%20WPF-512BD4?style=flat-square&logo=dotnet)
 ![Architecture](https://img.shields.io/badge/Database-Zero%20(Direct%20FS)-2EA44F?style=flat-square)
-![Version](https://img.shields.io/badge/Release-v1.2.0-orange?style=flat-square)
+![Version](https://img.shields.io/badge/Release-v1.3.0-orange?style=flat-square)
 
 VibeSee is a focused Windows 11 image browser that reads the filesystem directly. It combines a classic folder tree, file-list or thumbnail Browser, Quick Preview, and a separate high-performance Viewer without a database, catalog, indexing prerequisite, background service, or cloud connection.
 
-## Highlights in v1.2.0
+## Highlights in v1.3.0
 
+- Asynchronous, direction-aware Viewer neighbor image pre-fetching backed by a bounded in-memory cache, with in-flight decode deduplication, stale-file validation, cancellation, and immediate invalidation after file changes.
+- An Options -> Viewer toggle for enabling or disabling adjacent-image pre-fetching on systems with different performance or memory needs.
 - Keyboard-first Browser and Viewer workflows with an in-app `F1` shortcut catalog.
 - System, Light, and Dark themes, including live Windows theme tracking and native Windows 11 dark title bars.
 - A polished Browser with slim scrollbars, refined toolbars and address bar, rounded rows, a Quick Preview card, and improved status information.
@@ -121,13 +123,13 @@ Drag inside a zoomed image to pan it. A middle-button click closes the Viewer.
 Portable and installer artifacts do not require a separately installed .NET runtime.
 
 1. Open this repository's [Releases](../../releases) page.
-2. Download `VibeSee-v1.2.0-win-x64.zip` for the portable build, or `VibeSee-Setup-1.2.0.exe` for installation.
+2. Download `VibeSee-v1.3.0-win-x64.zip` for the portable build, or `VibeSee-Setup-1.3.0.exe` for installation.
 3. Download `SHA256SUMS.txt` from the same release and verify the selected artifact.
 
 VibeSee is independently published without a commercially trusted code-signing certificate. Windows SmartScreen or your browser may display a warning for a new release. You can verify the SHA-256 checksum before choosing to run it.
 
 ```powershell
-$artifact = '.\VibeSee-v1.2.0-win-x64.zip'
+$artifact = '.\VibeSee-v1.3.0-win-x64.zip'
 $artifactName = Split-Path -Leaf $artifact
 $checksumLine = Select-String -Path .\SHA256SUMS.txt -Pattern ([regex]::Escape($artifactName) + '$')
 if (-not $checksumLine) { throw 'Artifact not found in SHA256SUMS.txt.' }
