@@ -56,7 +56,10 @@ public partial class ViewerWindow : Window
     private bool _navigationPending;
     private bool _navigationInProgress;
     private bool _closePromptActive;
+    private bool _closeFollowUpPending;
     private bool _allowClose;
+    private bool _isClosing;
+    private bool _isClosed;
     private bool _settingsPersisted;
     private bool _isSavingRotation;
     private bool _slideshowActive;
@@ -1205,6 +1208,7 @@ public partial class ViewerWindow : Window
         if (_allowClose)
         {
             PersistSettings();
+            _isClosing = true;
             return;
         }
 
@@ -1217,6 +1221,7 @@ public partial class ViewerWindow : Window
         if (_rotation == 0 || !IsJpegPath(CurrentPath))
         {
             PersistSettings();
+            _isClosing = true;
             return;
         }
 
@@ -1233,13 +1238,39 @@ public partial class ViewerWindow : Window
             {
                 _allowClose = true;
                 PersistSettings();
-                Close();
+                QueueConfirmedClose();
             }
         }
         finally
         {
             _closePromptActive = false;
         }
+    }
+
+    private void QueueConfirmedClose()
+    {
+        if (_closeFollowUpPending || _isClosing || _isClosed || Dispatcher.HasShutdownStarted)
+        {
+            return;
+        }
+
+        _closeFollowUpPending = true;
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            _closeFollowUpPending = false;
+            if (_isClosing || _isClosed || !_allowClose || Dispatcher.HasShutdownStarted)
+            {
+                return;
+            }
+
+            try
+            {
+                Close();
+            }
+            catch (InvalidOperationException) when (_isClosing || _isClosed || Dispatcher.HasShutdownStarted)
+            {
+            }
+        }), DispatcherPriority.Normal);
     }
 
     private void SetFullscreen(bool fullscreen)
@@ -2138,6 +2169,8 @@ public partial class ViewerWindow : Window
 
     private void ViewerWindow_Closed(object? sender, EventArgs e)
     {
+        _isClosing = true;
+        _isClosed = true;
         _slideshowTimer.Stop();
         _cursorTimer.Stop();
         _overlayTimer.Stop();
