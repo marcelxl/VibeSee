@@ -206,6 +206,7 @@
 - Keep `README.md` shortcut/control tables synchronized with `KeyboardShortcutsDialog` and actual code.
 - Preserve an "AS IS" warranty/liability disclaimer and license notice in public release documentation. Audit their presence before release; do not claim the repository already contains absent text.
 - Update directly related documentation when behavior or shortcuts change.
+- When preparing future releases (v1.6.0+), append a new row to the `Version & Sizing Log` table in `VIBECODING.md` and keep `VIBECODING.md` included in release packages.
 - Run Python scripts only with `C:\Python314\python.exe` when explicitly needed; do not assume `python` is correct.
 - Keep scripts focused and fail loudly. Never hide a failure behind a success-shaped fallback.
 

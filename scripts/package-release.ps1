@@ -87,7 +87,17 @@ try {
     if (Test-Path -LiteralPath $portableArchive) {
         Remove-Item -LiteralPath $portableArchive -Force
     }
-    Compress-Archive -Path (Join-Path $publishDirectory '*') -DestinationPath $portableArchive -CompressionLevel Optimal
+    $portableDocuments = @('README.md', 'CHANGELOG.txt', 'LICENSE', 'VIBECODING.md')
+    $missingPortableDocuments = $portableDocuments |
+        Where-Object { -not (Test-Path -LiteralPath (Join-Path $repositoryRoot $_)) }
+    if ($missingPortableDocuments.Count -gt 0) {
+        throw "Missing portable release document(s): $($missingPortableDocuments -join ', ')"
+    }
+    $portablePaths = @(
+        (Join-Path $publishDirectory '*')
+        $portableDocuments | ForEach-Object { Join-Path $repositoryRoot $_ }
+    )
+    Compress-Archive -Path $portablePaths -DestinationPath $portableArchive -CompressionLevel Optimal
     $archive = [System.IO.Compression.ZipFile]::OpenRead($portableArchive)
     try {
         if ($archive.Entries | Where-Object { $_.FullName.EndsWith('.pdb', [System.StringComparison]::OrdinalIgnoreCase) }) {

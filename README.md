@@ -56,6 +56,10 @@ VibeSee is a focused Windows 11 image browser that reads the filesystem directly
 
 See [CHANGELOG.txt](CHANGELOG.txt) for the full release history.
 
+## The Vibecoding Experiment
+
+Beyond being a fast, tailored 64-bit Windows image viewer, **VibeSee** is a hands-on research project exploring how structured AI-assisted development ("vibecoding") compares to traditional handcrafted software engineering. Built from scratch to **v1.5.0** in roughly 20 hours over 2–3 days, a NESMA Global Function Point Analysis sizes the application at **150 Function Points** — work that would traditionally take a fast senior solo developer 600–900 hours (a 30×–45× speedup). Read the full breakdown, methodology, and benchmark comparison in **[VIBECODING.md](VIBECODING.md)**.
+
 ## Inspiration
 
 VibeSee is inspired by the speed, simplicity, and keyboard-first workflow of classic **ACDSee32 v2.4** (1999) — an era when image viewers opened instantly and stayed completely out of your way.
