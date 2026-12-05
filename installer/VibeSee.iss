@@ -7,6 +7,9 @@ AppId={{A66D13B7-FB26-4D0A-B2B0-CB0C7BD614F4}
 AppName=VibeSee
 AppVersion={#MyAppVersion}
 AppPublisher=XL
+AppPublisherURL=https://github.com/marcelxl/VibeSee
+AppSupportURL=https://github.com/marcelxl/VibeSee
+AppUpdatesURL=https://github.com/marcelxl/VibeSee
 SetupIconFile=..\Assets\VibeSee.ico
 WizardImageFile=wizard-sidebar.bmp
 WizardSmallImageFile=wizard-small.bmp
@@ -17,9 +20,12 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ChangesAssociations=yes
 PrivilegesRequired=admin
+PrivilegesRequiredOverridesAllowed=dialog
+CloseApplications=yes
+CloseApplicationsFilter=VibeSee.exe
 OutputDir=..\installer-output
 OutputBaseFilename=VibeSee-Setup-{#MyAppVersion}
-Compression=lzma
+Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
 
@@ -31,6 +37,7 @@ Name: "fileassoc\bmp"; Description: "BMP images (.bmp)"; Flags: unchecked
 Name: "fileassoc\gif"; Description: "GIF images (.gif)"; Flags: unchecked
 Name: "fileassoc\webp"; Description: "WebP images (.webp)"; Flags: unchecked
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
+Name: "explorermenu"; Description: "Add ""Browse with VibeSee"" to Explorer folder menus"
 
 [Files]
 Source: "..\publish-standalone\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -91,3 +98,30 @@ Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueNa
 Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "VibeSee"; ValueData: "Software\VibeSee\Capabilities"; Tasks: fileassoc\bmp; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "VibeSee"; ValueData: "Software\VibeSee\Capabilities"; Tasks: fileassoc\gif; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "VibeSee"; ValueData: "Software\VibeSee\Capabilities"; Tasks: fileassoc\webp; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Directory\shell\VibeSee"; ValueType: string; ValueName: ""; ValueData: "Browse with VibeSee"; Tasks: explorermenu; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Directory\shell\VibeSee"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\VibeSee.exe"",0"; Tasks: explorermenu; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Directory\shell\VibeSee\command"; ValueType: string; ValueName: ""; ValueData: """{app}\VibeSee.exe"" ""%1"""; Tasks: explorermenu; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\VibeSee"; ValueType: string; ValueName: ""; ValueData: "Browse with VibeSee"; Tasks: explorermenu; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\VibeSee"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\VibeSee.exe"",0"; Tasks: explorermenu; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\VibeSee\command"; ValueType: string; ValueName: ""; ValueData: """{app}\VibeSee.exe"" ""%V"""; Tasks: explorermenu; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\VibeSee.exe"; ValueType: string; ValueName: ""; ValueData: "{app}\VibeSee.exe"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\VibeSee.exe"; ValueType: string; ValueName: "Path"; ValueData: "{app}"; Flags: uninsdeletekey
+
+[Code]
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  SettingsDirectory: String;
+begin
+  if (CurUninstallStep = usPostUninstall) and not UninstallSilent then
+  begin
+    if MsgBox(
+      'Do you also want to remove your VibeSee settings and recent folders?',
+      mbConfirmation,
+      MB_YESNO or MB_DEFBUTTON2) = IDYES then
+    begin
+      SettingsDirectory := ExpandConstant('{localappdata}\VibeSee');
+      if not DelTree(SettingsDirectory, True, True, True) then
+        Log('Unable to remove VibeSee settings directory: ' + SettingsDirectory);
+    end;
+  end;
+end;
