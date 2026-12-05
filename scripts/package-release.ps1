@@ -77,11 +77,26 @@ try {
         throw "Publish succeeded but the expected executable was not created: $applicationPath"
     }
 
+    Get-ChildItem -LiteralPath $publishDirectory -Filter '*.pdb' -File -Recurse |
+        Remove-Item -Force
+    if (Get-ChildItem -LiteralPath $publishDirectory -Filter '*.pdb' -File -Recurse) {
+        throw "PDB files remain in the publish output directory: $publishDirectory"
+    }
+
     $portableArchive = Join-Path $OutputDirectory "VibeSee-v$Version-win-x64.zip"
     if (Test-Path -LiteralPath $portableArchive) {
         Remove-Item -LiteralPath $portableArchive -Force
     }
     Compress-Archive -Path (Join-Path $publishDirectory '*') -DestinationPath $portableArchive -CompressionLevel Optimal
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($portableArchive)
+    try {
+        if ($archive.Entries | Where-Object { $_.FullName.EndsWith('.pdb', [System.StringComparison]::OrdinalIgnoreCase) }) {
+            throw "PDB files were found in the portable archive: $portableArchive"
+        }
+    }
+    finally {
+        $archive.Dispose()
+    }
     Write-Host "Created portable archive: $portableArchive"
 
     $isccCommand = Get-Command 'ISCC.exe' -ErrorAction SilentlyContinue
