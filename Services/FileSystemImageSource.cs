@@ -207,7 +207,10 @@ public sealed class FileSystemImageSource
             return entries;
         }, cancellationToken);
 
-    public bool IsSupportedImage(string path) => SupportedExtensions.Contains(Path.GetExtension(path));
+    public bool IsSupportedImage(string path) => IsSupportedImageExtension(Path.GetExtension(path));
+
+    public static bool IsSupportedImageExtension(string extension) =>
+        SupportedExtensions.Contains(extension);
 
     private static string GetDescription(
         IReadOnlyDictionary<string, string> descriptions,

@@ -75,6 +75,9 @@ public sealed class BrowserEntry : INotifyPropertyChanged
     public bool IsParentDirectory => Kind == BrowserEntryKind.ParentDirectory;
     public bool IsDirectory => Kind is BrowserEntryKind.ParentDirectory or BrowserEntryKind.Directory;
     public bool IsDrive => Kind == BrowserEntryKind.Drive;
+    public bool IsImage => Kind == BrowserEntryKind.Image && Image is not null;
+    public string ImageDimensions => GetImageDimensions();
+    public string ThumbnailToolTip => GetThumbnailToolTip();
     public string Description
     {
         get => _description;
@@ -87,6 +90,7 @@ public sealed class BrowserEntry : INotifyPropertyChanged
 
             _description = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(ThumbnailToolTip));
         }
     }
 
@@ -199,11 +203,44 @@ public sealed class BrowserEntry : INotifyPropertyChanged
         if (e.PropertyName == nameof(ImageEntry.ImageProperties))
         {
             OnPropertyChanged(nameof(ImageProperties));
+            OnPropertyChanged(nameof(ImageDimensions));
+            OnPropertyChanged(nameof(ThumbnailToolTip));
         }
         else if (e.PropertyName == nameof(ImageEntry.Thumbnail))
         {
             OnPropertyChanged(nameof(Thumbnail));
         }
+    }
+
+    private string GetImageDimensions()
+    {
+        if (!IsImage || string.IsNullOrWhiteSpace(ImageProperties))
+        {
+            return string.Empty;
+        }
+
+        var dimensions = ImageProperties.Split(' ', 2)[0].Split('x', StringSplitOptions.RemoveEmptyEntries);
+        return dimensions.Length >= 2 ? $"{dimensions[0]}×{dimensions[1]}" : string.Empty;
+    }
+
+    private string GetThumbnailToolTip()
+    {
+        if (IsParentDirectory)
+        {
+            return "Parent folder";
+        }
+
+        if (!IsImage)
+        {
+            return Name;
+        }
+
+        var details = string.IsNullOrEmpty(ImageDimensions)
+            ? $"{LengthDisplay} • {ModifiedDisplay}"
+            : $"{ImageDimensions} • {LengthDisplay} • {ModifiedDisplay}";
+        return string.IsNullOrWhiteSpace(Description)
+            ? $"{Name}{Environment.NewLine}{details}"
+            : $"{Name}{Environment.NewLine}{details}{Environment.NewLine}{Description}";
     }
 
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>

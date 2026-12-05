@@ -1,10 +1,16 @@
 VibeSee - Changelog
 
-Version 1.4.0 (in development)
+Version 1.5.0 (2026-12-05)
+- Added local OneDrive folder-tree synchronization and VibeSee application icons for supported images in the Browser file list.
+- Added a file-list context menu View submenu for Details, Descriptions, and Thumbnails.
+- Made VibeSee.csproj the application version source for UI labels, installers, and release packaging.
 - Added modern theme-aware vector toolbar icons from Resources/Icons.xaml across all seven themes.
 - Added 4DOS/ACDSee descript.ion support, a Descriptions file-list view, Ctrl+D inline description editing, and F2 inline filename renaming in Details and Descriptions views.
+- Added File -> Recent Folders navigation, richer thumbnail tooltips and status details, Ctrl+Shift+A Select Images Only, Ctrl+I Invert Selection, mouse-drag column resizing in Details and Descriptions, and kept the Thumbnails parent-folder entry visible.
+- Disabled Set Wallpaper for non-image selections and applied NoResize behavior and additional polish to modal dialogs.
 - Fixed left TreeView horizontal scrolling to reset and locally synchronize the folder tree after Open folder..., Browse, and Open image...
-- Modernized the Inno Setup installer with VibeSee branding, an optional desktop shortcut, and per-format file association selection.
+- Modernized the Inno Setup installer with per-user and all-user modes, the Explorer Browse with VibeSee context menu, Windows 11 Default Apps and DefaultIcon registration, App Paths registration, CloseApplications handling, optional Launch VibeSee after installation, optional settings cleanup on uninstall, and lzma2/ultra64 compression.
+- Optimized Release distribution by omitting PDB files, enabling ReadyToRun startup, limiting satellite resources to English, and compressing the single-file executable.
 
 Version 1.3.0 (2026-12-04)
 - Added an Explorer-style Browser address bar with Back, Up, Refresh, Browse, typed-path navigation, folder-history navigation with Alt+Left, File -> Open folder..., and automatic folder-tree synchronization.

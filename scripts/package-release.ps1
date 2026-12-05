@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
-    [string]$OutputDirectory
+    [string]$OutputDirectory,
+    [string]$Version
 )
 
 $ErrorActionPreference = 'Stop'
@@ -34,15 +35,19 @@ if (-not (Test-Path -LiteralPath $projectPath)) {
     throw "Project file not found: $projectPath"
 }
 
-$projectXml = [xml](Get-Content -LiteralPath $projectPath -Raw)
-$versionNode = $projectXml.SelectSingleNode('/Project/PropertyGroup/Version')
-if ($null -eq $versionNode -or [string]::IsNullOrWhiteSpace($versionNode.InnerText)) {
-    throw "Could not read the project version from $projectPath."
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    $projectXml = [xml](Get-Content -LiteralPath $projectPath -Raw)
+    $versionNode = $projectXml.SelectSingleNode('/Project/PropertyGroup/Version')
+    if ($null -eq $versionNode -or [string]::IsNullOrWhiteSpace($versionNode.InnerText)) {
+        throw "Could not read the project version from $projectPath."
+    }
+
+    $Version = $versionNode.InnerText.Trim()
 }
 
-$version = $versionNode.InnerText.Trim()
-if ($version -notmatch '^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$') {
-    throw "The project version '$version' is not a valid release version."
+$Version = $Version.Trim()
+if ($Version -notmatch '^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$') {
+    throw "The project version '$Version' is not a valid release version."
 }
 
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
@@ -55,7 +60,7 @@ $stagedAssetsDirectory = Join-Path $workDirectory 'Assets'
 try {
     New-Item -ItemType Directory -Path $publishDirectory, $installerOutputDirectory, $stagedInstallerDirectory, $stagedAssetsDirectory -Force | Out-Null
 
-    Write-Host "Publishing VibeSee $version for win-x64..."
+    Write-Host "Publishing VibeSee $Version for win-x64..."
     & dotnet publish $projectPath `
         -c Release `
         -r win-x64 `
@@ -72,11 +77,26 @@ try {
         throw "Publish succeeded but the expected executable was not created: $applicationPath"
     }
 
-    $portableArchive = Join-Path $OutputDirectory "VibeSee-v$version-win-x64.zip"
+    Get-ChildItem -LiteralPath $publishDirectory -Filter '*.pdb' -File -Recurse |
+        Remove-Item -Force
+    if (Get-ChildItem -LiteralPath $publishDirectory -Filter '*.pdb' -File -Recurse) {
+        throw "PDB files remain in the publish output directory: $publishDirectory"
+    }
+
+    $portableArchive = Join-Path $OutputDirectory "VibeSee-v$Version-win-x64.zip"
     if (Test-Path -LiteralPath $portableArchive) {
         Remove-Item -LiteralPath $portableArchive -Force
     }
     Compress-Archive -Path (Join-Path $publishDirectory '*') -DestinationPath $portableArchive -CompressionLevel Optimal
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($portableArchive)
+    try {
+        if ($archive.Entries | Where-Object { $_.FullName.EndsWith('.pdb', [System.StringComparison]::OrdinalIgnoreCase) }) {
+            throw "PDB files were found in the portable archive: $portableArchive"
+        }
+    }
+    finally {
+        $archive.Dispose()
+    }
     Write-Host "Created portable archive: $portableArchive"
 
     $isccCommand = Get-Command 'ISCC.exe' -ErrorAction SilentlyContinue
@@ -106,18 +126,11 @@ try {
         Copy-Item -LiteralPath (Join-Path $repositoryRoot 'installer\wizard-small.bmp') -Destination $stagedInstallerDirectory
         Copy-Item -LiteralPath $applicationIcon -Destination (Join-Path $stagedAssetsDirectory 'VibeSee.ico')
 
-        $installerPath = Join-Path $installerOutputDirectory "VibeSee-Setup-$version.exe"
-        $previousVersion = $env:VIBESEE_APP_VERSION
-        try {
-            $env:VIBESEE_APP_VERSION = $version
-            Write-Host "Building the $version Windows installer..."
-            & $isccPath "/DAppVersion=$version" (Join-Path $stagedInstallerDirectory 'VibeSee.iss')
-            if ($LASTEXITCODE -ne 0) {
-                throw "Inno Setup compilation failed with exit code $LASTEXITCODE."
-            }
-        }
-        finally {
-            $env:VIBESEE_APP_VERSION = $previousVersion
+        $installerPath = Join-Path $installerOutputDirectory "VibeSee-Setup-$Version.exe"
+        Write-Host "Building the $Version Windows installer..."
+        & $isccPath "/DMyAppVersion=$Version" (Join-Path $stagedInstallerDirectory 'VibeSee.iss')
+        if ($LASTEXITCODE -ne 0) {
+            throw "Inno Setup compilation failed with exit code $LASTEXITCODE."
         }
 
         if (-not (Test-Path -LiteralPath $installerPath)) {

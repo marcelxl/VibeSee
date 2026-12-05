@@ -11,14 +11,22 @@
 ![Platform](https://img.shields.io/badge/Platform-Windows%2011%20(x64)-0078D6?style=flat-square&logo=windows)
 ![Runtime](https://img.shields.io/badge/.NET-10.0%20WPF-512BD4?style=flat-square&logo=dotnet)
 ![Architecture](https://img.shields.io/badge/Database-Zero%20(Direct%20FS)-2EA44F?style=flat-square)
-![Version](https://img.shields.io/badge/Release-v1.4.0%20in%20development-orange?style=flat-square)
+![Version](https://img.shields.io/badge/Release-v1.5.0-2EA44F?style=flat-square)
+
+[Jump to Installation](#installation)
 
 VibeSee is a focused Windows 11 image browser that reads the filesystem directly. It combines a classic folder tree, file-list or thumbnail Browser, Quick Preview, and a separate high-performance Viewer without a database, catalog, indexing prerequisite, background service, or cloud connection.
 
-## Highlights in v1.4.0
+## Highlights in v1.5.0
 
+- Added OneDrive-aware folder-tree synchronization and VibeSee application icons for supported image files in the Browser file list.
+- Added a file-list context menu `View` submenu for switching between Details, Descriptions, and Thumbnails.
+- Made `VibeSee.csproj` the single source of truth for the `1.5.0` application, installer, UI, and release-package version.
 - Replaced legacy Browser and Viewer toolbar artwork with modern, theme-aware vector icons across all seven themes.
-- Modernized the Inno Setup installer with VibeSee branding, an optional desktop shortcut, and per-format file association selection.
+- Added `File -> Recent Folders`, `Select Images Only` (`Ctrl+Shift+A`), `Invert Selection` (`Ctrl+I`), richer thumbnail tooltips and status details, a visible Thumbnails `..` entry, and mouse-drag column resizing in Details and Descriptions.
+- Disabled `Set Wallpaper` for non-images and polished modal dialogs with fixed, `NoResize` layouts.
+- Modernized the Inno Setup installer with per-user/all-user installation, Explorer `Browse with VibeSee`, Windows 11 Default Apps and `DefaultIcon` registration, `App Paths`, automatic close prompting, post-install launch, optional uninstall cleanup, and `lzma2/ultra64` compression.
+- Optimized Release publishing with no PDB files in releases, ReadyToRun compilation, English-only satellite resources, and single-file compression.
 - Asynchronous, direction-aware Viewer neighbor image pre-fetching backed by a bounded in-memory cache, with in-flight decode deduplication, stale-file validation, cancellation, and immediate invalidation after file changes.
 - An Options -> Viewer toggle for enabling or disabling adjacent-image pre-fetching on systems with different performance or memory needs.
 - Non-blocking, cancellable large-folder loading: directory enumeration and active-column sorting run off the UI thread, and the Browser updates in one collection swap.
@@ -70,6 +78,8 @@ VibeSee is an independent, modern WPF implementation.
 | `Alt + Left` | Go back to the previous folder |
 | `Alt + Up` / `Backspace` | Go to the parent folder, or from a drive root to Computer |
 | `Ctrl + A` | Select all entries |
+| `Ctrl + Shift + A` | Select only supported images |
+| `Ctrl + I` | Invert the selection, excluding the parent-folder entry |
 | `Ctrl + C` / `Ctrl + X` / `Ctrl + V` | Copy, cut, or paste files |
 | `Ctrl + Shift + C` | Copy selected image pixels |
 | `Alt + C` / `Alt + M` | Copy or move selected files and folders to a destination folder |
@@ -78,6 +88,7 @@ VibeSee is an independent, modern WPF implementation.
 | `Ctrl + H` | Show or hide hidden and system files outside editable text fields |
 | `Ctrl + Shift + M` | Cycle forward through the available Browser view modes outside editable text fields and modal dialogs |
 | `Ctrl + Scroll` over the file list | Cycle forward with wheel up or backward with wheel down through the available Browser view modes |
+| Drag a Details or Descriptions column divider | Resize that file-list column |
 | `Ctrl + O` | Open Options |
 | `Ctrl + L` | Open Options on the Slideshow tab |
 | `Ctrl + E` | Open the single selected image in the configured external editor |
@@ -150,13 +161,15 @@ Drag inside a zoomed image to pan it. A middle-button click closes the Viewer.
 Portable and installer artifacts do not require a separately installed .NET runtime.
 
 1. Open this repository's [Releases](../../releases) page.
-2. Download `VibeSee-v1.4.0-win-x64.zip` for the portable build, or `VibeSee-Setup-1.4.0.exe` for installation.
+2. Download `VibeSee-v1.5.0-win-x64.zip` for the portable build, or `VibeSee-Setup-1.5.0.exe` for installation.
 3. Download `SHA256SUMS.txt` from the same release and verify the selected artifact.
+
+The installer supports current-user or all-user installation, optional image-file associations, an optional desktop shortcut, the Explorer `Browse with VibeSee` folder command, Windows 11 Default Apps registration, and launching VibeSee after installation. Uninstall can also remove VibeSee settings and recent-folder history when that cleanup is explicitly confirmed.
 
 VibeSee is independently published without a commercially trusted code-signing certificate. Windows SmartScreen or your browser may display a warning for a new release. You can verify the SHA-256 checksum before choosing to run it.
 
 ```powershell
-$artifact = '.\VibeSee-v1.4.0-win-x64.zip'
+$artifact = '.\VibeSee-v1.5.0-win-x64.zip'
 $artifactName = Split-Path -Leaf $artifact
 $checksumLine = Select-String -Path .\SHA256SUMS.txt -Pattern ([regex]::Escape($artifactName) + '$')
 if (-not $checksumLine) { throw 'Artifact not found in SHA256SUMS.txt.' }
