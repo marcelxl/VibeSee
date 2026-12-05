@@ -39,6 +39,9 @@ Source: "..\publish-standalone\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: i
 Name: "{group}\VibeSee"; Filename: "{app}\VibeSee.exe"; IconFilename: "{app}\VibeSee.exe"
 Name: "{autodesktop}\VibeSee"; Filename: "{app}\VibeSee.exe"; IconFilename: "{app}\VibeSee.exe"; Tasks: desktopicon
 
+[Run]
+Filename: "{app}\VibeSee.exe"; Description: "Launch VibeSee"; Flags: nowait postinstall skipifsilent runasoriginaluser
+
 [Registry]
 Root: HKA; Subkey: "Software\Classes\.jpg"; ValueType: string; ValueName: ""; ValueData: "VibeSee.Image"; Tasks: fileassoc\jpg; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\.jpg\OpenWithProgids"; ValueType: none; ValueName: "VibeSee.Image"; Tasks: fileassoc\jpg; Flags: uninsdeletevalue
