@@ -54,6 +54,15 @@ Using industry productivity benchmarks (ISBSG averages for .NET desktop applicat
 
 In this case study, structured vibecoding delivered roughly a **30× to 45× speedup** compared to a fast senior developer coding by hand, and **60×+** compared to a conventional project team.
 
+## Benchmark: VibeSee v1.5.0 vs. Classic ACDSee32 (v2.44)
+
+| Product | NESMA Global FPA | Estimated effort / implementation |
+| :--- | :--- | :--- |
+| **Classic ACDSee32 v2.44** | **203 FP** across 46 functions: 4 ILF (28 FP), 4 EIF (20 FP), 24 EI (96 FP), 11 EQ (44 FP), 3 EO (15 FP) | **2,000–3,000 hours** in C/C++ Win32 |
+| **VibeSee v1.5.0** | **150 FP** — about **74%** of ACDSee32's functional scope | Built in **~20 hours** on C# / .NET 10 WPF |
+
+The remaining **53 FP** in ACDSee32 cover Batch Rename, Batch Convert/Save As, Find/Search, Favorites, Printing/Contact Sheets, TWAIN acquire, ZIP browsing, and MAPI email. VibeSee instead adds modern capabilities including **seven themes, vector icons, native OneDrive sync, and Windows 11 Default Apps integration**.
+
 ---
 
 ## Key Takeaways
