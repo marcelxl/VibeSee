@@ -1,0 +1,81 @@
+name: Build Windows
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore VibeSee.csproj -r win-x64
+
+      - name: Publish
+        run: >-
+          dotnet publish VibeSee.csproj
+          -c Release
+          -r win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -o publish-standalone
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $projectXml = [xml](Get-Content -LiteralPath 'VibeSee.csproj' -Raw)
+          $versionNode = $projectXml.SelectSingleNode('/Project/PropertyGroup/Version')
+          if ($null -eq $versionNode -or [string]::IsNullOrWhiteSpace($versionNode.InnerText)) {
+            throw 'Could not read the project version from VibeSee.csproj.'
+          }
+          $version = $versionNode.InnerText.Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$') {
+            throw "The project version '$version' is not a valid release version."
+          }
+
+          if (-not (Test-Path -LiteralPath 'publish-standalone\VibeSee.exe' -PathType Leaf)) {
+            throw 'The published VibeSee.exe was not found.'
+          }
+          $isccCommand = Get-Command 'ISCC.exe' -ErrorAction SilentlyContinue
+          $isccPath = if ($null -ne $isccCommand) { $isccCommand.Source } else { $null }
+          if ([string]::IsNullOrWhiteSpace($isccPath)) {
+            $isccCandidates = @(
+              'C:\Program Files (x86)\Inno Setup 6\ISCC.exe',
+              'C:\Program Files\Inno Setup 6\ISCC.exe',
+              (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe')
+            )
+            $isccPath = $isccCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+          }
+          if ([string]::IsNullOrWhiteSpace($isccPath)) {
+            throw 'ISCC.exe was not found.'
+          }
+
+          & $isccPath "/DMyAppVersion=$version" 'installer\VibeSee.iss'
+          if ($LASTEXITCODE -ne 0) {
+            throw "Inno Setup compilation failed with exit code $LASTEXITCODE."
+          }
+          if (-not (Test-Path -LiteralPath "installer-output\VibeSee-Setup-$version.exe" -PathType Leaf)) {
+            throw 'The expected installer was not created.'
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vibesee-unsigned-windows-x64
+          path: |
+            publish-standalone\VibeSee.exe
+            installer-output\VibeSee-Setup-*.exe
+          if-no-files-found: error
