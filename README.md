@@ -213,6 +213,14 @@ The portable ZIP and checksums can be produced from the repository root:
 
 VibeSee is provided **"AS IS"**, without warranty of any kind, express or implied. Back up important files before performing destructive or file-modifying operations, including Delete, Move, timestamp changes, metadata operations, and lossless JPEG rotation. You are responsible for verifying the result of those operations.
 
+## Code Signing Policy
+
+Free code signing is provided by [SignPath.io](https://signpath.io/), using a certificate from the [SignPath Foundation](https://signpath.org/).
+
+- **Committers & Reviewers:** Project maintainer (`marcelxl`)
+- **Approvers:** Project maintainer (`marcelxl`)
+- **Privacy Policy:** VibeSee is a local Windows desktop application. It does not collect, store, or transmit any user data or telemetry.
+
 ## License
 
 VibeSee is licensed under the [MIT License](LICENSE).
