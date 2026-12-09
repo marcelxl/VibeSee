@@ -1,5 +1,10 @@
 # VibeSee Engineering Contract
 
+## Response Style
+
+- Always respond concisely without introductions, explanations, summaries, or narration.
+- Only list created or modified files and build/test status unless the user explicitly asks for an explanation.
+
 ## 1. Project Identity and Core Philosophy
 
 - VibeSee is a high-performance, crash-free Windows 11 image browser and Viewer for `win-x64`, inspired by classic ACDSee workflows.
