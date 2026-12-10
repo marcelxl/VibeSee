@@ -169,12 +169,12 @@ Drag inside a zoomed image to pan it. A middle-button click closes the Viewer.
 Portable and installer artifacts do not require a separately installed .NET runtime.
 
 1. Open this repository's [Releases](../../releases) page.
-2. Download `VibeSee-v1.6.1-win-x64.zip` for the portable build, or `VibeSee-Setup-1.6.1.exe` for installation.
+2. Download `VibeSee-Setup-1.6.1.exe` for installation, `VibeSee-v1.6.1-win-x64.zip` for the portable build, or the unsigned `VibeSee-1.6.1-x64.msix` for Microsoft Store submission.
 3. Download `SHA256SUMS.txt` from the same release and verify the selected artifact.
 
 The installer supports current-user or all-user installation, image-file associations selected by default (individually optional), an optional desktop shortcut, the Explorer `Browse with VibeSee` folder command, Windows 11 Default Apps registration, and launching VibeSee after installation. Windows may require choosing VibeSee in Default Apps. Uninstall can also remove VibeSee settings and recent-folder history when that cleanup is explicitly confirmed.
 
-VibeSee releases are currently unsigned open-source builds compiled from this repository. GitHub Actions also produces unsigned build artifacts. Verify every downloaded artifact against `SHA256SUMS.txt` from the same release before running it. Because the binaries are unsigned, Windows SmartScreen may display a warning. After verifying the checksum, select **More info**, then **Run anyway** if you choose to run the download.
+VibeSee releases are currently unsigned open-source builds compiled from this repository. GitHub Actions also produces unsigned build artifacts. The MSIX package remains unsigned for Microsoft Store submission. Verify every downloaded artifact against `SHA256SUMS.txt` from the same release before running it. Because the binaries are unsigned, Windows SmartScreen may display a warning. After verifying the checksum, select **More info**, then **Run anyway** if you choose to run the download.
 
 ```powershell
 $artifact = '.\VibeSee-v1.6.1-win-x64.zip'
@@ -208,10 +208,16 @@ Create a self-contained Release publish matching the project release settings:
 dotnet publish VibeSee.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o .\publish-standalone
 ```
 
-The portable ZIP and checksums can be produced from the repository root:
+The installer, portable ZIP, unsigned MSIX package, and checksums can be produced from the repository root:
 
 ```powershell
 .\scripts\package-release.ps1
+```
+
+The complete versioned release in `release\v<version>` can be produced with:
+
+```powershell
+.\build-release.ps1
 ```
 ## Disclaimer
 
@@ -221,7 +227,7 @@ VibeSee is provided **"AS IS"**, without warranty of any kind, express or implie
 
 VibeSee binaries are currently unsigned open-source builds. Release packaging is defined in this repository and verifies the portable ZIP and installer with SHA-256 hashes published in `SHA256SUMS.txt`. A matching checksum verifies download integrity, but it does not identify a publisher certificate.
 
-VibeSee is a local Windows desktop application. It does not collect, store, or transmit any user data or telemetry.
+VibeSee is a local Windows desktop application. It does not collect, store, or transmit personal data or telemetry. See [PRIVACY.md](PRIVACY.md).
 
 ## License
 

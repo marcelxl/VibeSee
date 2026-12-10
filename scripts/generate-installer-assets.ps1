@@ -7,7 +7,9 @@ Add-Type -AssemblyName System.Drawing
 
 $repositoryRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $iconPath = Join-Path $repositoryRoot 'Assets\VibeSee.ico'
+$logoPath = Join-Path $repositoryRoot 'Assets\VibeSeeLogo.png'
 $installerDirectory = Join-Path $repositoryRoot 'installer'
+$msixAssetsDirectory = Join-Path $repositoryRoot 'msix\Assets'
 $sidebarPath = Join-Path $installerDirectory 'wizard-sidebar.bmp'
 $smallImagePath = Join-Path $installerDirectory 'wizard-small.bmp'
 
@@ -15,7 +17,11 @@ if (-not (Test-Path -LiteralPath $iconPath -PathType Leaf)) {
     throw "Application icon not found: $iconPath"
 }
 
-New-Item -ItemType Directory -Path $installerDirectory -Force | Out-Null
+if (-not (Test-Path -LiteralPath $logoPath -PathType Leaf)) {
+    throw "Application logo not found: $logoPath"
+}
+
+New-Item -ItemType Directory -Path $installerDirectory, $msixAssetsDirectory -Force | Out-Null
 
 function Get-Color {
     param([string]$HtmlColor)
@@ -173,8 +179,40 @@ function Save-SmallImage {
     }
 }
 
+function Save-SquareLogo {
+    param(
+        [string]$DestinationPath,
+        [int]$Size
+    )
+
+    $sourceBitmap = $null
+    $bitmap = $null
+    $graphics = $null
+
+    try {
+        $sourceBitmap = [System.Drawing.Bitmap]::new($logoPath)
+        $bitmap = [System.Drawing.Bitmap]::new($Size, $Size, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+        $graphics.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighQuality
+        $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+        $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+        $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+        $graphics.DrawImage($sourceBitmap, 0, 0, $Size, $Size)
+        $bitmap.Save($DestinationPath, [System.Drawing.Imaging.ImageFormat]::Png)
+    }
+    finally {
+        if ($null -ne $graphics) { $graphics.Dispose() }
+        if ($null -ne $bitmap) { $bitmap.Dispose() }
+        if ($null -ne $sourceBitmap) { $sourceBitmap.Dispose() }
+    }
+}
+
 Save-SidebarImage
 Save-SmallImage
+Save-SquareLogo -DestinationPath (Join-Path $msixAssetsDirectory 'StoreLogo.png') -Size 50
+Save-SquareLogo -DestinationPath (Join-Path $msixAssetsDirectory 'Square44x44Logo.png') -Size 44
+Save-SquareLogo -DestinationPath (Join-Path $msixAssetsDirectory 'Square150x150Logo.png') -Size 150
 
 Write-Host "Generated $sidebarPath"
 Write-Host "Generated $smallImagePath"
+Write-Host "Generated MSIX assets in $msixAssetsDirectory"

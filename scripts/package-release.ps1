@@ -59,6 +59,7 @@ $stagedAssetsDirectory = Join-Path $workDirectory 'Assets'
 
 try {
     New-Item -ItemType Directory -Path $publishDirectory, $installerOutputDirectory, $stagedInstallerDirectory, $stagedAssetsDirectory -Force | Out-Null
+    & (Join-Path $PSScriptRoot 'generate-installer-assets.ps1')
 
     Write-Host "Publishing VibeSee $Version for win-x64..."
     & dotnet publish $projectPath `
@@ -87,7 +88,7 @@ try {
     if (Test-Path -LiteralPath $portableArchive) {
         Remove-Item -LiteralPath $portableArchive -Force
     }
-    $portableDocuments = @('README.md', 'CHANGELOG.txt', 'LICENSE', 'VIBECODING.md')
+    $portableDocuments = @('README.md', 'CHANGELOG.txt', 'LICENSE', 'PRIVACY.md', 'VIBECODING.md')
     $missingPortableDocuments = $portableDocuments |
         Where-Object { -not (Test-Path -LiteralPath (Join-Path $repositoryRoot $_)) }
     if ($missingPortableDocuments.Count -gt 0) {
@@ -151,6 +152,11 @@ try {
         Copy-Item -LiteralPath $installerPath -Destination $releaseInstaller -Force
         Write-Host "Created installer: $releaseInstaller"
     }
+
+    $msixPath = Join-Path $OutputDirectory "VibeSee-$Version-x64.msix"
+    & (Join-Path $PSScriptRoot 'package-msix.ps1') `
+        -PublishDirectory $publishDirectory `
+        -OutputPath $msixPath
 
     $checksumPath = Join-Path $OutputDirectory 'SHA256SUMS.txt'
     $checksumLines = @(
