@@ -80,3 +80,4 @@ This document evolves alongside VibeSee. Future releases will append their funct
 | Version | Date | Functional Size (NESMA Global FPA) | Notes |
 | :--- | :--- | :---: | :--- |
 | **v1.5.0** | Dec 2026 | **150 FP** | Baseline full-application count (v1.0.0 → v1.5.0 built in ~20 hours over 2–3 days) |
+| **v1.6.1** | Dec 2026 | Not yet assessed | Batch Rename, Explorer integration, theme refinements, and expanded image associations; no updated FPA has been performed. |

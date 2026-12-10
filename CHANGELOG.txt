@@ -1,6 +1,6 @@
 VibeSee - Changelog
 
-Version 1.6.0 (in development)
+Version 1.6.1 (2026-12-10)
 - Added structured GitHub bug-report and feature-request forms and a Help menu action for reporting issues.
 - Added theme-aware Batch Rename with live find/replace and token previews, conflict detection, numbering, case and extension controls, safe two-pass execution, and descript.ion synchronization.
 - Added Explorer-style Browser file-list context menus, New Folder and New File creation, and full-filename inline rename with extension-change confirmation.
@@ -8,6 +8,8 @@ Version 1.6.0 (in development)
 - Added the Windows (Auto) default theme with live Windows 11 Light/Dark mode, accent color, Fluent neutral palette, contrast, and DWM title bar synchronization.
 - Polished native title bars, theme controls, secondary buttons, and selection contrast across all Browser, Viewer, and dialog themes.
 - Unified modal header text resources, refined Classic dropdown and column-header palettes, and suppressed empty file-description tooltips.
+- Added JFIF image support and separate installer associations for .jpeg, .jfif, .tif, and .tiff. All offered image associations are selected by default and can be individually disabled.
+- Restored complete image association registration for all offered formats, including Windows Default Apps registration when only a newly added format is selected.
 
 Version 1.5.0 (2026-12-05)
 - Added local OneDrive folder-tree synchronization and VibeSee application icons for supported images in the Browser file list.

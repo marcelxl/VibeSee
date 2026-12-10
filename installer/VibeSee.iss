@@ -1,5 +1,5 @@
 #ifndef MyAppVersion
-  #define MyAppVersion "1.5.0"
+  #define MyAppVersion "1.6.1"
 #endif
 
 [Setup]
@@ -33,7 +33,6 @@ WizardStyle=modern
 Name: "fileassoc"; Description: "Associate image files with VibeSee"; GroupDescription: "File associations:"
 Name: "fileassoc\jpg"; Description: "JPG images (.jpg)"
 Name: "fileassoc\jpeg"; Description: "JPEG images (.jpeg)"
-Name: "fileassoc\jpeg"; Description: "JPEG images (.jpeg)"
 Name: "fileassoc\jfif"; Description: "JFIF images (.jfif)"
 Name: "fileassoc\tif"; Description: "TIF images (.tif)"
 Name: "fileassoc\tiff"; Description: "TIFF images (.tiff)"
@@ -65,28 +64,19 @@ Root: HKA; Subkey: "Software\Classes\.tif"; ValueType: string; ValueName: ""; Va
 Root: HKA; Subkey: "Software\Classes\.tif\OpenWithProgids"; ValueType: none; ValueName: "VibeSee.Image"; Tasks: fileassoc\tif; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\.tiff"; ValueType: string; ValueName: ""; ValueData: "VibeSee.Image"; Tasks: fileassoc\tiff; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\.tiff\OpenWithProgids"; ValueType: none; ValueName: "VibeSee.Image"; Tasks: fileassoc\tiff; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\Classes\VibeSee.Image"; ValueType: string; ValueName: ""; ValueData: "VibeSee image"; Tasks: fileassoc\jpeg; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\VibeSee.Image\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\VibeSee.exe"",0"; Tasks: fileassoc\jpeg; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\VibeSee.Image\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\VibeSee.exe"" ""%1"""; Tasks: fileassoc\jpeg; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\VibeSee.Image"; ValueType: string; ValueName: ""; ValueData: "VibeSee image"; Tasks: fileassoc\jfif; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\VibeSee.Image\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\VibeSee.exe"",0"; Tasks: fileassoc\jfif; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\VibeSee.Image\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\VibeSee.exe"" ""%1"""; Tasks: fileassoc\jfif; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\VibeSee.Image"; ValueType: string; ValueName: ""; ValueData: "VibeSee image"; Tasks: fileassoc\tif; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\VibeSee.Image\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\VibeSee.exe"",0"; Tasks: fileassoc\tif; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\VibeSee.Image\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\VibeSee.exe"" ""%1"""; Tasks: fileassoc\tif; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\VibeSee.Image"; ValueType: string; ValueName: ""; ValueData: "VibeSee image"; Tasks: fileassoc\tiff; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\VibeSee.Image\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\VibeSee.exe"",0"; Tasks: fileassoc\tiff; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\VibeSee.Image\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\VibeSee.exe"" ""%1"""; Tasks: fileassoc\tiff; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\VibeSee\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "VibeSee"; Tasks: fileassoc\jpg; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\VibeSee\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Browse and view images with VibeSee"; Tasks: fileassoc\jpg; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\VibeSee\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "VibeSee"; Tasks: fileassoc\png; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\VibeSee\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Browse and view images with VibeSee"; Tasks: fileassoc\png; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\VibeSee\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "VibeSee"; Tasks: fileassoc\bmp; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\VibeSee\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Browse and view images with VibeSee"; Tasks: fileassoc\bmp; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\VibeSee\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "VibeSee"; Tasks: fileassoc\gif; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\VibeSee\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Browse and view images with VibeSee"; Tasks: fileassoc\gif; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\VibeSee\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "VibeSee"; Tasks: fileassoc\webp; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\VibeSee\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Browse and view images with VibeSee"; Tasks: fileassoc\webp; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.png"; ValueType: string; ValueName: ""; ValueData: "VibeSee.Image"; Tasks: fileassoc\png; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.png\OpenWithProgids"; ValueType: none; ValueName: "VibeSee.Image"; Tasks: fileassoc\png; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.bmp"; ValueType: string; ValueName: ""; ValueData: "VibeSee.Image"; Tasks: fileassoc\bmp; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.bmp\OpenWithProgids"; ValueType: none; ValueName: "VibeSee.Image"; Tasks: fileassoc\bmp; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.gif"; ValueType: string; ValueName: ""; ValueData: "VibeSee.Image"; Tasks: fileassoc\gif; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.gif\OpenWithProgids"; ValueType: none; ValueName: "VibeSee.Image"; Tasks: fileassoc\gif; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.webp"; ValueType: string; ValueName: ""; ValueData: "VibeSee.Image"; Tasks: fileassoc\webp; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.webp\OpenWithProgids"; ValueType: none; ValueName: "VibeSee.Image"; Tasks: fileassoc\webp; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\VibeSee.Image"; ValueType: string; ValueName: ""; ValueData: "VibeSee image"; Tasks: fileassoc\jpg or fileassoc\jpeg or fileassoc\jfif or fileassoc\tif or fileassoc\tiff or fileassoc\png or fileassoc\bmp or fileassoc\gif or fileassoc\webp; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\VibeSee.Image\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\VibeSee.exe"",0"; Tasks: fileassoc\jpg or fileassoc\jpeg or fileassoc\jfif or fileassoc\tif or fileassoc\tiff or fileassoc\png or fileassoc\bmp or fileassoc\gif or fileassoc\webp; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\VibeSee.Image\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\VibeSee.exe"" ""%1"""; Tasks: fileassoc\jpg or fileassoc\jpeg or fileassoc\jfif or fileassoc\tif or fileassoc\tiff or fileassoc\png or fileassoc\bmp or fileassoc\gif or fileassoc\webp; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\VibeSee\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "VibeSee"; Tasks: fileassoc\jpg or fileassoc\jpeg or fileassoc\jfif or fileassoc\tif or fileassoc\tiff or fileassoc\png or fileassoc\bmp or fileassoc\gif or fileassoc\webp; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\VibeSee\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Browse and view images with VibeSee"; Tasks: fileassoc\jpg or fileassoc\jpeg or fileassoc\jfif or fileassoc\tif or fileassoc\tiff or fileassoc\png or fileassoc\bmp or fileassoc\gif or fileassoc\webp; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\VibeSee\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jpg"; ValueData: "VibeSee.Image"; Tasks: fileassoc\jpg; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\VibeSee\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jpeg"; ValueData: "VibeSee.Image"; Tasks: fileassoc\jpeg; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\VibeSee\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jfif"; ValueData: "VibeSee.Image"; Tasks: fileassoc\jfif; Flags: uninsdeletevalue
@@ -96,11 +86,7 @@ Root: HKA; Subkey: "Software\VibeSee\Capabilities\FileAssociations"; ValueType: 
 Root: HKA; Subkey: "Software\VibeSee\Capabilities\FileAssociations"; ValueType: string; ValueName: ".bmp"; ValueData: "VibeSee.Image"; Tasks: fileassoc\bmp; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\VibeSee\Capabilities\FileAssociations"; ValueType: string; ValueName: ".gif"; ValueData: "VibeSee.Image"; Tasks: fileassoc\gif; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\VibeSee\Capabilities\FileAssociations"; ValueType: string; ValueName: ".webp"; ValueData: "VibeSee.Image"; Tasks: fileassoc\webp; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "VibeSee"; ValueData: "Software\VibeSee\Capabilities"; Tasks: fileassoc\jpg; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "VibeSee"; ValueData: "Software\VibeSee\Capabilities"; Tasks: fileassoc\png; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "VibeSee"; ValueData: "Software\VibeSee\Capabilities"; Tasks: fileassoc\bmp; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "VibeSee"; ValueData: "Software\VibeSee\Capabilities"; Tasks: fileassoc\gif; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "VibeSee"; ValueData: "Software\VibeSee\Capabilities"; Tasks: fileassoc\webp; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "VibeSee"; ValueData: "Software\VibeSee\Capabilities"; Tasks: fileassoc\jpg or fileassoc\jpeg or fileassoc\jfif or fileassoc\tif or fileassoc\tiff or fileassoc\png or fileassoc\bmp or fileassoc\gif or fileassoc\webp; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\Directory\shell\VibeSee"; ValueType: string; ValueName: ""; ValueData: "Browse with VibeSee"; Tasks: explorermenu; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\Directory\shell\VibeSee"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\VibeSee.exe"",0"; Tasks: explorermenu; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\Directory\shell\VibeSee\command"; ValueType: string; ValueName: ""; ValueData: """{app}\VibeSee.exe"" ""%1"""; Tasks: explorermenu; Flags: uninsdeletekey

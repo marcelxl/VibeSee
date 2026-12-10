@@ -11,17 +11,21 @@
 ![Platform](https://img.shields.io/badge/Platform-Windows%2011%20(x64)-0078D6?style=flat-square&logo=windows)
 ![Runtime](https://img.shields.io/badge/.NET-10.0%20WPF-512BD4?style=flat-square&logo=dotnet)
 ![Architecture](https://img.shields.io/badge/Database-Zero%20(Direct%20FS)-2EA44F?style=flat-square)
-![Version](https://img.shields.io/badge/Release-v1.5.0-2EA44F?style=flat-square)
+![Version](https://img.shields.io/badge/Release-v1.6.1-2EA44F?style=flat-square)
 
 [Jump to Installation](#installation)
 
 VibeSee is a focused Windows 11 image browser that reads the filesystem directly. It combines a classic folder tree, file-list or thumbnail Browser, Quick Preview, and a separate high-performance Viewer without a database, catalog, indexing prerequisite, background service, or cloud connection.
 
-## Highlights in v1.5.0
+## Highlights in v1.6.1
 
-- Added OneDrive-aware folder-tree synchronization and VibeSee application icons for supported image files in the Browser file list.
-- Added a file-list context menu `View` submenu for switching between Details, Descriptions, and Thumbnails.
-- Made `VibeSee.csproj` the single source of truth for the `1.5.0` application, installer, UI, and release-package version.
+- Added theme-aware Batch Rename with live previews, find and replace, numbering, conflict detection, and `descript.ion` synchronization.
+- Added Explorer-style file-list menus, New Folder and New File, and full-filename inline rename with extension-change confirmation.
+- Open supported images directly in the Viewer from Windows Explorer, with navigation through the parent folder.
+- Added the Windows (Auto) theme and refined dialog headers, Classic colors, native title bars, and selection contrast across themes.
+- Added JFIF image support and separate `.jpeg`, `.jfif`, `.tif`, and `.tiff` installer associations. All offered image associations are selected by default and can be individually disabled.
+- Added structured GitHub issue forms and a Help menu action for reporting issues.
+- Made `VibeSee.csproj` the source of the application, installer, UI, and release-package version.
 - Replaced legacy Browser and Viewer toolbar artwork with modern, theme-aware vector icons across all seven themes.
 - Added `File -> Recent Folders`, `Select Images Only` (`Ctrl+Shift+A`), `Invert Selection` (`Ctrl+I`), richer thumbnail tooltips and status details, a visible Thumbnails `..` entry, and mouse-drag column resizing in Details and Descriptions.
 - Disabled `Set Wallpaper` for non-images and polished modal dialogs with fixed, `NoResize` layouts.
@@ -52,7 +56,7 @@ VibeSee is a focused Windows 11 image browser that reads the filesystem directly
 - Fullscreen slideshow with configurable interval, loop, shuffle, pause/resume, cursor hiding, and keyboard navigation.
 - Clipboard support for files and full-resolution pixels, including the visual rotation currently shown in the Viewer.
 - Persistent Options for Theme, window bounds, last-folder startup, Viewer background and zoom defaults, hidden files, and an external editor.
-- JPEG, PNG, BMP, GIF, TIFF, WebP, and ICO display support.
+- JPEG, JFIF, PNG, BMP, GIF, TIFF, WebP, and ICO display support.
 
 See [CHANGELOG.txt](CHANGELOG.txt) for the full release history.
 
@@ -97,7 +101,7 @@ VibeSee is an independent, modern WPF implementation.
 | `Ctrl + L` | Open Options on the Slideshow tab |
 | `Ctrl + E` | Open the single selected image in the configured external editor |
 | `Ctrl + Shift + E` | Show the single selected item in File Explorer |
-| `F2` / slow second click on a Name cell | Rename inline in Details or Descriptions view; `F2` opens the rename dialog in Thumbnails view |
+| `F2` / slow second click on a Name cell | Rename one item; `F2` opens Batch Rename for multiple selected files |
 | `Ctrl + D` in Descriptions view | Edit the selected item's `descript.ion` description inline |
 | `Delete` / `Shift + Delete` | Move to the Recycle Bin or confirm permanent deletion |
 | `Alt + Enter` / `Ctrl + T` | Open Properties on General or Timestamps |
@@ -165,15 +169,15 @@ Drag inside a zoomed image to pan it. A middle-button click closes the Viewer.
 Portable and installer artifacts do not require a separately installed .NET runtime.
 
 1. Open this repository's [Releases](../../releases) page.
-2. Download `VibeSee-v1.5.0-win-x64.zip` for the portable build, or `VibeSee-Setup-1.5.0.exe` for installation.
+2. Download `VibeSee-v1.6.1-win-x64.zip` for the portable build, or `VibeSee-Setup-1.6.1.exe` for installation.
 3. Download `SHA256SUMS.txt` from the same release and verify the selected artifact.
 
-The installer supports current-user or all-user installation, optional image-file associations, an optional desktop shortcut, the Explorer `Browse with VibeSee` folder command, Windows 11 Default Apps registration, and launching VibeSee after installation. Uninstall can also remove VibeSee settings and recent-folder history when that cleanup is explicitly confirmed.
+The installer supports current-user or all-user installation, image-file associations selected by default (individually optional), an optional desktop shortcut, the Explorer `Browse with VibeSee` folder command, Windows 11 Default Apps registration, and launching VibeSee after installation. Windows may require choosing VibeSee in Default Apps. Uninstall can also remove VibeSee settings and recent-folder history when that cleanup is explicitly confirmed.
 
-VibeSee releases are currently unsigned open-source builds compiled transparently from this repository using GitHub Actions. Verify every downloaded artifact against `SHA256SUMS.txt` from the same release before running it. Because the binaries are unsigned, Windows SmartScreen may display a warning. After verifying the checksum, select **More info**, then **Run anyway** if you choose to run the download.
+VibeSee releases are currently unsigned open-source builds compiled from this repository. GitHub Actions also produces unsigned build artifacts. Verify every downloaded artifact against `SHA256SUMS.txt` from the same release before running it. Because the binaries are unsigned, Windows SmartScreen may display a warning. After verifying the checksum, select **More info**, then **Run anyway** if you choose to run the download.
 
 ```powershell
-$artifact = '.\VibeSee-v1.5.0-win-x64.zip'
+$artifact = '.\VibeSee-v1.6.1-win-x64.zip'
 $artifactName = Split-Path -Leaf $artifact
 $checksumLine = Select-String -Path .\SHA256SUMS.txt -Pattern ([regex]::Escape($artifactName) + '$')
 if (-not $checksumLine) { throw 'Artifact not found in SHA256SUMS.txt.' }
