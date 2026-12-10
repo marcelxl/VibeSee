@@ -9,7 +9,7 @@ public sealed class FileSystemImageSource
 {
     private static readonly HashSet<string> SupportedExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".jpg", ".jpeg", ".png", ".bmp", ".gif", ".tif", ".tiff", ".webp", ".ico"
+        ".jpg", ".jpeg", ".png", ".bmp", ".gif", ".tif", ".tiff", ".webp", ".ico", ".jfif"
     };
 
     public IReadOnlyList<string> GetRoots() => DriveInfo.GetDrives()

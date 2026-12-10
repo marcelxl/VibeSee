@@ -10,15 +10,19 @@ public readonly record struct ImageMetadata(int Width, int Height, int BitsPerPi
 
 public static class ImageDecodeService
 {
+    private const int MaximumDimension = 32768;
+    private const long MaximumPixels = 100_000_000;
+
     public static BitmapSource Decode(string path, int? decodePixelWidth = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var decodedFrame = ReadFrame(path, cancellationToken);
+        using var stream = OpenImageStream(path);
+        var inspected = InspectFrame(stream, path, cancellationToken);
+        stream.Position = 0;
 
-        BitmapSource source = decodedFrame.Frame;
+        BitmapSource source;
         if (decodePixelWidth is > 0)
         {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             var thumbnail = new BitmapImage();
             thumbnail.BeginInit();
             thumbnail.CacheOption = BitmapCacheOption.OnLoad;
@@ -29,9 +33,25 @@ public static class ImageDecodeService
             thumbnail.Freeze();
             source = thumbnail;
         }
+        else
+        {
+            var decoder = BitmapDecoder.Create(
+                stream,
+                BitmapCreateOptions.PreservePixelFormat,
+                BitmapCacheOption.OnLoad);
+            if (decoder.Frames.Count == 0)
+            {
+                throw new InvalidDataException($"No image frames were found in '{path}'.");
+            }
 
-        var oriented = ApplyExifOrientation(source, decodedFrame.Orientation);
-        var normalized = decodedFrame.RequiresDpiNormalization ? NormalizeDpi(oriented) : oriented;
+            var frame = decoder.Frames[0];
+            EnsureSafeDimensions(frame.PixelWidth, frame.PixelHeight, path);
+            frame.Freeze();
+            source = frame;
+        }
+
+        var oriented = ApplyExifOrientation(source, inspected.Orientation);
+        var normalized = inspected.RequiresDpiNormalization ? NormalizeDpi(oriented) : oriented;
         cancellationToken.ThrowIfCancellationRequested();
         return normalized;
     }
@@ -39,22 +59,43 @@ public static class ImageDecodeService
     public static ImageMetadata ReadMetadata(string path, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var decodedFrame = ReadFrame(path, cancellationToken);
+        using var stream = OpenImageStream(path);
+        var decodedFrame = InspectFrame(stream, path, cancellationToken);
         var swapsDimensions = decodedFrame.Orientation is 5 or 6 or 7 or 8;
-        var frame = decodedFrame.Frame;
         return new ImageMetadata(
-            swapsDimensions ? frame.PixelHeight : frame.PixelWidth,
-            swapsDimensions ? frame.PixelWidth : frame.PixelHeight,
-            frame.Format.BitsPerPixel);
+            swapsDimensions ? decodedFrame.Height : decodedFrame.Width,
+            swapsDimensions ? decodedFrame.Width : decodedFrame.Height,
+            decodedFrame.BitsPerPixel);
     }
 
-    private static DecodedFrame ReadFrame(string path, CancellationToken cancellationToken)
+    internal static void EnsureSafeDimensions(int width, int height, string path)
     {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        if (width <= 0 || height <= 0)
+        {
+            throw new InvalidDataException($"The image '{path}' has invalid pixel dimensions.");
+        }
+
+        if (width > MaximumDimension ||
+            height > MaximumDimension ||
+            (long)width * height > MaximumPixels)
+        {
+            throw new InvalidDataException(
+                $"The image '{path}' exceeds the supported pixel dimensions " +
+                $"({width} x {height}).");
+        }
+    }
+
+    private static InspectedFrame InspectFrame(
+        Stream stream,
+        string path,
+        CancellationToken cancellationToken)
+    {
         var decoder = BitmapDecoder.Create(
             stream,
-            BitmapCreateOptions.PreservePixelFormat,
-            BitmapCacheOption.OnLoad);
+            BitmapCreateOptions.DelayCreation |
+            BitmapCreateOptions.PreservePixelFormat |
+            BitmapCreateOptions.IgnoreColorProfile,
+            BitmapCacheOption.None);
         cancellationToken.ThrowIfCancellationRequested();
 
         if (decoder.Frames.Count == 0)
@@ -63,11 +104,32 @@ public static class ImageDecodeService
         }
 
         var frame = decoder.Frames[0];
+        EnsureSafeDimensions(frame.PixelWidth, frame.PixelHeight, path);
         var orientation = ReadExifOrientation(frame);
         var requiresDpiNormalization =
             !IsStandardDpi(frame.DpiX) || !IsStandardDpi(frame.DpiY);
-        frame.Freeze();
-        return new DecodedFrame(frame, orientation, requiresDpiNormalization);
+        return new InspectedFrame(
+            frame.PixelWidth,
+            frame.PixelHeight,
+            frame.Format.BitsPerPixel,
+            orientation,
+            requiresDpiNormalization);
+    }
+
+    private static FileStream OpenImageStream(string path)
+    {
+        var stream = new FileStream(
+            path,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete);
+        if (stream.Length == 0)
+        {
+            stream.Dispose();
+            throw new InvalidDataException($"The image '{path}' is empty.");
+        }
+
+        return stream;
     }
 
     private static ushort ReadExifOrientation(BitmapFrame frame)
@@ -144,5 +206,10 @@ public static class ImageDecodeService
         return normalized;
     }
 
-    private sealed record DecodedFrame(BitmapFrame Frame, ushort Orientation, bool RequiresDpiNormalization);
+    private sealed record InspectedFrame(
+        int Width,
+        int Height,
+        int BitsPerPixel,
+        ushort Orientation,
+        bool RequiresDpiNormalization);
 }

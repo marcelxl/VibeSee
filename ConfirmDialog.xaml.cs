@@ -59,6 +59,9 @@ public partial class ConfirmDialog : Window
     private void YesButton_Click(object sender, RoutedEventArgs e) =>
         DialogResult = true;
 
+    private void NoButton_Click(object sender, RoutedEventArgs e) =>
+        DialogResult = false;
+
     public static bool ShowConfirm(
         Window owner,
         string title,

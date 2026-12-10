@@ -42,6 +42,8 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _statusResetTimer;
     private readonly Stack<string> _folderHistory = new();
     private readonly string? _startPath;
+    private readonly string? _startSelectionPath;
+    private readonly string? _startViewerPath;
     private readonly bool _startFullscreen;
     private FileSystemWatcher? _folderWatcher;
     private CancellationTokenSource? _thumbnailCancellation;
@@ -66,6 +68,7 @@ public partial class MainWindow : Window
     private bool _isDeletingPermanently;
     private bool _isClosing;
     private bool _settingsSaved;
+    private bool _startupViewerPending;
     private bool _showHiddenAndSystemFiles;
     private string _sortProperty = nameof(BrowserEntry.Name);
     private ListSortDirection _sortDirection = ListSortDirection.Ascending;
@@ -73,14 +76,27 @@ public partial class MainWindow : Window
     private BrowserEntry? _lastNameCellClickEntry;
     private long _lastNameCellClickTimestamp;
     private BrowserEntry? _inlineNameCommitEntry;
+    private string? _suppressInitialExtensionWarningPath;
 
-    public MainWindow(string? startPath = null, bool startFullscreen = false)
+    public MainWindow(
+        string? startPath = null,
+        bool startFullscreen = false,
+        string? startSelectionPath = null,
+        string? startViewerPath = null)
     {
         InitializeComponent();
         ThemeService.Instance.RegisterWindow(this);
         Title = $"VibeSee {AppVersion.Current}";
         _startPath = startPath;
+        _startSelectionPath = startSelectionPath;
+        _startViewerPath = startViewerPath;
         _startFullscreen = startFullscreen;
+        _startupViewerPending = !string.IsNullOrWhiteSpace(_startViewerPath);
+        if (_startupViewerPending)
+        {
+            Opacity = 0;
+            ShowInTaskbar = false;
+        }
         _browserView = new ListCollectionView(_browserEntries);
         _folderRefreshDebounceTimer = new DispatcherTimer
         {
@@ -140,11 +156,9 @@ public partial class MainWindow : Window
                 }
             }
 
-            var initialNavigation = NavigateToPathAsync(initialPath);
-            var navigationVersion = Volatile.Read(ref _navigationVersion);
-            await initialNavigation;
-            if (!IsCurrentNavigation(navigationVersion))
+            if (!await NavigateToPathAsync(initialPath, _startSelectionPath))
             {
+                RestoreMainWindowAfterStartup();
                 return;
             }
 
@@ -152,6 +166,10 @@ public partial class MainWindow : Window
                                     File.Exists(_startPath) &&
                                     _imageSource.IsSupportedImage(_startPath)
                 ? _startPath
+                : _startViewerPath is not null &&
+                  File.Exists(_startViewerPath) &&
+                  _imageSource.IsSupportedImage(_startViewerPath)
+                    ? _startViewerPath
                 : null;
             if (_startFullscreen && (explicitStartFile is not null || _images.Count > 0))
             {
@@ -160,6 +178,11 @@ public partial class MainWindow : Window
             else if (explicitStartFile is not null)
             {
                 OpenViewer(explicitStartFile);
+            }
+
+            if (_startupViewerPending && IsVisible)
+            {
+                RestoreMainWindowAfterStartup();
             }
 
             if (!string.IsNullOrWhiteSpace(_settingsService.LoadError) && !_isClosing)
@@ -459,18 +482,18 @@ public partial class MainWindow : Window
     private FolderTreeNode CreateFolderPlaceholder() =>
         new("Loading...", null, ShellIconService.GetFolderIcon(), isPlaceholder: true);
 
-    private async Task NavigateToPathAsync(string? path)
+    private async Task<bool> NavigateToPathAsync(string? path, string? selectPathAfterNavigation = null)
     {
         if (string.IsNullOrWhiteSpace(path))
         {
-            return;
+            return false;
         }
 
         if (path.Equals(ComputerPath, StringComparison.OrdinalIgnoreCase))
         {
             CancelActiveNavigation();
             await NavigateToComputerAsync();
-            return;
+            return !_isClosing && _isComputerView;
         }
 
         var pathNavigationVersion = CancelActiveNavigation();
@@ -490,38 +513,22 @@ public partial class MainWindow : Window
             });
             if (!IsCurrentNavigation(pathNavigationVersion))
             {
-                return;
+                return false;
             }
 
             var fullPath = target.FullPath;
             if (target.IsFile)
             {
-                if (!_imageSource.IsSupportedImage(fullPath))
-                {
-                    SetStatusMessage($"Unsupported image format: {Path.GetExtension(fullPath)}");
-                    return;
-                }
-
                 var navigation = NavigateToFolderAsync(
-                    Path.GetDirectoryName(fullPath)!);
+                    Path.GetDirectoryName(fullPath)!, fullPath);
                 var navigationVersion = Volatile.Read(ref _navigationVersion);
                 await navigation;
-                if (!IsCurrentNavigation(navigationVersion))
-                {
-                    return;
-                }
-
-                var matching = _images.FirstOrDefault(image =>
-                    image.FullPath.Equals(fullPath, StringComparison.OrdinalIgnoreCase));
-                if (matching is not null)
-                {
-                    SelectImage(matching);
-                }
-
-                return;
+                return IsCurrentNavigation(navigationVersion);
             }
 
-            await NavigateToFolderAsync(fullPath);
+            await NavigateToFolderAsync(fullPath, selectPathAfterNavigation);
+            return !_isClosing &&
+                   string.Equals(_currentDirectory, fullPath, StringComparison.OrdinalIgnoreCase);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                            ArgumentException or NotSupportedException or
@@ -531,6 +538,8 @@ public partial class MainWindow : Window
             {
                 SetStatusMessage($"Cannot open path: {exception.Message}");
             }
+
+            return false;
         }
     }
 
@@ -1725,6 +1734,25 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void OpenSelected_Click(object sender, RoutedEventArgs e)
+    {
+        if (GetSelectedEntries().FirstOrDefault() is not { } entry)
+        {
+            return;
+        }
+
+        try
+        {
+            await OpenBrowserEntryAsync(entry);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ObjectDisposedException) when (_isClosing)
+        {
+        }
+    }
+
     private async Task OpenBrowserEntryAsync(BrowserEntry entry)
     {
         switch (entry.Kind)
@@ -1762,7 +1790,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            Process.Start(new ProcessStartInfo(entry.FullPath) { UseShellExecute = true });
+            ShellService.OpenWithDefaultApp(entry.FullPath);
         }
         catch (Win32Exception exception) when (exception.NativeErrorCode == 1223)
         {
@@ -2163,8 +2191,11 @@ public partial class MainWindow : Window
         var viewer = new ViewerWindow(
             viewerImages.ToArray(), index, _imageCache, _imageProperties, fullscreen, startSlideshow,
             SyncAfterViewerImageDeletedAsync);
+        viewer.Owner = this;
         viewer.Closed += (_, _) =>
         {
+            RestoreMainWindowAfterStartup();
+
             Show();
             Activate();
             _openingViewer = false;
@@ -2177,6 +2208,18 @@ public partial class MainWindow : Window
         };
         Hide();
         viewer.Show();
+    }
+
+    private void RestoreMainWindowAfterStartup()
+    {
+        if (!_startupViewerPending)
+        {
+            return;
+        }
+
+        _startupViewerPending = false;
+        Opacity = 1;
+        ShowInTaskbar = true;
     }
 
     private async Task SyncAfterViewerImageDeletedAsync(string path)
@@ -2212,6 +2255,11 @@ public partial class MainWindow : Window
         KeyEventArgs e,
         Key effectiveKey)
     {
+        if (effectiveKey is Key.Home or Key.End && IsInlineNameRenameActive())
+        {
+            return;
+        }
+
         if (Keyboard.Modifiers == ModifierKeys.Alt &&
             (e.Key == Key.Enter || e.Key == Key.System && e.SystemKey is Key.Enter or Key.Return))
         {
@@ -2220,6 +2268,16 @@ public partial class MainWindow : Window
                 Properties_Click(sender, e);
             }
             e.Handled = true;
+            return;
+        }
+
+        if (Keyboard.Modifiers == ModifierKeys.Control &&
+            effectiveKey == Key.M &&
+            !HasVisibleOwnedWindow() &&
+            Keyboard.FocusedElement is not TextBoxBase)
+        {
+            e.Handled = true;
+            await OpenBatchRenameAsync();
             return;
         }
 
@@ -2280,6 +2338,14 @@ public partial class MainWindow : Window
         {
             if (Keyboard.FocusedElement is TextBox { IsReadOnly: false })
             {
+                return;
+            }
+
+            if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) &&
+                effectiveKey == Key.N)
+            {
+                e.Handled = true;
+                await CreateNewItemAsync(isDirectory: true);
                 return;
             }
 
@@ -2477,9 +2543,9 @@ public partial class MainWindow : Window
             case Key.F2 when Keyboard.Modifiers == ModifierKeys.None:
                 if (IsFileListFocused())
                 {
-                    if (_thumbnailMode)
+                    if (GetSelectedFilePathsInCurrentSortOrder().Count >= 2)
                     {
-                        Rename_Click(sender, e);
+                        await OpenBatchRenameAsync();
                     }
                     else
                     {
@@ -2498,6 +2564,9 @@ public partial class MainWindow : Window
     }
 
     private bool IsFileListFocused() => DetailsList.IsKeyboardFocusWithin || ThumbnailList.IsKeyboardFocusWithin;
+
+    private bool IsInlineNameRenameActive() =>
+        _browserEntries.Any(entry => entry.IsEditingName);
 
     private async Task NavigateBackAsync()
     {
@@ -2540,6 +2609,11 @@ public partial class MainWindow : Window
 
     private void FileList_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key is Key.Home or Key.End && IsInlineNameRenameActive())
+        {
+            return;
+        }
+
         if (sender is not ListBox list || list.Items.Count == 0 ||
             e.KeyboardDevice.Modifiers != ModifierKeys.None)
         {
@@ -3153,8 +3227,7 @@ public partial class MainWindow : Window
 
     private bool BeginNameEdit()
     {
-        if (_thumbnailMode ||
-            _isComputerView ||
+        if (_isComputerView ||
             GetSelectedEntries() is not { Count: 1 } selected ||
             selected[0].IsParentDirectory ||
             selected[0].IsDrive)
@@ -3164,9 +3237,7 @@ public partial class MainWindow : Window
 
         var entry = selected[0];
         CancelInlineEditors();
-        entry.NameEditText = entry.IsDirectory
-            ? entry.Name
-            : Path.GetFileNameWithoutExtension(entry.Name);
+        entry.NameEditText = entry.Name;
         entry.IsEditingName = true;
         return true;
     }
@@ -3178,6 +3249,8 @@ public partial class MainWindow : Window
             entry.IsEditingDescription = false;
             entry.IsEditingName = false;
         }
+
+        _suppressInitialExtensionWarningPath = null;
     }
 
     private void DescriptionCell_MouseLeftButtonDown(
@@ -3250,8 +3323,25 @@ public partial class MainWindow : Window
 
             editor.Focus();
             Keyboard.Focus(editor);
-            editor.SelectAll();
+            SelectInlineEditorText(editor);
         }));
+    }
+
+    private static void SelectInlineEditorText(TextBox editor)
+    {
+        if (editor.DataContext is BrowserEntry entry && entry.IsEditingName)
+        {
+            var extensionStart = entry.IsDirectory
+                ? -1
+                : editor.Text.Length - Path.GetExtension(editor.Text).Length;
+            if (extensionStart > 0)
+            {
+                editor.Select(0, extensionStart);
+                return;
+            }
+        }
+
+        editor.SelectAll();
     }
 
     private void InlineDescriptionEditor_PreviewKeyDown(
@@ -3324,7 +3414,10 @@ public partial class MainWindow : Window
         object sender,
         KeyEventArgs e)
     {
-        if (sender is not TextBox { DataContext: BrowserEntry entry })
+        if (sender is not TextBox
+            {
+                DataContext: BrowserEntry entry
+            } editor)
         {
             return;
         }
@@ -3338,7 +3431,32 @@ public partial class MainWindow : Window
         {
             e.Handled = true;
             entry.IsEditingName = false;
+            _suppressInitialExtensionWarningPath = null;
             FocusFileList();
+        }
+        else if (e.Key == Key.Home && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            e.Handled = true;
+            editor.Select(0, 0);
+            editor.CaretIndex = 0;
+        }
+        else if (e.Key == Key.End && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            e.Handled = true;
+            editor.Select(editor.Text.Length, 0);
+            editor.CaretIndex = editor.Text.Length;
+        }
+        else if (e.Key == Key.Home &&
+                 Keyboard.Modifiers == ModifierKeys.Shift)
+        {
+            e.Handled = true;
+            System.Windows.Documents.EditingCommands.SelectToLineStart.Execute(null, editor);
+        }
+        else if (e.Key == Key.End &&
+                 Keyboard.Modifiers == ModifierKeys.Shift)
+        {
+            e.Handled = true;
+            System.Windows.Documents.EditingCommands.SelectToLineEnd.Execute(null, editor);
         }
     }
 
@@ -3363,39 +3481,63 @@ public partial class MainWindow : Window
             return;
         }
 
-        var extension = entry.IsDirectory ? string.Empty : Path.GetExtension(entry.Name);
-        var newName = entry.NameEditText + extension;
-        var validationError = FileRenameService.ValidateName(
-            entry.FullPath,
-            newName,
-            entry.IsDirectory);
-        if (validationError is not null)
-        {
-            ShowTransientStatus(validationError);
-            _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
-                FocusInlineEditor(entry)));
-            return;
-        }
-
-        if (newName.Equals(entry.Name, StringComparison.Ordinal))
-        {
-            entry.IsEditingName = false;
-            FocusFileList();
-            return;
-        }
-
+        var newName = entry.NameEditText;
         _inlineNameCommitEntry = entry;
         try
         {
+            var validationError = FileRenameService.ValidateName(
+                entry.FullPath,
+                newName,
+                entry.IsDirectory);
+            if (validationError is not null)
+            {
+                ConfirmDialog.ShowError(this, "Could not rename the selected item", validationError);
+                _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+                    FocusInlineEditor(entry)));
+                return;
+            }
+
+            if (newName.Equals(entry.Name, StringComparison.Ordinal))
+            {
+                entry.IsEditingName = false;
+                _suppressInitialExtensionWarningPath = null;
+                FocusFileList();
+                return;
+            }
+
+            var suppressExtensionWarning =
+                _suppressInitialExtensionWarningPath is not null &&
+                entry.FullPath.Equals(
+                    _suppressInitialExtensionWarningPath,
+                    StringComparison.OrdinalIgnoreCase);
+            var oldExtension = entry.IsDirectory ? string.Empty : Path.GetExtension(entry.Name);
+            var newExtension = entry.IsDirectory ? string.Empty : Path.GetExtension(newName);
+            if (!entry.IsDirectory &&
+                !suppressExtensionWarning &&
+                !oldExtension.Equals(newExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                var dialog = new RenameExtensionDialog(oldExtension, newExtension) { Owner = this };
+                if (dialog.ShowDialog() != true)
+                {
+                    _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+                        FocusInlineEditor(entry)));
+                    return;
+                }
+            }
+
             entry.IsEditingName = false;
             await RenameEntryAndRefreshAsync(entry, newName);
+            _suppressInitialExtensionWarningPath = null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                            ArgumentException or NotSupportedException or
                                            System.Security.SecurityException)
         {
             entry.IsEditingName = true;
-            ShowError("Could not rename the selected item", exception);
+            ConfirmDialog.ShowError(
+                this,
+                "Could not rename the selected item",
+                exception.Message);
             _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
                 FocusInlineEditor(entry)));
         }
@@ -3412,7 +3554,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (DetailsList.ItemContainerGenerator.ContainerFromItem(entry) is ListViewItem container)
+        var list = _thumbnailMode ? ThumbnailList : DetailsList;
+        if (list.ItemContainerGenerator.ContainerFromItem(entry) is DependencyObject container)
         {
             var editor = FindVisualChildren<TextBox>(container)
                 .FirstOrDefault(textBox =>
@@ -3422,37 +3565,189 @@ public partial class MainWindow : Window
             if (editor is not null)
             {
                 editor.Focus();
-                editor.SelectAll();
+                SelectInlineEditorText(editor);
             }
         }
     }
 
-    private async void Rename_Click(object sender, RoutedEventArgs e)
+    private void Rename_Click(object sender, RoutedEventArgs e)
     {
-        var selectedEntries = GetSelectedEntries();
-        if (_isComputerView || _currentDirectory is null || selectedEntries.Count != 1 ||
-            selectedEntries[0].IsParentDirectory || selectedEntries[0].IsDrive)
+        BeginNameEdit();
+    }
+
+    private async void BatchRename_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await OpenBatchRenameAsync();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+                                           ArgumentException or NotSupportedException or
+                                           System.Security.SecurityException)
+        {
+            ConfirmDialog.ShowError(this, "Batch rename failed", exception.Message);
+            FocusFileList();
+        }
+    }
+
+    private async Task OpenBatchRenameAsync()
+    {
+        var directory = _currentDirectory;
+        var sourcePaths = GetSelectedFilePathsInCurrentSortOrder();
+        if (_isComputerView || directory is null || sourcePaths.Count == 0)
         {
             return;
         }
 
-        var selected = selectedEntries[0];
-        var dialog = new RenameDialog(selected.FullPath, selected.IsDirectory) { Owner = this };
-        if (dialog.ShowDialog() != true ||
-            dialog.NewName.Equals(selected.Name, StringComparison.Ordinal))
+        var dialog = new BatchRenameDialog(directory, sourcePaths) { Owner = this };
+        if (dialog.ShowDialog() != true)
+        {
+            FocusFileList();
+            return;
+        }
+
+        var result = dialog.ExecutionResult;
+        if (result is null)
+        {
+            FocusFileList();
+            return;
+        }
+
+        foreach (var renamed in result.Renamed)
+        {
+            _imageCache.Invalidate(renamed.OldPath);
+            _imageCache.Invalidate(renamed.NewPath);
+            _imageProperties.Invalidate(renamed.OldPath);
+            _imageProperties.Invalidate(renamed.NewPath);
+            _quickPreviewCache.Invalidate(renamed.OldPath);
+            _quickPreviewCache.Invalidate(renamed.NewPath);
+        }
+
+        _folderRefreshDebounceTimer.Stop();
+        await RefreshFolderAsync(selectNextIfMissing: false);
+        var list = _thumbnailMode ? ThumbnailList : DetailsList;
+        list.SelectedItems.Clear();
+        var renamedPaths = result.Renamed
+            .Select(item => item.NewPath)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in _browserView.Cast<BrowserEntry>())
+        {
+            if (renamedPaths.Contains(entry.FullPath))
+            {
+                list.SelectedItems.Add(entry);
+            }
+        }
+
+        UpdateBrowserCommands();
+        FocusFileList();
+        if (result.Skipped.Count > 0 || result.DescriptionError is not null)
+        {
+            var lines = result.Skipped
+                .Select(failure =>
+                    $"{Path.GetFileName(failure.SourcePath)}: {failure.Reason}")
+                .ToList();
+            if (result.DescriptionError is not null)
+            {
+                lines.Add($"descript.ion: {result.DescriptionError}");
+            }
+
+            ConfirmDialog.ShowWarning(
+                this,
+                "Batch rename completed with skipped items",
+                string.Join(Environment.NewLine, lines));
+        }
+    }
+
+    private List<string> GetSelectedFilePathsInCurrentSortOrder()
+    {
+        var selectedPaths = GetSelectedEntries()
+            .Where(entry => !entry.IsParentDirectory &&
+                            !entry.IsDirectory &&
+                            !entry.IsDrive)
+            .Select(entry => entry.FullPath)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return _browserView
+            .Cast<BrowserEntry>()
+            .Where(entry => selectedPaths.Contains(entry.FullPath))
+            .Select(entry => entry.FullPath)
+            .ToList();
+    }
+
+    private async void NewFolder_Click(object sender, RoutedEventArgs e)
+    {
+        await CreateNewItemAsync(isDirectory: true);
+    }
+
+    private async void NewFile_Click(object sender, RoutedEventArgs e)
+    {
+        await CreateNewItemAsync(isDirectory: false);
+    }
+
+    private async Task CreateNewItemAsync(bool isDirectory)
+    {
+        var directory = _currentDirectory;
+        if (_isComputerView || directory is null || !Directory.Exists(directory))
         {
             return;
         }
 
         try
         {
-            await RenameEntryAndRefreshAsync(selected, dialog.NewName);
+            var nameBase = isDirectory ? "New Folder" : "New Text Document";
+            var extension = isDirectory ? string.Empty : ".txt";
+            var candidateName = nameBase + extension;
+            var index = 2;
+            while (File.Exists(Path.Combine(directory, candidateName)) ||
+                   Directory.Exists(Path.Combine(directory, candidateName)))
+            {
+                candidateName = $"{nameBase} ({index++}){extension}";
+            }
+
+            var validationError = FileRenameService.ValidateNewName(directory, candidateName);
+            if (validationError is not null)
+            {
+                throw new IOException(validationError);
+            }
+
+            var target = Path.GetFullPath(Path.Combine(directory, candidateName));
+            if (isDirectory)
+            {
+                Directory.CreateDirectory(target);
+                _quickPreviewCache.InvalidateDirectory(target);
+                await RefreshExpandedTreeChildrenAsync(directory);
+            }
+            else
+            {
+                using var stream = new FileStream(
+                    target,
+                    FileMode.CreateNew,
+                    FileAccess.Write,
+                    FileShare.None,
+                    1,
+                    FileOptions.WriteThrough);
+                _suppressInitialExtensionWarningPath = target;
+            }
+
+            _folderRefreshDebounceTimer.Stop();
+            await RefreshFolderAsync(selectNextIfMissing: false, target);
+            if (GetSelectedEntries().FirstOrDefault() is { } selected &&
+                selected.FullPath.Equals(target, StringComparison.OrdinalIgnoreCase))
+            {
+                BeginNameEdit();
+                if (!isDirectory)
+                {
+                    _suppressInitialExtensionWarningPath = target;
+                }
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
                                            ArgumentException or NotSupportedException or
                                            System.Security.SecurityException)
         {
-            ShowError("Could not rename the selected item", exception);
+            ConfirmDialog.ShowError(
+                this,
+                isDirectory ? "Could not create folder" : "Could not create file",
+                exception.Message);
         }
     }
 
@@ -4140,135 +4435,55 @@ public partial class MainWindow : Window
         var isCut = effectData is MemoryStream effectStream &&
                     effectStream.Length >= sizeof(int) &&
                     (DragDropEffects)BitConverter.ToInt32(effectStream.ToArray(), 0) == DragDropEffects.Move;
-        var errors = new List<string>();
-        var movedAny = false;
-        foreach (string? source in files)
+        var sources = files
+            .Where(source => !string.IsNullOrWhiteSpace(source))
+            .Select(source => source!)
+            .ToArray();
+        if (sources.Length != files.Length)
         {
-            if (string.IsNullOrWhiteSpace(source))
-            {
-                errors.Add("The clipboard contains an empty file path.");
-                continue;
-            }
+            ConfirmDialog.ShowError(this, "Some files could not be pasted",
+                "The clipboard contains an empty file path.");
+        }
 
-            try
+        if (sources.Length == 0)
+        {
+            return;
+        }
+
+        var transferService = new FileTransferService(_imageCache, _imageProperties);
+        var mode = isCut ? FileTransferMode.Move : FileTransferMode.Copy;
+        var result = await transferService.TransferAsync(
+            sources,
+            destinationDirectory,
+            mode,
+            FileConflictResolution.AutoRename);
+        foreach (var source in result.TransferredSourcePaths)
+        {
+            if (Directory.Exists(source))
             {
-                var destination = Path.Combine(destinationDirectory, Path.GetFileName(source));
-                if (isCut)
+                if (!isCut)
                 {
-                    if (PathsEqual(source, destination))
-                    {
-                        continue;
-                    }
-
-                    if (Directory.Exists(source))
-                    {
-                        Directory.Move(source, destination);
-                        _quickPreviewCache.InvalidateDirectory(source);
-                        _quickPreviewCache.InvalidateDirectory(destination);
-                    }
-                    else
-                    {
-                        File.Move(source, destination);
-                        _quickPreviewCache.Invalidate(source);
-                        _quickPreviewCache.Invalidate(destination);
-                    }
-
-                    movedAny = true;
+                    continue;
                 }
-                else
-                {
-                    if (PathsEqual(source, destination))
-                    {
-                        destination = GetNonCollidingCopyPath(source, destinationDirectory);
-                    }
 
-                    if (Directory.Exists(source))
-                    {
-                        destination = GetNonCollidingCopyPath(source, destinationDirectory);
-                        if (IsPathWithin(destination, source))
-                        {
-                            throw new IOException("A folder cannot be copied into itself or one of its subfolders.");
-                        }
-
-                        CopyDirectory(source, destination);
-                    }
-                    else
-                    {
-                        File.Copy(source, destination);
-                    }
-                }
+                _quickPreviewCache.InvalidateDirectory(source);
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
-                                               ArgumentException or System.Security.SecurityException)
+            else if (isCut)
             {
-                errors.Add($"{Path.GetFileName(source)}: {exception.Message}");
+                _quickPreviewCache.Invalidate(source);
             }
         }
 
-        if (isCut && movedAny)
+        if (isCut && result.TransferredCount > 0)
         {
             Clipboard.Clear();
         }
 
         await RefreshFolderAsync();
-        if (errors.Count > 0)
+        if (result.Errors.Count > 0)
         {
             ConfirmDialog.ShowError(this, "Some files could not be pasted",
-                string.Join(Environment.NewLine, errors));
-        }
-    }
-
-    private static bool PathsEqual(string first, string second) =>
-        string.Equals(Path.GetFullPath(first), Path.GetFullPath(second), StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsPathWithin(string path, string directory)
-    {
-        var root = Path.GetFullPath(directory)
-            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        var candidate = Path.GetFullPath(path)
-            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        return candidate.StartsWith(root, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static string GetNonCollidingCopyPath(string source, string destinationDirectory)
-    {
-        if (Directory.Exists(source))
-        {
-            var directoryName = Path.GetFileName(source.TrimEnd(Path.DirectorySeparatorChar));
-            var candidateDirectory = Path.Combine(destinationDirectory, $"{directoryName} - Copy");
-            for (var copyNumber = 2; Directory.Exists(candidateDirectory) || File.Exists(candidateDirectory); copyNumber++)
-            {
-                candidateDirectory = Path.Combine(destinationDirectory, $"{directoryName} - Copy ({copyNumber})");
-            }
-
-            return candidateDirectory;
-        }
-
-        var name = Path.GetFileNameWithoutExtension(source);
-        var extension = Path.GetExtension(source);
-        var candidate = Path.Combine(destinationDirectory, $"{name} - Copy{extension}");
-        for (var copyNumber = 2; File.Exists(candidate) || Directory.Exists(candidate); copyNumber++)
-        {
-            candidate = Path.Combine(destinationDirectory, $"{name} - Copy ({copyNumber}){extension}");
-        }
-
-        return candidate;
-    }
-
-    private static void CopyDirectory(string source, string destination)
-    {
-        Directory.CreateDirectory(destination);
-        foreach (var file in Directory.EnumerateFiles(source))
-        {
-            File.Copy(file, Path.Combine(destination, Path.GetFileName(file)));
-        }
-
-        foreach (var directory in Directory.EnumerateDirectories(source))
-        {
-            if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) == 0)
-            {
-                CopyDirectory(directory, Path.Combine(destination, Path.GetFileName(directory)));
-            }
+                string.Join(Environment.NewLine, result.Errors));
         }
     }
 
@@ -4676,6 +4891,13 @@ public partial class MainWindow : Window
             current = VisualTreeHelper.GetParent(current);
         }
 
+        if (item is null &&
+            Mouse.RightButton != MouseButtonState.Pressed &&
+            selector.SelectedItem is BrowserEntry keyboardSelectedItem)
+        {
+            item = keyboardSelectedItem;
+        }
+
         if (item is BrowserEntry browserEntry)
         {
             if (selector is ListView listView)
@@ -4707,8 +4929,38 @@ public partial class MainWindow : Window
             }
         }
 
+        SetFileListContextMenuVisibility(
+            selector.ContextMenu,
+            item is BrowserEntry);
         UpdateWallpaperCommands();
         UpdateBrowserCommands();
+    }
+
+    private static void SetFileListContextMenuVisibility(
+        ContextMenu? contextMenu,
+        bool openedOnItem)
+    {
+        if (contextMenu is null)
+        {
+            return;
+        }
+
+        foreach (var element in contextMenu.Items.OfType<FrameworkElement>())
+        {
+            if (element.Tag is not string tag)
+            {
+                continue;
+            }
+
+            var visible = tag switch
+            {
+                "ItemOnly" => openedOnItem,
+                "BackgroundOnly" => !openedOnItem,
+                "ItemOrBackground" => true,
+                _ => true
+            };
+            element.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 
     private void UpdateBrowserCommands()
@@ -4722,8 +4974,20 @@ public partial class MainWindow : Window
                            selected.Count == 1 &&
                            selected[0].Kind == BrowserEntryKind.Image &&
                            selected[0].Image is not null;
+        var canRename = !_isComputerView && selected.Count == 1 &&
+                        !selected[0].IsParentDirectory && !selected[0].IsDrive;
+        var selectedFileCount = selected.Count(entry =>
+            !entry.IsParentDirectory &&
+            !entry.IsDirectory &&
+            !entry.IsDrive);
+        var canBatchRename = !_isComputerView && selectedFileCount > 0;
+        var canPaste = CanPasteIntoCurrentDirectory();
+        var canCreateItem = CanWriteToCurrentDirectory();
+        NewFolderMenuItem.IsEnabled = canCreateItem;
+        NewFileMenuItem.IsEnabled = canCreateItem;
         RenameMenuItem.IsEnabled = !_isComputerView && selected.Count == 1 &&
                                    !selected[0].IsParentDirectory && !selected[0].IsDrive;
+        BatchRenameMenuItem.IsEnabled = canBatchRename;
         var canEditDescription = _browserViewMode == BrowserViewMode.Descriptions &&
                                  !_isComputerView &&
                                  selected.Count == 1 &&
@@ -4746,7 +5010,36 @@ public partial class MainWindow : Window
         CopyImageContextMenuItem.IsEnabled = canCopyImage;
         CopyImageThumbnailContextMenuItem.IsEnabled = canCopyImage;
         CutMenuItem.IsEnabled = hasMutableSelection;
-        PasteMenuItem.IsEnabled = !_isComputerView && _currentDirectory is not null;
+        PasteMenuItem.IsEnabled = canPaste;
+        OpenDetailsContextMenuItem.IsEnabled = selected.Count == 1;
+        OpenThumbnailContextMenuItem.IsEnabled = selected.Count == 1;
+        CutDetailsContextMenuItem.IsEnabled = hasMutableSelection;
+        CutThumbnailContextMenuItem.IsEnabled = hasMutableSelection;
+        CopyFileDetailsContextMenuItem.IsEnabled = hasMutableSelection;
+        CopyFileThumbnailContextMenuItem.IsEnabled = hasMutableSelection;
+        CopyImageContextMenuItem.Visibility = canCopyImage ? Visibility.Visible : Visibility.Collapsed;
+        CopyImageThumbnailContextMenuItem.Visibility = canCopyImage ? Visibility.Visible : Visibility.Collapsed;
+        PasteDetailsContextMenuItem.IsEnabled = canPaste;
+        PasteThumbnailContextMenuItem.IsEnabled = canPaste;
+        NewFolderDetailsContextMenuItem.IsEnabled = canCreateItem;
+        NewFolderThumbnailContextMenuItem.IsEnabled = canCreateItem;
+        NewFileDetailsContextMenuItem.IsEnabled = canCreateItem;
+        NewFileThumbnailContextMenuItem.IsEnabled = canCreateItem;
+        RenameDetailsContextMenuItem.IsEnabled = canRename;
+        RenameThumbnailContextMenuItem.IsEnabled = canRename;
+        var showBatchContextMenu = !_isComputerView && selectedFileCount >= 2;
+        BatchRenameDetailsContextMenuItem.IsEnabled = showBatchContextMenu;
+        BatchRenameThumbnailContextMenuItem.IsEnabled = showBatchContextMenu;
+        BatchRenameDetailsContextMenuItem.Visibility = showBatchContextMenu
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        BatchRenameThumbnailContextMenuItem.Visibility = showBatchContextMenu
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        DeleteDetailsContextMenuItem.IsEnabled = hasMutableSelection;
+        DeleteThumbnailContextMenuItem.IsEnabled = hasMutableSelection;
+        RefreshDetailsContextMenuItem.IsEnabled = !_isComputerView && _currentDirectory is not null;
+        RefreshThumbnailContextMenuItem.IsEnabled = !_isComputerView && _currentDirectory is not null;
         BackButton.IsEnabled = _folderHistory.Count > 0;
         UpButton.IsEnabled = !_isComputerView && _currentDirectory is not null;
         ChangeTimestampMenuItem.IsEnabled = canChangeTimestamp;
@@ -4778,6 +5071,72 @@ public partial class MainWindow : Window
         WindowsPropertiesContextMenuItem.IsEnabled = hasSingleShellTarget;
         WindowsPropertiesThumbnailContextMenuItem.IsEnabled = hasSingleShellTarget;
     }
+
+    private bool CanPasteIntoCurrentDirectory()
+    {
+        if (!CanWriteToCurrentDirectory())
+        {
+            return false;
+        }
+
+        try
+        {
+            return Clipboard.ContainsFileDropList();
+        }
+        catch (COMException)
+        {
+            return false;
+        }
+    }
+
+    private bool CanWriteToCurrentDirectory()
+    {
+        var directory = _currentDirectory;
+        if (_isComputerView || directory is null || !Directory.Exists(directory))
+        {
+            return false;
+        }
+
+        const uint desiredAccess = 0x00000006;
+        const uint shareMode = 0x00000007;
+        const uint openExisting = 3;
+        const uint backupSemantics = 0x02000000;
+        var handle = CreateFile(
+            directory,
+            desiredAccess,
+            shareMode,
+            IntPtr.Zero,
+            openExisting,
+            backupSemantics,
+            IntPtr.Zero);
+        if (handle == new IntPtr(-1))
+        {
+            return false;
+        }
+
+        try
+        {
+            return true;
+        }
+        finally
+        {
+            CloseHandle(handle);
+        }
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr CreateFile(
+        string fileName,
+        uint desiredAccess,
+        uint shareMode,
+        IntPtr securityAttributes,
+        uint creationDisposition,
+        uint flagsAndAttributes,
+        IntPtr templateFile);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CloseHandle(IntPtr handle);
 
     private void RecordFolderHistory(string destination)
     {
@@ -5004,6 +5363,27 @@ public partial class MainWindow : Window
 
     private void KeyboardShortcuts_Click(object sender, RoutedEventArgs e) => ShowKeyboardShortcuts();
 
+    private void ReportIssue_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(
+                "https://github.com/marcelxl/VibeSee/issues/new/choose")
+            {
+                UseShellExecute = true
+            });
+        }
+        catch (Exception exception)
+        {
+            ConfirmDialog.ShowError(
+                this,
+                "Could not open the VibeSee issue page",
+                $"VibeSee could not open the default browser: {exception.Message}");
+        }
+
+        FocusFileList();
+    }
+
     private void ShowKeyboardShortcuts()
     {
         var dialog = new KeyboardShortcutsDialog(KeyboardShortcutContext.Browser) { Owner = this };
@@ -5223,7 +5603,7 @@ public partial class MainWindow : Window
     private void UpdateThemeMenuChecks(AppThemeMode? mode = null)
     {
         var selectedMode = mode ?? _settingsService.Current.ThemeMode;
-        SystemThemeMenuItem.IsChecked = selectedMode == AppThemeMode.System;
+        WindowsAutoThemeMenuItem.IsChecked = selectedMode == AppThemeMode.WindowsAuto;
         LightThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Light;
         DarkThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Dark;
         WarmThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Warm;

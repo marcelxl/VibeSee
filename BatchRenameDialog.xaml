@@ -1,0 +1,334 @@
+<Window x:Class="VibeSee.BatchRenameDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:helpers="clr-namespace:VibeSee.Helpers"
+        Title="Batch Rename"
+        Width="900"
+        Height="700"
+        MinWidth="760"
+        MinHeight="560"
+        ResizeMode="CanResize"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        helpers:KeyboardScrollBehavior.IsEnabled="True"
+        helpers:DialogKeyboardBehavior.IsEnabled="True"
+        Icon="pack://application:,,,/Assets/VibeSee.ico"
+        Background="{DynamicResource PrimarySurfaceBrush}">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="2" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0"
+                Padding="20,14"
+                Background="{DynamicResource DialogHeaderBackgroundBrush}">
+            <StackPanel>
+                <TextBlock Text="Batch Rename"
+                           Foreground="{DynamicResource DialogHeaderForegroundBrush}"
+                           FontSize="17"
+                           FontWeight="SemiBold" />
+                <TextBlock x:Name="ContextText"
+                           Margin="0,4,0,0"
+                           Foreground="{DynamicResource DialogHeaderSubtleTextBrush}"
+                           FontSize="12"
+                           TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+        </Border>
+        <Border Grid.Row="1" Background="{DynamicResource BrandAccentBrush}" />
+
+        <Grid Grid.Row="2" Margin="18,14,18,12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="70" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="18" />
+                    <ColumnDefinition Width="70" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="18" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Find:"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                <TextBox x:Name="FindTextBox"
+                         Grid.Column="1"
+                         Padding="6,4"
+                         TextChanged="OptionValueChanged" />
+                <TextBlock Grid.Column="3"
+                           Text="Replace:"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                <TextBox x:Name="ReplaceTextBox"
+                         Grid.Column="4"
+                         Padding="6,4"
+                         TextChanged="OptionValueChanged" />
+                <CheckBox x:Name="MatchCaseCheckBox"
+                          Grid.Column="6"
+                          Content="Match case"
+                          VerticalAlignment="Center"
+                          Checked="OptionValueChanged"
+                          Unchecked="OptionValueChanged" />
+            </Grid>
+
+            <Grid Grid.Row="1" Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="70" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Text="Template:"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                <TextBox x:Name="TemplateTextBox"
+                         Grid.Column="1"
+                         Padding="6,5"
+                         Text="*"
+                         TextChanged="TemplateTextBox_TextChanged" />
+                <StackPanel Grid.Row="1"
+                            Grid.Column="1"
+                            Margin="0,6,0,0"
+                            Orientation="Horizontal">
+                    <Button Content="*"
+                            Tag="*"
+                            MinWidth="32"
+                            Margin="0,0,5,0"
+                            Padding="7,2"
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            Click="TokenButton_Click" />
+                    <Button Content="###"
+                            Tag="###"
+                            MinWidth="40"
+                            Margin="0,0,5,0"
+                            Padding="7,2"
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            Click="TokenButton_Click" />
+                    <Button Content="[date]"
+                            Tag="[date]"
+                            MinWidth="58"
+                            Margin="0,0,5,0"
+                            Padding="7,2"
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            Click="TokenButton_Click" />
+                    <Button Content="[time]"
+                            Tag="[time]"
+                            MinWidth="58"
+                            Padding="7,2"
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            Click="TokenButton_Click" />
+                </StackPanel>
+            </Grid>
+
+            <Grid Grid.Row="2" Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="70" />
+                    <ColumnDefinition Width="72" />
+                    <ColumnDefinition Width="18" />
+                    <ColumnDefinition Width="70" />
+                    <ColumnDefinition Width="72" />
+                    <ColumnDefinition Width="18" />
+                    <ColumnDefinition Width="50" />
+                    <ColumnDefinition Width="72" />
+                    <ColumnDefinition Width="18" />
+                    <ColumnDefinition Width="42" />
+                    <ColumnDefinition Width="140" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Start at:"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                <TextBox x:Name="StartAtTextBox"
+                         Grid.Column="1"
+                         Padding="6,4"
+                         Text="1"
+                         PreviewTextInput="IntegerTextBox_PreviewTextInput"
+                         LostKeyboardFocus="NumericTextBox_LostKeyboardFocus"
+                         TextChanged="OptionValueChanged" />
+                <TextBlock Grid.Column="3"
+                           Text="Increment:"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                <TextBox x:Name="IncrementTextBox"
+                         Grid.Column="4"
+                         Padding="6,4"
+                         Text="1"
+                         PreviewTextInput="IntegerTextBox_PreviewTextInput"
+                         LostKeyboardFocus="NumericTextBox_LostKeyboardFocus"
+                         TextChanged="OptionValueChanged" />
+                <TextBlock Grid.Column="6"
+                           Text="Digits:"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                <TextBox x:Name="DigitsTextBox"
+                         Grid.Column="7"
+                         Padding="6,4"
+                         Text="3"
+                         PreviewTextInput="IntegerTextBox_PreviewTextInput"
+                         LostKeyboardFocus="NumericTextBox_LostKeyboardFocus"
+                         TextChanged="OptionValueChanged" />
+                <TextBlock Grid.Column="9"
+                           Text="Case:"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                <ComboBox x:Name="CaseComboBox"
+                          Grid.Column="10"
+                          SelectedIndex="0"
+                          SelectionChanged="OptionValueChanged">
+                    <ComboBoxItem Content="No change" />
+                    <ComboBoxItem Content="lowercase" />
+                    <ComboBoxItem Content="UPPERCASE" />
+                    <ComboBoxItem Content="Title Case" />
+                </ComboBox>
+            </Grid>
+
+            <Grid Grid.Row="3" Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="70" />
+                    <ColumnDefinition Width="140" />
+                    <ColumnDefinition Width="20" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="20" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Extension:"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                <ComboBox x:Name="ExtensionComboBox"
+                          Grid.Column="1"
+                          SelectedIndex="0"
+                          SelectionChanged="OptionValueChanged">
+                    <ComboBoxItem Content="Keep original" />
+                    <ComboBoxItem Content="lowercase" />
+                    <ComboBoxItem Content="UPPERCASE" />
+                </ComboBox>
+                <CheckBox x:Name="AutoResolveCheckBox"
+                          Grid.Column="5"
+                          Content="Auto-resolve conflicts (append _2, _3...)"
+                          VerticalAlignment="Center"
+                          Checked="OptionValueChanged"
+                          Unchecked="OptionValueChanged" />
+            </Grid>
+
+            <ListView x:Name="PreviewList"
+                      Grid.Row="4"
+                      BorderBrush="{DynamicResource SubtleBorderBrush}"
+                      BorderThickness="1"
+                      SelectionMode="Single">
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="{x:Type ListViewItem}"
+                           BasedOn="{StaticResource {x:Type ListViewItem}}">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.View>
+                    <GridView>
+                        <GridViewColumn Width="105">
+                            <GridViewColumn.Header>
+                                <GridViewColumnHeader Content="Status" />
+                            </GridViewColumn.Header>
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding StatusText}"
+                                               ToolTip="{Binding Detail}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="{x:Type TextBlock}">
+                                                <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasError}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource ValidationTextBrush}" />
+                                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn x:Name="CurrentNameColumn"
+                                        Width="330"
+                                        DisplayMemberBinding="{Binding CurrentName}">
+                            <GridViewColumn.Header>
+                                <GridViewColumnHeader x:Name="CurrentNameHeader"
+                                                      Content="Current Name"
+                                                      Click="PreviewCurrentNameHeader_Click" />
+                            </GridViewColumn.Header>
+                        </GridViewColumn>
+                        <GridViewColumn Width="330">
+                            <GridViewColumn.Header>
+                                <GridViewColumnHeader Content="New Name" />
+                            </GridViewColumn.Header>
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding NewName}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="{x:Type TextBlock}">
+                                                <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsChanged}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource BrandAccentBrush}" />
+                                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                    </GridView>
+                </ListView.View>
+            </ListView>
+        </Grid>
+
+        <Border Grid.Row="3"
+                Background="{DynamicResource SecondarySurfaceBrush}"
+                BorderBrush="{DynamicResource SubtleBorderBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="16,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="StatusText"
+                           VerticalAlignment="Center"
+                           Margin="0,0,16,0"
+                           Foreground="{DynamicResource PrimaryTextBrush}"
+                           TextWrapping="Wrap" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button x:Name="RenameButton"
+                            Content="Rename"
+                            Style="{StaticResource PrimaryActionButtonStyle}"
+                            helpers:DialogKeyboardBehavior.IsPrimary="True"
+                            IsDefault="True"
+                            IsEnabled="False"
+                            Click="RenameButton_Click" />
+                    <Button x:Name="CancelButton"
+                            Content="Cancel"
+                            Margin="8,0,0,0"
+                            Style="{StaticResource SecondaryActionButtonStyle}"
+                            helpers:DialogKeyboardBehavior.IsCancelAction="True"
+                            IsCancel="True" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

@@ -28,9 +28,14 @@
     <SolidColorBrush x:Key="DisabledSurfaceBrush" Color="#111111" />
     <SolidColorBrush x:Key="DisabledTextBrush" Color="#BFBFBF" />
     <SolidColorBrush x:Key="MenuPopupBrush" Color="#000000" />
+    <SolidColorBrush x:Key="ColumnHeaderBackgroundBrush" Color="#111111" />
+    <SolidColorBrush x:Key="ColumnHeaderHoverBrush" Color="#222222" />
+    <SolidColorBrush x:Key="ColumnHeaderPressedBrush" Color="#333333" />
+    <SolidColorBrush x:Key="ColumnHeaderBorderBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="TabSelectedBackgroundBrush" Color="#111111" />
     <SolidColorBrush x:Key="TabSelectedForegroundBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="DialogHeaderBackgroundBrush" Color="#000000" />
+    <SolidColorBrush x:Key="DialogHeaderForegroundBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="DialogHeaderSubtleTextBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="BadgeBackgroundBrush" Color="#111111" />
     <SolidColorBrush x:Key="BadgeForegroundBrush" Color="#FFD700" />

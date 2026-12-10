@@ -108,6 +108,11 @@ public sealed class QuickPreviewCacheService
             FileMode.Open,
             FileAccess.Read,
             FileShare.ReadWrite | FileShare.Delete);
+        if (stream.Length == 0)
+        {
+            throw new InvalidDataException($"The image '{path}' is empty.");
+        }
+
         var decoder = BitmapDecoder.Create(
             stream,
             BitmapCreateOptions.DelayCreation |
@@ -121,6 +126,7 @@ public sealed class QuickPreviewCacheService
         }
 
         var frame = decoder.Frames[0];
+        ImageDecodeService.EnsureSafeDimensions(frame.PixelWidth, frame.PixelHeight, path);
         var orientation = ReadExifOrientation(frame);
         var swapsDimensions = orientation is 5 or 6 or 7 or 8;
         var originalWidth = swapsDimensions ? frame.PixelHeight : frame.PixelWidth;

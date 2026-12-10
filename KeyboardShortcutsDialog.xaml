@@ -13,6 +13,7 @@
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         helpers:KeyboardScrollBehavior.IsEnabled="True"
+        helpers:DialogKeyboardBehavior.IsEnabled="True"
         PreviewKeyDown="KeyboardShortcutsDialog_PreviewKeyDown"
         Icon="pack://application:,,,/Assets/VibeSee.ico"
         Background="{DynamicResource PrimarySurfaceBrush}">
@@ -80,7 +81,7 @@
         <Border Grid.Row="0" Padding="20,14" Background="{DynamicResource DialogHeaderBackgroundBrush}">
             <StackPanel>
                 <TextBlock Text="Keyboard Shortcuts"
-                           Foreground="#FFFFFF"
+                           Foreground="{DynamicResource DialogHeaderForegroundBrush}"
                            FontSize="18"
                            FontWeight="SemiBold" />
                 <TextBlock Margin="0,4,0,0"
@@ -149,6 +150,8 @@
                 <Button HorizontalAlignment="Right"
                         Content="Close"
                         Style="{StaticResource PrimaryActionButtonStyle}"
+                        helpers:DialogKeyboardBehavior.IsPrimary="True"
+                        helpers:DialogKeyboardBehavior.IsCancelAction="True"
                         IsDefault="True"
                         IsCancel="True"
                         Click="CloseButton_Click" />

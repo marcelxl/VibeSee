@@ -170,7 +170,7 @@ Portable and installer artifacts do not require a separately installed .NET runt
 
 The installer supports current-user or all-user installation, optional image-file associations, an optional desktop shortcut, the Explorer `Browse with VibeSee` folder command, Windows 11 Default Apps registration, and launching VibeSee after installation. Uninstall can also remove VibeSee settings and recent-folder history when that cleanup is explicitly confirmed.
 
-VibeSee is independently published without a commercially trusted code-signing certificate. Windows SmartScreen or your browser may display a warning for a new release. You can verify the SHA-256 checksum before choosing to run it.
+VibeSee releases are currently unsigned open-source builds compiled transparently from this repository using GitHub Actions. Verify every downloaded artifact against `SHA256SUMS.txt` from the same release before running it. Because the binaries are unsigned, Windows SmartScreen may display a warning. After verifying the checksum, select **More info**, then **Run anyway** if you choose to run the download.
 
 ```powershell
 $artifact = '.\VibeSee-v1.5.0-win-x64.zip'
@@ -213,13 +213,11 @@ The portable ZIP and checksums can be produced from the repository root:
 
 VibeSee is provided **"AS IS"**, without warranty of any kind, express or implied. Back up important files before performing destructive or file-modifying operations, including Delete, Move, timestamp changes, metadata operations, and lossless JPEG rotation. You are responsible for verifying the result of those operations.
 
-## Code Signing Policy
+## Release Verification
 
-Free code signing is provided by [SignPath.io](https://signpath.io/), using a certificate from the [SignPath Foundation](https://signpath.org/).
+VibeSee binaries are currently unsigned open-source builds. Release packaging is defined in this repository and verifies the portable ZIP and installer with SHA-256 hashes published in `SHA256SUMS.txt`. A matching checksum verifies download integrity, but it does not identify a publisher certificate.
 
-- **Committers & Reviewers:** Project maintainer (`marcelxl`)
-- **Approvers:** Project maintainer (`marcelxl`)
-- **Privacy Policy:** VibeSee is a local Windows desktop application. It does not collect, store, or transmit any user data or telemetry.
+VibeSee is a local Windows desktop application. It does not collect, store, or transmit any user data or telemetry.
 
 ## License
 

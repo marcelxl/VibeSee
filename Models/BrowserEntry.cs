@@ -78,6 +78,7 @@ public sealed class BrowserEntry : INotifyPropertyChanged
     public bool IsImage => Kind == BrowserEntryKind.Image && Image is not null;
     public string ImageDimensions => GetImageDimensions();
     public string ThumbnailToolTip => GetThumbnailToolTip();
+    public bool HasDescription => !string.IsNullOrWhiteSpace(Description);
     public string Description
     {
         get => _description;
@@ -90,6 +91,7 @@ public sealed class BrowserEntry : INotifyPropertyChanged
 
             _description = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(HasDescription));
             OnPropertyChanged(nameof(ThumbnailToolTip));
         }
     }

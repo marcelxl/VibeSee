@@ -588,6 +588,13 @@ public partial class ViewerWindow : Window
     {
         var effectiveKey = e.Key == Key.System ? e.SystemKey : e.Key;
 
+        if (Keyboard.Modifiers == ModifierKeys.None &&
+            e.Key is Key.Up or Key.Down or Key.Left or Key.Right or Key.Enter or Key.Escape &&
+            Keyboard.FocusedElement is MenuItem or MenuBase)
+        {
+            return;
+        }
+
         if (e.Key == Key.Enter &&
             Keyboard.Modifiers == ModifierKeys.None &&
             (OwnedWindows.Cast<Window>().Any(window => window.IsVisible) ||
@@ -1655,7 +1662,7 @@ public partial class ViewerWindow : Window
         ChangeTimestampMenuItem.IsEnabled = canUseProperties;
         PropertiesMenuItem.IsEnabled = canUseProperties;
         OptionsMenuItem.IsEnabled = !_slideshowActive;
-        SystemThemeMenuItem.IsEnabled = !_slideshowActive;
+        WindowsAutoThemeMenuItem.IsEnabled = !_slideshowActive;
         LightThemeMenuItem.IsEnabled = !_slideshowActive;
         DarkThemeMenuItem.IsEnabled = !_slideshowActive;
         WarmThemeMenuItem.IsEnabled = !_slideshowActive;
@@ -2277,7 +2284,7 @@ public partial class ViewerWindow : Window
     private void UpdateThemeMenuChecks(AppThemeMode? mode = null)
     {
         var selectedMode = mode ?? _settingsService.Current.ThemeMode;
-        SystemThemeMenuItem.IsChecked = selectedMode == AppThemeMode.System;
+        WindowsAutoThemeMenuItem.IsChecked = selectedMode == AppThemeMode.WindowsAuto;
         LightThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Light;
         DarkThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Dark;
         WarmThemeMenuItem.IsChecked = selectedMode == AppThemeMode.Warm;

@@ -73,9 +73,9 @@
             </MenuItem>
             <MenuItem Header="_View">
                 <MenuItem Header="_Theme">
-                    <MenuItem x:Name="SystemThemeMenuItem"
-                              Header="_System (Match Windows)"
-                              Tag="System"
+                    <MenuItem x:Name="WindowsAutoThemeMenuItem"
+                              Header="_Windows (Auto)"
+                              Tag="WindowsAuto"
                               IsCheckable="True"
                               Click="ThemeMenuItem_Click" />
                     <MenuItem x:Name="LightThemeMenuItem"

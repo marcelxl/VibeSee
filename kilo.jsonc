@@ -1,0 +1,18 @@
+{
+  "$schema": "https://kilo.ai/config.schema.json",
+  "instructions": [
+    "AGENTS.md"
+  ],
+  "permission": {
+    "*": "allow",
+    "edit": {
+      "*": "allow",
+      "release_notes_1.5*": "deny"
+    },
+    "bash": {
+      "*": "allow",
+      "git push*": "deny",
+      "git tag*": "deny"
+    }
+  }
+}

@@ -61,6 +61,17 @@
             <MenuItem Header="_File">
                 <MenuItem Header="_Open image..." Click="OpenImage_Click" />
                 <MenuItem Header="Open folder..." Click="OpenFolder_Click" />
+                <Separator />
+                <MenuItem x:Name="NewFolderMenuItem"
+                          Header="New _Folder"
+                          InputGestureText="Ctrl+Shift+N"
+                          Click="NewFolder_Click"
+                          IsEnabled="False" />
+                <MenuItem x:Name="NewFileMenuItem"
+                          Header="New _File"
+                          Click="NewFile_Click"
+                          IsEnabled="False" />
+                <Separator />
                 <MenuItem x:Name="RecentFoldersMenuItem"
                           Header="Recent _Folders"
                           SubmenuOpened="RecentFoldersMenuItem_SubmenuOpened">
@@ -83,6 +94,12 @@
                           InputGestureText="F2"
                           ToolTip="Rename the selected file or folder (F2)"
                           Click="Rename_Click"
+                          IsEnabled="False" />
+                <MenuItem x:Name="BatchRenameMenuItem"
+                          Header="Batch _Rename..."
+                          InputGestureText="Ctrl+M"
+                          ToolTip="Rename the selected files (Ctrl+M)"
+                          Click="BatchRename_Click"
                           IsEnabled="False" />
                 <MenuItem x:Name="EditDescriptionMenuItem"
                           Header="Edit _Description..."
@@ -143,9 +160,9 @@
                           IsCheckable="True"
                           Click="ThumbnailsView_Click" />
                 <MenuItem Header="_Theme">
-                    <MenuItem x:Name="SystemThemeMenuItem"
-                              Header="_System (Match Windows)"
-                              Tag="System"
+                    <MenuItem x:Name="WindowsAutoThemeMenuItem"
+                              Header="_Windows (Auto)"
+                              Tag="WindowsAuto"
                               IsCheckable="True"
                               Click="ThemeMenuItem_Click" />
                     <MenuItem x:Name="LightThemeMenuItem"
@@ -257,6 +274,9 @@
                 <MenuItem Header="_Keyboard Shortcuts..."
                           InputGestureText="F1"
                           Click="KeyboardShortcuts_Click" />
+                <Separator />
+                <MenuItem Header="Report a Bug / Request _Feature..."
+                          Click="ReportIssue_Click" />
                 <Separator />
                 <MenuItem Header="_About..." Click="About_Click" />
             </MenuItem>
@@ -529,7 +549,64 @@
                     </ListView.ItemContainerStyle>
                     <ListView.ContextMenu>
                         <ContextMenu>
-                            <MenuItem Header="_View">
+                            <MenuItem x:Name="OpenDetailsContextMenuItem"
+                                      Header="_Open"
+                                      Tag="ItemOnly"
+                                      FontWeight="Bold"
+                                      Click="OpenSelected_Click" />
+                            <Separator Tag="ItemOnly" />
+                            <MenuItem x:Name="CutDetailsContextMenuItem"
+                                      Header="Cu_t"
+                                      InputGestureText="Ctrl+X"
+                                      Tag="ItemOnly"
+                                      Click="Cut_Click" />
+                            <MenuItem x:Name="CopyFileDetailsContextMenuItem"
+                                      Header="Copy _File"
+                                      InputGestureText="Ctrl+C"
+                                      Tag="ItemOnly"
+                                      Click="Copy_Click" />
+                            <MenuItem x:Name="CopyImageContextMenuItem"
+                                      Header="Copy _Image"
+                                      InputGestureText="Ctrl+Shift+C"
+                                      Tag="ItemOnly"
+                                      Click="CopyImage_Click"
+                                      IsEnabled="False" />
+                            <MenuItem x:Name="PasteDetailsContextMenuItem"
+                                      Header="_Paste"
+                                      InputGestureText="Ctrl+V"
+                                      Click="Paste_Click" />
+                            <Separator Tag="ItemOrBackground" />
+                            <MenuItem x:Name="NewFolderDetailsContextMenuItem"
+                                      Header="New _Folder"
+                                      InputGestureText="Ctrl+Shift+N"
+                                      Click="NewFolder_Click" />
+                            <MenuItem x:Name="NewFileDetailsContextMenuItem"
+                                      Header="New _File"
+                                      Click="NewFile_Click" />
+                            <Separator Tag="ItemOrBackground" />
+                            <MenuItem x:Name="RenameDetailsContextMenuItem"
+                                      Header="_Rename"
+                                      InputGestureText="F2"
+                                      Tag="ItemOnly"
+                                      Click="Rename_Click" />
+                            <MenuItem x:Name="BatchRenameDetailsContextMenuItem"
+                                      Header="Batch _Rename..."
+                                      InputGestureText="Ctrl+M"
+                                      Tag="ItemOnly"
+                                      Click="BatchRename_Click"
+                                      Visibility="Collapsed" />
+                            <MenuItem x:Name="DeleteDetailsContextMenuItem"
+                                      Header="_Delete"
+                                      InputGestureText="Del"
+                                      Tag="ItemOnly"
+                                      Click="Delete_Click" />
+                            <MenuItem x:Name="RefreshDetailsContextMenuItem"
+                                      Header="_Refresh"
+                                      InputGestureText="F5"
+                                      Tag="BackgroundOnly"
+                                      Click="Refresh_Click" />
+                            <Separator Tag="ItemOnly" />
+                            <MenuItem Header="_View" Tag="ItemOnly">
                                 <MenuItem x:Name="DetailsDetailsViewContextMenuItem"
                                           Header="_Details"
                                           IsCheckable="True"
@@ -543,30 +620,28 @@
                                           IsCheckable="True"
                                           Click="ThumbnailsView_Click" />
                             </MenuItem>
-                            <Separator />
+                            <Separator Tag="ItemOnly" />
                             <MenuItem x:Name="EditDescriptionContextMenuItem"
                                       Header="Edit _Description..."
                                       InputGestureText="Ctrl+D"
+                                      Tag="ItemOnly"
                                       Click="EditDescription_Click"
                                       IsEnabled="False" />
-                            <Separator />
-                            <MenuItem x:Name="CopyImageContextMenuItem"
-                                      Header="Copy Image"
-                                      InputGestureText="Ctrl+Shift+C"
-                                      Click="CopyImage_Click"
-                                      IsEnabled="False" />
+                            <Separator Tag="ItemOnly" />
                             <MenuItem x:Name="CopyToContextMenuItem"
                                       Header="Copy to Folder..."
                                       InputGestureText="Alt+C"
+                                      Tag="ItemOnly"
                                       Click="CopyTo_Click"
                                       IsEnabled="False" />
                             <MenuItem x:Name="MoveToContextMenuItem"
                                       Header="Move to Folder..."
                                       InputGestureText="Alt+M"
+                                      Tag="ItemOnly"
                                       Click="MoveTo_Click"
                                       IsEnabled="False" />
-                            <Separator />
-                            <MenuItem x:Name="ShellContextMenuItem" Header="_Shell" IsEnabled="False">
+                            <Separator Tag="ItemOnly" />
+                            <MenuItem x:Name="ShellContextMenuItem" Header="_Shell" Tag="ItemOnly" IsEnabled="False">
                                 <MenuItem x:Name="ShowInExplorerContextMenuItem"
                                           Header="Show in File Explorer"
                                           InputGestureText="Ctrl+Shift+E"
@@ -586,8 +661,8 @@
                                           Click="WindowsProperties_Click"
                                           IsEnabled="False" />
                             </MenuItem>
-                            <Separator />
-                            <MenuItem x:Name="SetWallpaperContextMenuItem" Header="Set _Wallpaper">
+                            <Separator Tag="ItemOnly" />
+                            <MenuItem x:Name="SetWallpaperContextMenuItem" Header="Set _Wallpaper" Tag="ItemOnly">
                                 <MenuItem x:Name="WallpaperFillContextMenuItem" Header="_Fill" Click="SetWallpaperFill_Click" />
                                 <MenuItem x:Name="WallpaperFitContextMenuItem" Header="_Fit" Click="SetWallpaperFit_Click" />
                                 <MenuItem x:Name="WallpaperStretchContextMenuItem" Header="_Stretch" Click="SetWallpaperStretch_Click" />
@@ -599,11 +674,13 @@
                             <MenuItem x:Name="ChangeTimestampContextMenuItem"
                                       Header="Change _Timestamp..."
                                       InputGestureText="Ctrl+T"
+                                      Tag="ItemOnly"
                                       Click="ChangeTimestamp_Click"
                                       IsEnabled="False" />
                             <MenuItem x:Name="PropertiesContextMenuItem"
                                       Header="_Properties..."
                                       InputGestureText="Alt+Enter"
+                                      Tag="ItemOnly"
                                       Click="Properties_Click"
                                       IsEnabled="False" />
                         </ContextMenu>
@@ -637,7 +714,8 @@
                                                        Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
                                                        SnapsToDevicePixels="True" />
                                                 <TextBlock Text="{Binding Name}"
-                                                           Foreground="{DynamicResource PrimaryTextBrush}"
+                                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type ListViewItem}}}"
+                                                           ToolTipService.IsEnabled="{Binding HasDescription}"
                                                            ToolTip="{Binding Description}" />
                                             </StackPanel>
                                             <TextBox Text="{Binding NameEditText, UpdateSourceTrigger=PropertyChanged}"
@@ -671,7 +749,7 @@
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding Extension}"
-                                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type ListViewItem}}}" />
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
@@ -687,7 +765,7 @@
                                                    Margin="0,0,8,0"
                                                    HorizontalAlignment="Right"
                                                    TextAlignment="Right"
-                                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type ListViewItem}}}" />
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
@@ -700,7 +778,7 @@
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding ImageProperties}"
-                                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type ListViewItem}}}" />
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
@@ -717,7 +795,7 @@
                                               MouseLeftButtonDown="DescriptionCell_MouseLeftButtonDown">
                                             <TextBlock Text="{Binding Description}"
                                                        TextTrimming="CharacterEllipsis"
-                                                       Foreground="{DynamicResource SecondaryTextBrush}">
+                                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type ListViewItem}}}">
                                                 <TextBlock.Style>
                                                     <Style TargetType="{x:Type TextBlock}">
                                                         <Setter Property="Visibility" Value="Visible" />
@@ -760,7 +838,7 @@
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding ModifiedDisplay}"
-                                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type ListViewItem}}}" />
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
@@ -781,7 +859,64 @@
                          ContextMenuOpening="FileList_ContextMenuOpening">
                     <ListBox.ContextMenu>
                         <ContextMenu>
-                            <MenuItem Header="_View">
+                            <MenuItem x:Name="OpenThumbnailContextMenuItem"
+                                      Header="_Open"
+                                      Tag="ItemOnly"
+                                      FontWeight="Bold"
+                                      Click="OpenSelected_Click" />
+                            <Separator Tag="ItemOnly" />
+                            <MenuItem x:Name="CutThumbnailContextMenuItem"
+                                      Header="Cu_t"
+                                      InputGestureText="Ctrl+X"
+                                      Tag="ItemOnly"
+                                      Click="Cut_Click" />
+                            <MenuItem x:Name="CopyFileThumbnailContextMenuItem"
+                                      Header="Copy _File"
+                                      InputGestureText="Ctrl+C"
+                                      Tag="ItemOnly"
+                                      Click="Copy_Click" />
+                            <MenuItem x:Name="CopyImageThumbnailContextMenuItem"
+                                      Header="Copy _Image"
+                                      InputGestureText="Ctrl+Shift+C"
+                                      Tag="ItemOnly"
+                                      Click="CopyImage_Click"
+                                      IsEnabled="False" />
+                            <MenuItem x:Name="PasteThumbnailContextMenuItem"
+                                      Header="_Paste"
+                                      InputGestureText="Ctrl+V"
+                                      Click="Paste_Click" />
+                            <Separator Tag="ItemOrBackground" />
+                            <MenuItem x:Name="NewFolderThumbnailContextMenuItem"
+                                      Header="New _Folder"
+                                      InputGestureText="Ctrl+Shift+N"
+                                      Click="NewFolder_Click" />
+                            <MenuItem x:Name="NewFileThumbnailContextMenuItem"
+                                      Header="New _File"
+                                      Click="NewFile_Click" />
+                            <Separator Tag="ItemOrBackground" />
+                            <MenuItem x:Name="RenameThumbnailContextMenuItem"
+                                      Header="_Rename"
+                                      InputGestureText="F2"
+                                      Tag="ItemOnly"
+                                      Click="Rename_Click" />
+                            <MenuItem x:Name="BatchRenameThumbnailContextMenuItem"
+                                      Header="Batch _Rename..."
+                                      InputGestureText="Ctrl+M"
+                                      Tag="ItemOnly"
+                                      Click="BatchRename_Click"
+                                      Visibility="Collapsed" />
+                            <MenuItem x:Name="DeleteThumbnailContextMenuItem"
+                                      Header="_Delete"
+                                      InputGestureText="Del"
+                                      Tag="ItemOnly"
+                                      Click="Delete_Click" />
+                            <MenuItem x:Name="RefreshThumbnailContextMenuItem"
+                                      Header="_Refresh"
+                                      InputGestureText="F5"
+                                      Tag="BackgroundOnly"
+                                      Click="Refresh_Click" />
+                            <Separator Tag="ItemOnly" />
+                            <MenuItem Header="_View" Tag="ItemOnly">
                                 <MenuItem x:Name="ThumbnailDetailsViewContextMenuItem"
                                           Header="_Details"
                                           IsCheckable="True"
@@ -795,24 +930,21 @@
                                           IsCheckable="True"
                                           Click="ThumbnailsView_Click" />
                             </MenuItem>
-                            <Separator />
-                            <MenuItem x:Name="CopyImageThumbnailContextMenuItem"
-                                      Header="Copy Image"
-                                      InputGestureText="Ctrl+Shift+C"
-                                      Click="CopyImage_Click"
-                                      IsEnabled="False" />
+                            <Separator Tag="ItemOnly" />
                             <MenuItem x:Name="CopyToThumbnailContextMenuItem"
                                       Header="Copy to Folder..."
                                       InputGestureText="Alt+C"
+                                      Tag="ItemOnly"
                                       Click="CopyTo_Click"
                                       IsEnabled="False" />
                             <MenuItem x:Name="MoveToThumbnailContextMenuItem"
                                       Header="Move to Folder..."
                                       InputGestureText="Alt+M"
+                                      Tag="ItemOnly"
                                       Click="MoveTo_Click"
                                       IsEnabled="False" />
-                            <Separator />
-                            <MenuItem x:Name="ShellThumbnailContextMenuItem" Header="_Shell" IsEnabled="False">
+                            <Separator Tag="ItemOnly" />
+                            <MenuItem x:Name="ShellThumbnailContextMenuItem" Header="_Shell" Tag="ItemOnly" IsEnabled="False">
                                 <MenuItem x:Name="ShowInExplorerThumbnailContextMenuItem"
                                           Header="Show in File Explorer"
                                           InputGestureText="Ctrl+Shift+E"
@@ -832,8 +964,8 @@
                                           Click="WindowsProperties_Click"
                                           IsEnabled="False" />
                             </MenuItem>
-                            <Separator />
-                            <MenuItem x:Name="SetWallpaperThumbnailContextMenuItem" Header="Set _Wallpaper">
+                            <Separator Tag="ItemOnly" />
+                            <MenuItem x:Name="SetWallpaperThumbnailContextMenuItem" Header="Set _Wallpaper" Tag="ItemOnly">
                                 <MenuItem x:Name="WallpaperFillThumbnailContextMenuItem" Header="_Fill" Click="SetWallpaperFill_Click" />
                                 <MenuItem x:Name="WallpaperFitThumbnailContextMenuItem" Header="_Fit" Click="SetWallpaperFit_Click" />
                                 <MenuItem x:Name="WallpaperStretchThumbnailContextMenuItem" Header="_Stretch" Click="SetWallpaperStretch_Click" />
@@ -845,11 +977,13 @@
                             <MenuItem x:Name="ChangeTimestampThumbnailContextMenuItem"
                                       Header="Change _Timestamp..."
                                       InputGestureText="Ctrl+T"
+                                      Tag="ItemOnly"
                                       Click="ChangeTimestamp_Click"
                                       IsEnabled="False" />
                             <MenuItem x:Name="PropertiesThumbnailContextMenuItem"
                                       Header="_Properties..."
                                       InputGestureText="Alt+Enter"
+                                      Tag="ItemOnly"
                                       Click="Properties_Click"
                                       IsEnabled="False" />
                         </ContextMenu>
@@ -867,9 +1001,11 @@
                             <Setter Property="Padding" Value="4" />
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                             <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                            <Setter Property="ToolTipService.IsEnabled" Value="{Binding HasDescription}" />
                             <Setter Property="ToolTip">
                                 <Setter.Value>
                                     <ToolTip MaxWidth="420"
+                                             IsEnabled="{Binding HasDescription}"
                                              Background="{DynamicResource PrimarySurfaceBrush}"
                                              Foreground="{DynamicResource PrimaryTextBrush}"
                                              BorderBrush="{DynamicResource SubtleBorderBrush}">
@@ -918,24 +1054,48 @@
                                             </Image>
                                         </Grid>
                                     </Border>
-                                    <TextBlock Text="{Binding Name}"
-                                               Margin="0,4,0,0"
-                                               MinHeight="24"
-                                               VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis"
-                                               TextAlignment="Center">
-                                        <TextBlock.Style>
-                                            <Style TargetType="{x:Type TextBlock}">
-                                                <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}}"
-                                                                 Value="True">
-                                                        <Setter Property="Foreground" Value="{DynamicResource SelectionForegroundBrush}" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
+                                    <Grid Margin="0,4,0,0"
+                                          MinHeight="24">
+                                        <TextBlock Text="{Binding Name}"
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   TextAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="{x:Type TextBlock}">
+                                                    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}}"
+                                                                     Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource SelectionForegroundBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsEditingName}" Value="True">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <TextBox Text="{Binding NameEditText, UpdateSourceTrigger=PropertyChanged}"
+                                                 HorizontalAlignment="Stretch"
+                                                 VerticalAlignment="Center"
+                                                 TextAlignment="Center"
+                                                 IsVisibleChanged="InlineEditor_IsVisibleChanged"
+                                                 PreviewKeyDown="InlineNameEditor_PreviewKeyDown"
+                                                 LostKeyboardFocus="InlineNameEditor_LostKeyboardFocus">
+                                            <TextBox.Style>
+                                                <Style TargetType="{x:Type TextBox}"
+                                                       BasedOn="{StaticResource {x:Type TextBox}}">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsEditingName}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBox.Style>
+                                        </TextBox>
+                                    </Grid>
                                 </StackPanel>
                             </Border>
                         </DataTemplate>

@@ -102,13 +102,6 @@ public partial class CopyMoveDialog : Window
             return;
         }
 
-        if (e.Key == Key.Enter && !ReferenceEquals(Keyboard.FocusedElement, BrowseButton) &&
-            !ReferenceEquals(Keyboard.FocusedElement, RemoveRecentButton) &&
-            !ReferenceEquals(Keyboard.FocusedElement, ClearRecentButton))
-        {
-            e.Handled = true;
-            await ConfirmAsync();
-        }
     }
 
     private async void DestinationTextBox_TextChanged(object sender, TextChangedEventArgs e)

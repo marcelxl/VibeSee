@@ -11,6 +11,7 @@
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         helpers:KeyboardScrollBehavior.IsEnabled="True"
+        helpers:DialogKeyboardBehavior.IsEnabled="True"
         Icon="pack://application:,,,/Assets/VibeSee.ico"
         Background="{DynamicResource PrimarySurfaceBrush}"
         Loaded="ConfirmPermanentDeleteDialog_Loaded">
@@ -64,7 +65,7 @@
 
         <Border Grid.Row="0" Padding="20,14" Background="{DynamicResource DialogHeaderBackgroundBrush}">
             <TextBlock Text="Delete Permanently"
-                       Foreground="#FFFFFF"
+                       Foreground="{DynamicResource DialogHeaderForegroundBrush}"
                        FontSize="17"
                        FontWeight="SemiBold" />
         </Border>
@@ -89,11 +90,14 @@
                 <Button x:Name="CancelButton"
                         Content="Cancel"
                         Style="{StaticResource SecondaryActionButtonStyle}"
+                        helpers:DialogKeyboardBehavior.IsCancelAction="True"
+                        helpers:DialogKeyboardBehavior.IsInitialFocus="True"
                         IsDefault="True"
                         IsCancel="True" />
                 <Button Content="Delete Permanently"
                         Margin="8,0,0,0"
                         Style="{StaticResource DestructiveButtonStyle}"
+                        helpers:DialogKeyboardBehavior.Action="Yes"
                         Click="DeletePermanentlyButton_Click" />
             </StackPanel>
         </Border>

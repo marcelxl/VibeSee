@@ -1,0 +1,20 @@
+name: Feature Request
+description: Suggest a new feature or workflow improvement for VibeSee
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem-workflow-need
+    attributes:
+      label: Problem or Workflow Need
+    validations:
+      required: true
+  - type: textarea
+    id: proposed-solution
+    attributes:
+      label: Proposed Solution
+    validations:
+      required: true
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: Additional Context

@@ -2,14 +2,14 @@ namespace VibeSee.Models;
 
 public enum AppThemeMode
 {
-    System,
-    Light,
-    Dark,
-    Warm,
-    HighContrast,
-    Nord,
-    Midnight,
-    Classic
+    Light = 1,
+    Dark = 2,
+    Warm = 3,
+    HighContrast = 4,
+    Nord = 5,
+    Midnight = 6,
+    Classic = 7,
+    WindowsAuto = 8
 }
 
 public enum ViewerZoomMode
@@ -49,7 +49,7 @@ public sealed class WindowBoundsSettings
 
 public sealed class AppSettings
 {
-    public AppThemeMode ThemeMode { get; set; } = AppThemeMode.System;
+    public AppThemeMode ThemeMode { get; set; } = AppThemeMode.WindowsAuto;
     public bool RememberWindowBounds { get; set; } = true;
     public WindowBoundsSettings? MainWindowBounds { get; set; }
     public WindowBoundsSettings? ViewerWindowBounds { get; set; }

@@ -12,6 +12,7 @@
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         helpers:KeyboardScrollBehavior.IsEnabled="True"
+        helpers:DialogKeyboardBehavior.IsEnabled="True"
         Icon="pack://application:,,,/Assets/VibeSee.ico"
         Background="{DynamicResource PrimarySurfaceBrush}">
     <Window.Resources>
@@ -61,7 +62,7 @@
                             VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="VibeSee"
-                                   Foreground="#FFFFFF"
+                                   Foreground="{DynamicResource DialogHeaderForegroundBrush}"
                                    FontSize="24"
                                    FontWeight="SemiBold"
                                    VerticalAlignment="Center" />
@@ -149,6 +150,9 @@
                 <Button Grid.Column="1"
                         Content="OK"
                         Style="{StaticResource PrimaryActionButtonStyle}"
+                        helpers:DialogKeyboardBehavior.IsPrimary="True"
+                        helpers:DialogKeyboardBehavior.IsCancelAction="True"
+                        helpers:DialogKeyboardBehavior.IsInitialFocus="True"
                         IsDefault="True"
                         IsCancel="True"
                         Click="CloseButton_Click" />

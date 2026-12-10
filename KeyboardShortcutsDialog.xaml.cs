@@ -55,7 +55,9 @@ public partial class KeyboardShortcutsDialog : Window
             new("Ctrl+Shift+V", "Open the selected image in the Viewer.")
         ]),
         new("Files and images", [
-            new("F2", "Rename the selected file or folder inline in Details or Descriptions view; open the rename dialog in Thumbnails view."),
+            new("F2", "Rename one selected file or folder inline, or open Batch Rename for multiple selected files."),
+            new("Ctrl+M", "Open Batch Rename for one or more selected files; folders and the parent entry are excluded."),
+            new("Ctrl+Shift+N", "Create a new folder and begin renaming it."),
             new("Ctrl+D", "Edit the selected item's description inline in Descriptions view."),
             new("Delete", "Move the selected items to the Recycle Bin."),
             new("Shift+Delete", "Permanently delete the selected items after confirmation."),
@@ -149,9 +151,11 @@ public partial class KeyboardShortcutsDialog : Window
         ]),
         new("Modal controls", [
             new("Tab / Shift+Tab", "Move focus forward or backward between dialog controls."),
-            new("Enter", "Activate the dialog's default button."),
+            new("Enter", "Activate the focused button, or the dialog's primary action when no button has focus."),
+            new("Y", "Activate the visible Yes action when a text box does not have focus."),
+            new("N", "Activate the visible No action when a text box does not have focus."),
             new("F1", "Close Keyboard Shortcuts."),
-            new("Esc", "Cancel or close a dialog that defines a cancel action.")
+            new("Esc", "Cancel or close the dialog; Esc uses Cancel instead of No when both actions exist.")
         ]),
         new("Copy and Move dialog", [
             new("Up / Down", "Choose among recent destination folders; Down from the destination box enters the recent list."),

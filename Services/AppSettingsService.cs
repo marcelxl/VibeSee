@@ -11,7 +11,7 @@ public sealed class AppSettingsService
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
-        Converters = { new JsonStringEnumConverter() }
+        Converters = { new AppThemeModeJsonConverter(), new JsonStringEnumConverter() }
     };
 
     private static readonly Lazy<AppSettingsService> LazyInstance = new(() => new());
@@ -135,7 +135,7 @@ public sealed class AppSettingsService
         var normalized = settings.Clone();
         normalized.ThemeMode = Enum.IsDefined(normalized.ThemeMode)
             ? normalized.ThemeMode
-            : AppThemeMode.System;
+            : AppThemeMode.WindowsAuto;
         normalized.ViewerBackgroundColor = IsValidColor(normalized.ViewerBackgroundColor)
             ? normalized.ViewerBackgroundColor
             : "#FF000000";
@@ -157,6 +157,48 @@ public sealed class AppSettingsService
 
     private static bool IsFinitePositive(double value) =>
         double.IsFinite(value) && value > 0;
+
+    private sealed class AppThemeModeJsonConverter : JsonConverter<AppThemeMode>
+    {
+        public override AppThemeMode Read(
+            ref Utf8JsonReader reader,
+            Type typeToConvert,
+            JsonSerializerOptions options)
+        {
+            if (reader.TokenType == JsonTokenType.Number &&
+                reader.TryGetInt32(out var numericValue))
+            {
+                return numericValue == 0
+                    ? AppThemeMode.WindowsAuto
+                    : Enum.IsDefined(typeof(AppThemeMode), numericValue)
+                        ? (AppThemeMode)numericValue
+                        : AppThemeMode.WindowsAuto;
+            }
+
+            if (reader.TokenType == JsonTokenType.String)
+            {
+                var text = reader.GetString()?.Trim();
+                if (string.Equals(text, "System", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(text, "System (match Windows)", StringComparison.OrdinalIgnoreCase))
+                {
+                    return AppThemeMode.WindowsAuto;
+                }
+
+                return !string.IsNullOrWhiteSpace(text) &&
+                       Enum.TryParse<AppThemeMode>(text, ignoreCase: true, out var mode)
+                    ? mode
+                    : AppThemeMode.WindowsAuto;
+            }
+
+            return AppThemeMode.WindowsAuto;
+        }
+
+        public override void Write(
+            Utf8JsonWriter writer,
+            AppThemeMode value,
+            JsonSerializerOptions options) =>
+            writer.WriteStringValue(value.ToString());
+    }
 }
 
 public sealed class AppSettingsChangedEventArgs(AppSettings settings) : EventArgs

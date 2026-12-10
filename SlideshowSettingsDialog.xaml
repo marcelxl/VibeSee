@@ -1,6 +1,7 @@
 <Window x:Class="VibeSee.SlideshowSettingsDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:helpers="clr-namespace:VibeSee.Helpers"
         Title="Slideshow Settings"
         Width="420"
         SizeToContent="Height"
@@ -10,6 +11,7 @@
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         Icon="pack://application:,,,/Assets/VibeSee.ico"
+        helpers:DialogKeyboardBehavior.IsEnabled="True"
         Background="{DynamicResource PrimarySurfaceBrush}">
 
     <Grid>
@@ -21,7 +23,7 @@
         </Grid.RowDefinitions>
         <Border Grid.Row="0" Padding="20,14" Background="{DynamicResource DialogHeaderBackgroundBrush}">
             <TextBlock Text="Slideshow Settings"
-                       Foreground="#FFFFFF"
+                       Foreground="{DynamicResource DialogHeaderForegroundBrush}"
                        FontSize="17"
                        FontWeight="SemiBold" />
         </Border>
@@ -61,11 +63,14 @@
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button Content="OK"
                         Style="{StaticResource PrimaryActionButtonStyle}"
+                        helpers:DialogKeyboardBehavior.IsPrimary="True"
+                        helpers:DialogKeyboardBehavior.IsInitialFocus="True"
                         IsDefault="True"
                         Click="OkButton_Click" />
                 <Button Content="Cancel"
                         Margin="8,0,0,0"
                         Style="{StaticResource SecondaryActionButtonStyle}"
+                        helpers:DialogKeyboardBehavior.IsCancelAction="True"
                         IsCancel="True" />
             </StackPanel>
         </Border>

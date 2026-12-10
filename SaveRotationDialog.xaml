@@ -11,9 +11,9 @@
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         helpers:KeyboardScrollBehavior.IsEnabled="True"
+        helpers:DialogKeyboardBehavior.IsEnabled="True"
         Icon="pack://application:,,,/Assets/VibeSee.ico"
-        Background="{DynamicResource PrimarySurfaceBrush}"
-        PreviewKeyDown="SaveRotationDialog_PreviewKeyDown">
+        Background="{DynamicResource PrimarySurfaceBrush}">
 
     <Grid>
         <Grid.RowDefinitions>
@@ -25,7 +25,7 @@
 
         <Border Grid.Row="0" Padding="20,14" Background="{DynamicResource DialogHeaderBackgroundBrush}">
             <TextBlock Text="Save Rotation"
-                       Foreground="#FFFFFF"
+                       Foreground="{DynamicResource DialogHeaderForegroundBrush}"
                        FontSize="17"
                        FontWeight="SemiBold" />
         </Border>
@@ -49,16 +49,21 @@
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button Content="Yes"
                         Style="{StaticResource PrimaryActionButtonStyle}"
+                        helpers:DialogKeyboardBehavior.Action="Yes"
+                        helpers:DialogKeyboardBehavior.IsPrimary="True"
+                        helpers:DialogKeyboardBehavior.IsInitialFocus="True"
                         IsDefault="True"
                         Click="YesButton_Click" />
                 <Button Content="No"
                         Margin="8,0,0,0"
                         Style="{StaticResource SecondaryActionButtonStyle}"
-                        IsCancel="True"
+                        helpers:DialogKeyboardBehavior.Action="No"
                         Click="NoButton_Click" />
                 <Button Content="Cancel"
                         Margin="8,0,0,0"
                         Style="{StaticResource SecondaryActionButtonStyle}"
+                        helpers:DialogKeyboardBehavior.IsCancelAction="True"
+                        IsCancel="True"
                         Click="CancelButton_Click" />
             </StackPanel>
         </Border>

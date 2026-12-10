@@ -1,0 +1,45 @@
+name: Bug Report
+description: Report a bug, crash, or unexpected behavior in VibeSee
+labels: ["bug"]
+body:
+  - type: input
+    id: vibesee-version
+    attributes:
+      label: VibeSee Version
+      placeholder: v1.6.0
+    validations:
+      required: true
+  - type: input
+    id: windows-version
+    attributes:
+      label: Windows Version & Architecture
+      placeholder: Windows 11 24H2 x64
+    validations:
+      required: true
+  - type: dropdown
+    id: active-theme
+    attributes:
+      label: Active Theme
+      options:
+        - Windows (Auto)
+        - Dark
+        - Light
+        - Other
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What Happened?
+      description: Describe what happened and include the steps to reproduce the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: Expected Behavior
+    validations:
+      required: true
+  - type: textarea
+    id: affected-files-logs
+    attributes:
+      label: Affected File Format(s) / Logs
+      description: Include relevant file formats or logs, such as .jpg, .png, .webp, descript.ion, or a .NET Runtime Event Log error.

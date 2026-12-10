@@ -14,6 +14,35 @@ public static class FileRenameService
 
     public static string? ValidateName(string currentPath, string newName, bool isDirectory)
     {
+        var formatError = ValidateNameFormat(newName);
+        if (formatError is not null)
+        {
+            return formatError;
+        }
+
+        var fullCurrentPath = Path.GetFullPath(currentPath);
+        var directory = Path.GetDirectoryName(fullCurrentPath);
+        if (directory is null || (isDirectory ? !Directory.Exists(fullCurrentPath) : !File.Exists(fullCurrentPath)))
+        {
+            return "The selected item no longer exists.";
+        }
+
+        return ValidateAvailableName(directory, fullCurrentPath, newName);
+    }
+
+    public static string? ValidateNewName(string directory, string newName)
+    {
+        var formatError = ValidateNameFormat(newName);
+        if (formatError is not null)
+        {
+            return formatError;
+        }
+
+        return ValidateAvailableName(Path.GetFullPath(directory), null, newName);
+    }
+
+    private static string? ValidateNameFormat(string newName)
+    {
         if (string.IsNullOrWhiteSpace(newName))
         {
             return "Enter a name that is not empty or whitespace.";
@@ -24,7 +53,12 @@ public static class FileRenameService
             return "The name cannot be \".\" or \"..\".";
         }
 
-        if (newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        if (newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            newName.IndexOf('/') >= 0 ||
+            newName.IndexOf('\\') >= 0 ||
+            newName.Any(char.IsControl) ||
+            Path.IsPathRooted(newName) ||
+            !newName.Equals(Path.GetFileName(newName), StringComparison.Ordinal))
         {
             return "The name contains a character that is not allowed in a file or folder name.";
         }
@@ -40,18 +74,20 @@ public static class FileRenameService
             return "That name is reserved by Windows.";
         }
 
-        var fullCurrentPath = Path.GetFullPath(currentPath);
-        var directory = Path.GetDirectoryName(fullCurrentPath);
-        if (directory is null || (isDirectory ? !Directory.Exists(fullCurrentPath) : !File.Exists(fullCurrentPath)))
-        {
-            return "The selected item no longer exists.";
-        }
+        return null;
+    }
 
+    private static string? ValidateAvailableName(
+        string directory,
+        string? fullCurrentPath,
+        string newName)
+    {
         try
         {
             foreach (var existingPath in Directory.EnumerateFileSystemEntries(directory))
             {
-                if (existingPath.Equals(fullCurrentPath, StringComparison.OrdinalIgnoreCase))
+                if (fullCurrentPath is not null &&
+                    existingPath.Equals(fullCurrentPath, StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
@@ -87,7 +123,15 @@ public static class FileRenameService
 
         var parent = Path.GetDirectoryName(fullOldPath)
             ?? throw new FileRenameException("The selected item has no parent folder.");
-        var newPath = Path.Combine(parent, newName);
+        var newPath = Path.GetFullPath(Path.Combine(parent, newName));
+        var parentPrefix = Path.GetFullPath(parent)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) +
+            Path.DirectorySeparatorChar;
+        if (!newPath.StartsWith(parentPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new FileRenameException("The rename destination is outside the selected folder.");
+        }
+
         if (newPath.Equals(fullOldPath, StringComparison.Ordinal))
         {
             return fullOldPath;

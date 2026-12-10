@@ -7,6 +7,9 @@ namespace VibeSee.Services;
 public static class DescriptIonService
 {
     private const string DescriptionFileName = "descript.ion";
+    private const int MaximumDescriptionFileBytes = 4 * 1024 * 1024;
+    private const int MaximumLineLength = 16 * 1024;
+    private const int MaximumDescriptionLength = 8 * 1024;
     private static readonly object Gate = new();
     private static readonly Encoding Windows1252;
     private static readonly Encoding StrictUtf8 = new UTF8Encoding(
@@ -54,6 +57,13 @@ public static class DescriptIonService
             Path.DirectorySeparatorChar,
             Path.AltDirectorySeparatorChar));
         var normalizedDescription = NormalizeDescription(description);
+        ValidateEntryName(fileName, throwOnInvalid: true);
+        if (normalizedDescription.Length > MaximumDescriptionLength)
+        {
+            throw new ArgumentException(
+                $"The description exceeds the maximum length of {MaximumDescriptionLength} characters.",
+                nameof(description));
+        }
 
         lock (Gate)
         {
@@ -117,6 +127,8 @@ public static class DescriptIonService
         var newName = Path.GetFileName(fullNewPath.TrimEnd(
             Path.DirectorySeparatorChar,
             Path.AltDirectorySeparatorChar));
+        ValidateEntryName(oldName, throwOnInvalid: true);
+        ValidateEntryName(newName, throwOnInvalid: true);
         lock (Gate)
         {
             var source = ReadDocument(oldFolder);
@@ -156,6 +168,72 @@ public static class DescriptIonService
         }
     }
 
+    public static void RenameEntries(
+        IReadOnlyList<(string OldPath, string NewPath)> renames)
+    {
+        ArgumentNullException.ThrowIfNull(renames);
+        if (renames.Count == 0)
+        {
+            return;
+        }
+
+        var fullRenames = renames
+            .Select(rename => (OldPath: Path.GetFullPath(rename.OldPath),
+                NewPath: Path.GetFullPath(rename.NewPath)))
+            .ToArray();
+        var folderPath = Path.GetDirectoryName(fullRenames[0].OldPath)
+            ?? throw new IOException("Cannot update descriptions for files without a parent folder.");
+        var mappings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var rename in fullRenames)
+        {
+            var oldFolder = Path.GetDirectoryName(rename.OldPath);
+            var newFolder = Path.GetDirectoryName(rename.NewPath);
+            if (oldFolder is null || newFolder is null ||
+                !oldFolder.Equals(folderPath, StringComparison.OrdinalIgnoreCase) ||
+                !newFolder.Equals(folderPath, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException("All batch description renames must stay in one folder.", nameof(renames));
+            }
+
+            var oldName = Path.GetFileName(rename.OldPath);
+            var newName = Path.GetFileName(rename.NewPath);
+            ValidateEntryName(oldName, throwOnInvalid: true);
+            ValidateEntryName(newName, throwOnInvalid: true);
+            if (!mappings.TryAdd(oldName, newName))
+            {
+                throw new ArgumentException("A batch description source was specified more than once.", nameof(renames));
+            }
+        }
+
+        lock (Gate)
+        {
+            var document = ReadDocument(folderPath);
+            var replacedSources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var renamedLines = new List<DescriptionLine>(document.Lines.Count);
+            foreach (var line in document.Lines)
+            {
+                if (line.FileName is null ||
+                    !mappings.TryGetValue(line.FileName, out var newName))
+                {
+                    renamedLines.Add(line);
+                    continue;
+                }
+
+                if (replacedSources.Add(line.FileName))
+                {
+                    renamedLines.Add(DescriptionLine.Create(newName, line.Text));
+                }
+            }
+
+            if (replacedSources.Count == 0)
+            {
+                return;
+            }
+
+            WriteDocument(folderPath, document, renamedLines);
+        }
+    }
+
     public static void RemoveEntry(string filePath)
     {
         var fullPath = Path.GetFullPath(filePath);
@@ -166,6 +244,7 @@ public static class DescriptIonService
         var fileName = Path.GetFileName(fullPath.TrimEnd(
             Path.DirectorySeparatorChar,
             Path.AltDirectorySeparatorChar));
+        ValidateEntryName(fileName, throwOnInvalid: true);
         lock (Gate)
         {
             var document = ReadDocument(folderPath);
@@ -182,7 +261,7 @@ public static class DescriptIonService
 
     private static DescriptionDocument ReadDocument(string folderPath)
     {
-        var path = Path.Combine(folderPath, DescriptionFileName);
+        var path = ResolveDescriptionPath(folderPath);
         if (!File.Exists(path))
         {
             return new DescriptionDocument([], StrictUtf8, null);
@@ -195,6 +274,12 @@ public static class DescriptIonService
                    FileAccess.Read,
                    FileShare.ReadWrite | FileShare.Delete))
         {
+            if (stream.Length > MaximumDescriptionFileBytes)
+            {
+                throw new InvalidDataException(
+                    $"The description file is larger than the supported {MaximumDescriptionFileBytes} byte limit.");
+            }
+
             bytes = new byte[stream.Length];
             stream.ReadExactly(bytes);
         }
@@ -226,9 +311,9 @@ public static class DescriptIonService
         IReadOnlyList<DescriptionLine> lines)
     {
         var entries = lines
-            .Where(line => line.FileName is null || !string.IsNullOrWhiteSpace(GetDisplayText(line.Text)))
+            .Where(line => IsEntrySuitableForWrite(line))
             .ToList();
-        var path = Path.Combine(folderPath, DescriptionFileName);
+        var path = ResolveDescriptionPath(folderPath);
         if (!entries.Any(line => line.FileName is not null))
         {
             if (File.Exists(path))
@@ -259,6 +344,11 @@ public static class DescriptIonService
                 ? line.Raw
                 : FormatLine(line.FileName, line.Text)));
         var text = content + Environment.NewLine;
+        if (text.Length > MaximumDescriptionFileBytes)
+        {
+            throw new IOException(
+                $"The description file would exceed the supported {MaximumDescriptionFileBytes} byte limit.");
+        }
         var encoding = original.Encoding;
         if (!encoding.GetString(encoding.GetBytes(text)).Equals(text, StringComparison.Ordinal))
         {
@@ -267,7 +357,7 @@ public static class DescriptIonService
 
         var bytes = encoding.GetBytes(text);
         var temporaryPath = Path.Combine(
-            folderPath,
+            Path.GetDirectoryName(path)!,
             $".descript.ion.{Guid.NewGuid():N}.vibesee-tmp");
         var originalAttributes = original.Attributes;
         var replaced = false;
@@ -319,6 +409,54 @@ public static class DescriptIonService
     private static string QuoteFileNameIfNeeded(string fileName) =>
         fileName.Any(char.IsWhiteSpace) ? $"\"{fileName}\"" : fileName;
 
+    private static string ResolveDescriptionPath(string folderPath)
+    {
+        var fullDirectory = Path.GetFullPath(folderPath);
+        var root = Path.GetPathRoot(fullDirectory);
+        var directory = root is not null && fullDirectory.Length > root.Length
+            ? fullDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            : fullDirectory;
+        var path = Path.GetFullPath(Path.Combine(directory, DescriptionFileName));
+        var parent = Path.GetDirectoryName(path);
+        if (parent is null ||
+            !parent.Equals(directory, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new IOException("The description file path is outside the selected folder.");
+        }
+
+        return path;
+    }
+
+    private static bool IsEntrySuitableForWrite(DescriptionLine line)
+    {
+        if (line.FileName is not null)
+        {
+            return ValidateEntryName(line.FileName, throwOnInvalid: false) &&
+                   !string.IsNullOrWhiteSpace(GetDisplayText(line.Text));
+        }
+
+        return false;
+    }
+
+    private static bool ValidateEntryName(string? name, bool throwOnInvalid)
+    {
+        var valid = !string.IsNullOrEmpty(name) &&
+                    name.Length <= 255 &&
+                    name is not "." and not ".." &&
+                    !Path.IsPathRooted(name) &&
+                    string.Equals(Path.GetFileName(name), name, StringComparison.Ordinal) &&
+                    name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
+                    name.IndexOf('/') < 0 &&
+                    name.IndexOf('\\') < 0 &&
+                    name.All(character => !char.IsControl(character));
+        if (!valid && throwOnInvalid)
+        {
+            throw new ArgumentException("The description entry name must be a valid leaf file name.", nameof(name));
+        }
+
+        return valid;
+    }
+
     private static string NormalizeDescription(string? description) =>
         (description ?? string.Empty)
             .Replace("\x04", string.Empty, StringComparison.Ordinal)
@@ -345,12 +483,23 @@ public static class DescriptIonService
 
     private sealed record DescriptionLine(string Raw, string? FileName, string Text)
     {
-        public static DescriptionLine Create(string fileName, string text) =>
-            new(FormatLine(fileName, text), fileName, text);
+        public static DescriptionLine Create(string fileName, string text)
+        {
+            ValidateEntryName(fileName, throwOnInvalid: true);
+            var line = FormatLine(fileName, text);
+            if (line.Length > MaximumLineLength)
+            {
+                throw new ArgumentException(
+                    $"The description entry exceeds the maximum line length of {MaximumLineLength} characters.",
+                    nameof(text));
+            }
+
+            return new DescriptionLine(line, fileName, text);
+        }
 
         public static DescriptionLine Parse(string raw)
         {
-            if (raw.Length == 0)
+            if (raw.Length == 0 || raw.Length > MaximumLineLength)
             {
                 return new DescriptionLine(raw, null, string.Empty);
             }
@@ -368,7 +517,9 @@ public static class DescriptIonService
                         index++;
                     }
 
-                    return new DescriptionLine(raw, fileName, raw[index..]);
+                    return ValidateEntryName(fileName, throwOnInvalid: false)
+                        ? new DescriptionLine(raw, fileName, raw[index..])
+                        : new DescriptionLine(raw, null, string.Empty);
                 }
             }
 
@@ -388,7 +539,9 @@ public static class DescriptIonService
                 index++;
             }
 
-            return new DescriptionLine(raw, name, raw[index..]);
+            return ValidateEntryName(name, throwOnInvalid: false)
+                ? new DescriptionLine(raw, name, raw[index..])
+                : new DescriptionLine(raw, null, string.Empty);
         }
     }
 }

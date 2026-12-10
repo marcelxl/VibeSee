@@ -1,5 +1,4 @@
 using System.Windows;
-using System.Windows.Input;
 using VibeSee.Services;
 
 namespace VibeSee;
@@ -33,13 +32,4 @@ public partial class SaveRotationDialog : Window
         DialogResult = true;
     }
 
-    private void SaveRotationDialog_PreviewKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Escape)
-        {
-            Choice = MessageBoxResult.No;
-            DialogResult = false;
-            e.Handled = true;
-        }
-    }
 }

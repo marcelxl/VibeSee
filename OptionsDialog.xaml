@@ -13,6 +13,7 @@
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         helpers:KeyboardScrollBehavior.IsEnabled="True"
+        helpers:DialogKeyboardBehavior.IsEnabled="True"
         PreviewKeyDown="OptionsDialog_PreviewKeyDown"
         Icon="pack://application:,,,/Assets/VibeSee.ico"
         Background="{DynamicResource PrimarySurfaceBrush}">
@@ -26,7 +27,7 @@
         <Border Grid.Row="0" Padding="20,14" Background="{DynamicResource DialogHeaderBackgroundBrush}">
             <StackPanel>
                 <TextBlock Text="Options"
-                           Foreground="#FFFFFF"
+                           Foreground="{DynamicResource DialogHeaderForegroundBrush}"
                            FontSize="17"
                            FontWeight="SemiBold" />
                 <TextBlock Margin="0,4,0,0"
@@ -76,7 +77,7 @@
                                   Width="230"
                                   HorizontalAlignment="Left"
                                   SelectionChanged="ThemeModeComboBox_SelectionChanged">
-                            <ComboBoxItem Content="System (Match Windows)" Tag="System" />
+                            <ComboBoxItem Content="Windows (Auto)" Tag="WindowsAuto" />
                             <ComboBoxItem Content="Light" Tag="Light" />
                             <ComboBoxItem Content="Dark" Tag="Dark" />
                             <ComboBoxItem Content="Warm" Tag="Warm" />
@@ -307,11 +308,13 @@
                     <Button x:Name="OkButton"
                             Content="OK"
                             Style="{StaticResource PrimaryActionButtonStyle}"
+                            helpers:DialogKeyboardBehavior.IsPrimary="True"
                             IsDefault="True"
                             Click="OkButton_Click" />
                     <Button Content="Cancel"
                             Margin="8,0,0,0"
                             Style="{StaticResource SecondaryActionButtonStyle}"
+                            helpers:DialogKeyboardBehavior.IsCancelAction="True"
                             IsCancel="True" />
                 </StackPanel>
             </Grid>
