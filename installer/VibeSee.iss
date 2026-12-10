@@ -30,15 +30,17 @@ SolidCompression=yes
 WizardStyle=modern
 
 [Tasks]
-Name: "fileassoc"; Description: "Associate image files with VibeSee"; GroupDescription: "File associations:"; Flags: unchecked
-Name: "fileassoc\jpeg"; Description: "JPEG images (.jpeg)"; Flags: unchecked
-Name: "fileassoc\jfif"; Description: "JFIF images (.jfif)"; Flags: unchecked
-Name: "fileassoc\tif"; Description: "TIF images (.tif)"; Flags: unchecked
-Name: "fileassoc\tiff"; Description: "TIFF images (.tiff)"; Flags: unchecked
-Name: "fileassoc\png"; Description: "PNG images (.png)"; Flags: unchecked
-Name: "fileassoc\bmp"; Description: "BMP images (.bmp)"; Flags: unchecked
-Name: "fileassoc\gif"; Description: "GIF images (.gif)"; Flags: unchecked
-Name: "fileassoc\webp"; Description: "WebP images (.webp)"; Flags: unchecked
+Name: "fileassoc"; Description: "Associate image files with VibeSee"; GroupDescription: "File associations:"
+Name: "fileassoc\jpg"; Description: "JPG images (.jpg)"
+Name: "fileassoc\jpeg"; Description: "JPEG images (.jpeg)"
+Name: "fileassoc\jpeg"; Description: "JPEG images (.jpeg)"
+Name: "fileassoc\jfif"; Description: "JFIF images (.jfif)"
+Name: "fileassoc\tif"; Description: "TIF images (.tif)"
+Name: "fileassoc\tiff"; Description: "TIFF images (.tiff)"
+Name: "fileassoc\png"; Description: "PNG images (.png)"
+Name: "fileassoc\bmp"; Description: "BMP images (.bmp)"
+Name: "fileassoc\gif"; Description: "GIF images (.gif)"
+Name: "fileassoc\webp"; Description: "WebP images (.webp)"
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 Name: "explorermenu"; Description: "Add ""Browse with VibeSee"" to Explorer folder menus"
 
